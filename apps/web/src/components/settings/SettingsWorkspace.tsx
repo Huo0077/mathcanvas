@@ -1,26 +1,54 @@
 import { useState } from "react"
 import { loadViewPreference3d, saveViewPreference3d, type ViewPreference3d } from "../../persistence/draftStorage"
+import { parseMathLabelRuns } from "../../mathLabelTypography"
 import {
   loadAgentAutoClear,
   loadAutoOpenProperties,
+  loadCanvasLabelPrefs,
   loadFontScale,
   loadReducedMotion,
   saveAgentAutoClear,
   saveAutoOpenProperties,
+  saveCanvasLabelPrefs,
   saveFontScale,
   saveReducedMotion,
+  type CanvasLabelFont,
+  type CanvasLabelPrefs,
+  type CanvasLabelSize,
   type UiFontScale
 } from "../../uiPreferences"
 import { ProviderSettings } from "./ProviderSettings"
 import { ExperimentalFeatures } from "./ExperimentalFeatures"
 
+const LABEL_PREVIEW_SAMPLES = ["A", "P1", "l1", "A1'", "F2", "交点 M", "f(x)", "θ"] as const
+
+function MathLabelPreviewText({ text, mathItalic }: { text: string; mathItalic: boolean }) {
+  const runs = parseMathLabelRuns(text, mathItalic)
+  return (
+    <>
+      {runs.map((run, index) => {
+        if (run.kind === "italic") return <span key={index} className="math-label-italic">{run.text}</span>
+        if (run.kind === "sub") return <span key={index} className="math-label-sub">{run.text}</span>
+        return <span key={index}>{run.text}</span>
+      })}
+    </>
+  )
+}
+
 export function SettingsWorkspace({ unavailableReason, onBack }: { unavailableReason?: string; onBack: () => void }) {
   const [reducedMotion, setReducedMotion] = useState(loadReducedMotion)
   const [fontScale, setFontScale] = useState<UiFontScale>(loadFontScale)
+  const [labelPrefs, setLabelPrefs] = useState<CanvasLabelPrefs>(loadCanvasLabelPrefs)
   const [view3d, setView3d] = useState<ViewPreference3d>(loadViewPreference3d)
   const [agentAutoClear, setAgentAutoClear] = useState(loadAgentAutoClear)
   const [autoOpenProperties, setAutoOpenProperties] = useState(loadAutoOpenProperties)
   const [tab, setTab] = useState<"models" | "preferences">("models")
+
+  const updateLabelPrefs = (patch: Partial<CanvasLabelPrefs>) => {
+    const next = { ...labelPrefs, ...patch }
+    setLabelPrefs(next)
+    saveCanvasLabelPrefs(next)
+  }
 
   const updateView3d = (patch: Partial<ViewPreference3d>) => {
     const next = { ...view3d, ...patch }
@@ -73,6 +101,75 @@ export function SettingsWorkspace({ unavailableReason, onBack }: { unavailableRe
               setAutoOpenProperties(event.target.checked)
               saveAutoOpenProperties(event.target.checked)
             }} />
+          </label>
+        </section>
+
+        <section className="settings-preferences" aria-label="画布数学标签排版">
+          <div className="settings-group-header">
+            <h3>画布数学标签排版</h3>
+            <p>内置离线 STIX Two Text 可变数学衬线字体，禁用假粗体与亚像素偏移，2D 平面、3D 立体与高数画布统一清晰生效。</p>
+          </div>
+          <div className="math-label-preview-stage" aria-label="标签渲染实时预览">
+            {LABEL_PREVIEW_SAMPLES.map((sample) => (
+              <span key={sample} className="math-label-preview-item">
+                <span className="math-label-preview-dot" aria-hidden="true" />
+                <span className="math-label-preview" data-halo={String(labelPrefs.halo)}>
+                  <MathLabelPreviewText text={sample} mathItalic={labelPrefs.mathItalic} />
+                </span>
+              </span>
+            ))}
+          </div>
+          <label>
+            <span><strong>标签字体风格</strong><small>数学衬线使用真多字重 STIX Two Text（500 中等字重），彻底避免系统衬线发虚重影。</small></span>
+            <select
+              aria-label="标签字体风格"
+              value={labelPrefs.font}
+              onChange={(event) => {
+                const value = event.target.value
+                const font: CanvasLabelFont = value === "sans" || value === "mono" ? value : "math-serif"
+                updateLabelPrefs({ font })
+              }}
+            >
+              <option value="math-serif">数学衬线（STIX Two Text，推荐）</option>
+              <option value="sans">现代无衬线（清晰锐利）</option>
+              <option value="mono">等宽工程体</option>
+            </select>
+          </label>
+          <label>
+            <span><strong>标签字号</strong><small>略微放大衬线字号可在普通分辨率屏上呈现更完整的衬线细节。</small></span>
+            <select
+              aria-label="标签字号"
+              value={labelPrefs.size}
+              onChange={(event) => {
+                const value = event.target.value
+                const size: CanvasLabelSize = value === "sm" || value === "lg" ? value : "md"
+                updateLabelPrefs({ size })
+              }}
+            >
+              <option value="sm">紧凑（13.5px）</option>
+              <option value="md">标准（15px，推荐）</option>
+              <option value="lg">醒目（17px，投影）</option>
+            </select>
+          </label>
+          <label>
+            <span><strong>数学变量自动斜体与下标</strong><small>单字母变量（A、P、l、x、θ）使用真斜体，数字下标与中文（P1、交点 M）保持清晰正体。</small></span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="数学变量自动斜体与下标"
+              checked={labelPrefs.mathItalic}
+              onChange={(event) => updateLabelPrefs({ mathItalic: event.target.checked })}
+            />
+          </label>
+          <label>
+            <span><strong>标签白底描边（防网格穿透）</strong><small>在文字底层铺柔和白描边光晕，防止衬线细笔画压在坐标线或几何线上发糊。</small></span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="标签白底描边"
+              checked={labelPrefs.halo}
+              onChange={(event) => updateLabelPrefs({ halo: event.target.checked })}
+            />
           </label>
         </section>
 

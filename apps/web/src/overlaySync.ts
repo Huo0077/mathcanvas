@@ -34,10 +34,18 @@ export interface OverlaySyncResult {
 interface OverlayRecord {
   node: HTMLElement
   text: string
+  renderVersion: string
   visible: boolean
   left: number
   top: number
   dataset: Record<string, string>
+}
+
+export interface SyncOverlayOptions {
+  /** 自定义文本渲染（如数学斜体 + 下标 DOM 片段），默认走 `node.textContent`。 */
+  renderText?: (node: HTMLElement, text: string) => void
+  /** 排版版本标识：变化时对已有节点重新执行 `renderText`，无需销毁重建 DOM。 */
+  renderVersion?: string
 }
 
 const overlayRecords = new WeakMap<HTMLElement, Map<string, OverlayRecord>>()
@@ -50,7 +58,8 @@ export function forgetOverlay(host: HTMLElement): void {
 export function syncOverlay(
   host: HTMLElement,
   entries: readonly OverlayEntry[],
-  create: (entry: OverlayEntry) => HTMLElement
+  create: (entry: OverlayEntry) => HTMLElement,
+  options?: SyncOverlayOptions
 ): OverlaySyncResult {
   let records = overlayRecords.get(host)
   if (!records) {
@@ -59,20 +68,26 @@ export function syncOverlay(
   }
   const result: OverlaySyncResult = { created: 0, updated: 0, removed: 0 }
   const alive = new Set<string>()
+  const renderVersion = options?.renderVersion ?? ""
 
   entries.forEach((entry, index) => {
     alive.add(entry.key)
     let record = records.get(entry.key)
     if (!record) {
-      record = { node: create(entry), text: "", visible: true, left: Number.NaN, top: Number.NaN, dataset: {} }
+      record = { node: create(entry), text: "", renderVersion: "", visible: true, left: Number.NaN, top: Number.NaN, dataset: {} }
       records.set(entry.key, record)
       result.created += 1
     }
     const { node } = record
     let touched = false
-    if (record.text !== entry.text) {
-      node.textContent = entry.text
+    if (record.text !== entry.text || record.renderVersion !== renderVersion) {
+      if (options?.renderText) {
+        options.renderText(node, entry.text)
+      } else {
+        node.textContent = entry.text
+      }
       record.text = entry.text
+      record.renderVersion = renderVersion
       touched = true
     }
     if (record.visible !== entry.visible) {
@@ -92,11 +107,14 @@ export function syncOverlay(
       touched = true
     }
     record.dataset = { ...dataset }
-    if (entry.visible && (record.left !== entry.left || record.top !== entry.top)) {
-      node.style.left = `${entry.left}px`
-      node.style.top = `${entry.top}px`
-      record.left = entry.left
-      record.top = entry.top
+    // 对齐整像素坐标：避免小数 left/top 叠加 translateY(-50%) 触发亚像素栅格化发虚。
+    const snappedLeft = Math.round(entry.left)
+    const snappedTop = Math.round(entry.top)
+    if (entry.visible && (record.left !== snappedLeft || record.top !== snappedTop)) {
+      node.style.left = `${snappedLeft}px`
+      node.style.top = `${snappedTop}px`
+      record.left = snappedLeft
+      record.top = snappedTop
       touched = true
     }
     // 顺序按 entries 来：否则同一位置上的两个标注会随重建顺序上下颠倒地跳。

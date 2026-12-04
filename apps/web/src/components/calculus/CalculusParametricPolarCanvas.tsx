@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { canvas2dMathFont } from "../../mathLabelTypography"
 
 import type {
   ParametricCurveAnalysis,
@@ -139,13 +140,13 @@ export function CalculusParametricPolarCanvas({
       ctx.strokeStyle = "#e2e8f0"
       ctx.lineWidth = 1
       ctx.fillStyle = "#64748b"
-      ctx.font = '11px "Segoe UI", sans-serif'
+      ctx.font = canvas2dMathFont(11, { weight: 400 })
       for (let r = rStep; r <= maxR + rStep; r += rStep) {
         const radPx = r * pxPerUnit
         ctx.beginPath()
         ctx.arc(ox, oy, radPx, 0, Math.PI * 2)
         ctx.stroke()
-        ctx.fillText(Number(r.toFixed(2)).toString(), ox + radPx + 4, oy - 4)
+        ctx.fillText(Number(r.toFixed(2)).toString(), Math.round(ox + radPx + 4), Math.round(oy - 4))
       }
       for (let deg = 0; deg < 360; deg += 30) {
         const rad = (deg * Math.PI) / 180
@@ -162,7 +163,7 @@ export function CalculusParametricPolarCanvas({
       ctx.strokeStyle = "#e6ebf1"
       ctx.lineWidth = 1
       ctx.fillStyle = "#64748b"
-      ctx.font = '11px "Segoe UI", sans-serif'
+      ctx.font = canvas2dMathFont(11, { weight: 400 })
       const startX = Math.floor(effectiveBounds.xMin / step) * step
       for (let x = startX; x <= effectiveBounds.xMax; x += step) {
         const [sx] = worldToScreen(x, 0)
@@ -170,7 +171,7 @@ export function CalculusParametricPolarCanvas({
         ctx.moveTo(sx, 0)
         ctx.lineTo(sx, h)
         ctx.stroke()
-        if (Math.abs(x) > 1e-6) ctx.fillText(Number(x.toFixed(2)).toString(), sx + 3, Math.min(h - 6, Math.max(14, oy + 13)))
+        if (Math.abs(x) > 1e-6) ctx.fillText(Number(x.toFixed(2)).toString(), Math.round(sx + 3), Math.round(Math.min(h - 6, Math.max(14, oy + 13))))
       }
       const startY = Math.floor(effectiveBounds.yMin / step) * step
       for (let y = startY; y <= effectiveBounds.yMax; y += step) {
@@ -179,7 +180,7 @@ export function CalculusParametricPolarCanvas({
         ctx.moveTo(0, sy)
         ctx.lineTo(w, sy)
         ctx.stroke()
-        if (Math.abs(y) > 1e-6) ctx.fillText(Number(y.toFixed(2)).toString(), Math.max(6, Math.min(w - 28, ox + 5)), sy - 3)
+        if (Math.abs(y) > 1e-6) ctx.fillText(Number(y.toFixed(2)).toString(), Math.round(Math.max(6, Math.min(w - 28, ox + 5))), Math.round(sy - 3))
       }
       ctx.restore()
     }

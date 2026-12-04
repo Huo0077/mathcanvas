@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { canvas2dMathFont } from "../../mathLabelTypography"
 
 import {
   applyMatrix2x2,
@@ -68,14 +69,14 @@ function drawVecArrow(
   ctx.closePath()
   ctx.fill()
 
-  ctx.font = '600 13px "Cambria Math", Cambria, Georgia, serif'
+  ctx.font = canvas2dMathFont(13)
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  const lx = x1 + ux * 14
-  const ly = y1 + uy * 14
+  const lx = Math.round(x1 + ux * 14)
+  const ly = Math.round(y1 + uy * 14)
   const tw = ctx.measureText(label).width
   ctx.fillStyle = "rgba(255,255,255,0.88)"
-  ctx.fillRect(lx - tw / 2 - 3, ly - 8, tw + 6, 16)
+  ctx.fillRect(Math.round(lx - tw / 2 - 3), ly - 8, Math.ceil(tw + 6), 16)
   ctx.fillStyle = color
   ctx.fillText(label, lx, ly)
   ctx.restore()
@@ -189,20 +190,20 @@ export function CalculusPhase4Canvas({
     ctx.stroke()
 
     ctx.fillStyle = "#586a80"
-    ctx.font = '11px "Cambria Math", Cambria, Georgia, serif'
+    ctx.font = canvas2dMathFont(11, { weight: 400 })
     ctx.textAlign = "center"
     ctx.textBaseline = "top"
     for (let x = Math.ceil(bounds.xMin / xStep) * xStep; x <= bounds.xMax; x += xStep) {
       if (Math.abs(x) < xStep * 1e-4) continue
       const [sx] = worldToScreen(x, 0)
-      if (sx > 16 && sx < w - 16) ctx.fillText(Number(x.toFixed(2)).toString(), sx, cyAxis + 4)
+      if (sx > 16 && sx < w - 16) ctx.fillText(Number(x.toFixed(2)).toString(), Math.round(sx), Math.round(cyAxis + 4))
     }
     ctx.textAlign = "right"
     ctx.textBaseline = "middle"
     for (let y = Math.ceil(bounds.yMin / yStep) * yStep; y <= bounds.yMax; y += yStep) {
       if (Math.abs(y) < yStep * 1e-4) continue
       const [, sy] = worldToScreen(0, y)
-      if (sy > 14 && sy < h - 14) ctx.fillText(Number(y.toFixed(2)).toString(), cxAxis - 5, sy)
+      if (sy > 14 && sy < h - 14) ctx.fillText(Number(y.toFixed(2)).toString(), Math.round(cxAxis - 5), Math.round(sy))
     }
 
     // ======================================================================

@@ -122,8 +122,21 @@
    * 哪天真的自托管了 Inter，它排在第一位就会自动接管，无需再动这里。
    */
   --font-sans: Inter, "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-math: "Cambria Math", "Latin Modern Math", "STIX Two Math", Cambria, Georgia, "Songti SC", "SimSun", serif;
+  /**
+   * 数学衬线字体栈（内置自托管 STIX Two Text Variable）：
+   * 避开把 Windows 的 "Cambria Math" 放在首位 —— 它只有 Regular(400) 字重且缺少真斜体，
+   * 渲染器一加粗或加斜就会合成假粗体/假斜体（faux-bold / faux-italic），导致衬线边缘发虚重影。
+   * STIX Two Text Variable 自带连续 400–700 字重与真数学斜体（含希腊字母），离线打包即刻生效。
+   */
+  --font-math: "STIX Two Text Variable", "STIX Two Text", Cambria, Georgia, "Songti SC", "SimSun", serif;
   --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, monospace;
+  /* 画布标签排版令牌：由 html[data-label-*] 驱动，2D SVG / 3D 覆盖层 / 设置预览共用同一份真源。 */
+  --font-canvas-label: var(--font-math);
+  --canvas-label-size: 15px;
+  --canvas-label-size-sm: 12px;
+  --canvas-label-weight: 500;
+  --canvas-label-halo-color: rgb(255 255 255 / 95%);
+  --canvas-label-halo-width: 3.5px;
   --color-success: #2f7d6b;
   --color-warning: #b4763a;
   --color-warning-soft: #fdf6ec;
@@ -285,4 +298,40 @@
   --duration-fast: 160ms;
   --duration-normal: 260ms;
   --duration-spring: 420ms;
+}
+
+/* 画布标签字体风格 / 字号 / 描边光晕偏好：默认走清晰数学衬线 Medium(500) + 柔和白描边。 */
+html[data-label-font="math-serif"] {
+  --font-canvas-label: var(--font-math);
+  --canvas-label-weight: 500;
+}
+
+html[data-label-font="sans"] {
+  --font-canvas-label: var(--font-sans);
+  --canvas-label-weight: 600;
+}
+
+html[data-label-font="mono"] {
+  --font-canvas-label: var(--font-mono);
+  --canvas-label-weight: 500;
+}
+
+html[data-label-size="sm"] {
+  --canvas-label-size: 13.5px;
+  --canvas-label-size-sm: 11px;
+}
+
+html[data-label-size="md"] {
+  --canvas-label-size: 15px;
+  --canvas-label-size-sm: 12px;
+}
+
+html[data-label-size="lg"] {
+  --canvas-label-size: 17px;
+  --canvas-label-size-sm: 13.5px;
+}
+
+html[data-label-halo="false"] {
+  --canvas-label-halo-color: transparent;
+  --canvas-label-halo-width: 0px;
 }

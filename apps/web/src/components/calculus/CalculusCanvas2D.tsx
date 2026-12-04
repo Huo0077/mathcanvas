@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { canvas2dMathFont } from "../../mathLabelTypography"
 
 import {
   extractContoursFromGrid,
@@ -136,11 +137,11 @@ function drawArrow(
   ctx.closePath()
   ctx.fill()
 
-  ctx.font = '600 13px "Cambria Math", Cambria, Georgia, serif'
+  ctx.font = canvas2dMathFont(13)
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  const lx = x1 + ux * 15
-  const ly = y1 + uy * 15
+  const lx = Math.round(x1 + ux * 15)
+  const ly = Math.round(y1 + uy * 15)
   ctx.fillStyle = "rgba(255,255,255,0.88)"
   const tw = ctx.measureText(label).width
   ctx.fillRect(lx - tw / 2 - 4, ly - 9, tw + 8, 18)
@@ -446,14 +447,14 @@ export function CalculusCanvas2D({
 
     // Axis ticks & math serif labels
     ctx.fillStyle = "#586a80"
-    ctx.font = '11px "Cambria Math", Cambria, Georgia, serif'
+    ctx.font = canvas2dMathFont(11, { weight: 400 })
     ctx.textAlign = "center"
     ctx.textBaseline = "top"
     for (let x = Math.ceil(bounds.xMin / xStep) * xStep; x <= bounds.xMax; x += xStep) {
       if (Math.abs(x) < xStep * 1e-4) continue
       const [sx] = worldToScreen(x, 0)
       if (sx < 14 || sx > w - 14) continue
-      ctx.fillText(formatTick(x), sx, clampedAxisY + 4)
+      ctx.fillText(formatTick(x), Math.round(sx), Math.round(clampedAxisY + 4))
     }
     ctx.textAlign = "right"
     ctx.textBaseline = "middle"
@@ -461,18 +462,18 @@ export function CalculusCanvas2D({
       if (Math.abs(y) < yStep * 1e-4) continue
       const [, sy] = worldToScreen(0, y)
       if (sy < 12 || sy > h - 12) continue
-      ctx.fillText(formatTick(y), clampedAxisX - 5, sy)
+      ctx.fillText(formatTick(y), Math.round(clampedAxisX - 5), Math.round(sy))
     }
 
     // Axis names x, y
-    ctx.font = 'italic 600 13px "Cambria Math", Cambria, Georgia, serif'
+    ctx.font = canvas2dMathFont(14, { italic: true })
     ctx.fillStyle = "#2c3e50"
     ctx.textAlign = "right"
     ctx.textBaseline = "bottom"
-    ctx.fillText("x", w - 8, clampedAxisY - 5)
+    ctx.fillText("x", Math.round(w - 8), Math.round(clampedAxisY - 5))
     ctx.textAlign = "left"
     ctx.textBaseline = "top"
-    ctx.fillText("y", clampedAxisX + 6, 8)
+    ctx.fillText("y", Math.round(clampedAxisX + 6), 8)
 
     // 2. Mode-specific rendering
     if (mode === "extrema1d" && extrema1d) {
@@ -860,15 +861,15 @@ export function CalculusCanvas2D({
           if (lx > 28 && lx < w - 28 && ly > 20 && ly < h - 20) {
             ctx.save()
             ctx.globalAlpha = 0.9
-            ctx.font = '10px "Cambria Math", Cambria, serif'
+            ctx.font = canvas2dMathFont(10.5, { weight: 400 })
             const txt = formatTick(contour.level)
             const tw = ctx.measureText(txt).width
-            ctx.fillStyle = "rgba(255,255,255,0.82)"
-            ctx.fillRect(lx - tw / 2 - 2, ly - 6, tw + 4, 12)
+            ctx.fillStyle = "rgba(255,255,255,0.86)"
+            ctx.fillRect(Math.round(lx - tw / 2 - 2), Math.round(ly - 6), Math.ceil(tw + 4), 12)
             ctx.fillStyle = contourColor(t)
             ctx.textAlign = "center"
             ctx.textBaseline = "middle"
-            ctx.fillText(txt, lx, ly)
+            ctx.fillText(txt, Math.round(lx), Math.round(ly))
             ctx.restore()
           }
         }

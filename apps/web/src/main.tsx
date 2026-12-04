@@ -1,4 +1,13 @@
-import { applyFontScale, applyReducedMotion, loadFontScale, loadReducedMotion } from "./uiPreferences"
+import "@fontsource-variable/stix-two-text"
+import "@fontsource-variable/stix-two-text/wght-italic.css"
+import {
+  applyCanvasLabelPrefs,
+  applyFontScale,
+  applyReducedMotion,
+  loadCanvasLabelPrefs,
+  loadFontScale,
+  loadReducedMotion
+} from "./uiPreferences"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -15,6 +24,7 @@ import "./styles/calculus.css"
 
 applyReducedMotion(loadReducedMotion())
 applyFontScale(loadFontScale())
+applyCanvasLabelPrefs(loadCanvasLabelPrefs())
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

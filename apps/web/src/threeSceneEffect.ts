@@ -1,6 +1,7 @@
 import { createThreeSceneInteraction } from "./threeSceneInteraction"
 import { createThreeSceneGrid, type ThreeSceneGridHolder } from "./threeSceneGrid"
 import { createThreeSceneRender } from "./threeSceneRender"
+import { CANVAS_LABEL_PREFS_EVENT } from "./uiPreferences"
 import { createThreeScenePreviewHover } from "./threeScenePreviewHover"
 import { createThreeSceneCamera } from "./threeSceneCamera"
 import { createThreeSceneDragVisuals } from "./threeSceneDragVisuals"
@@ -565,6 +566,8 @@ cameraStateRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, select
       cancelFitAnimation()
       handlePointerDown(event)
     }
+    const handleLabelPrefsChange = () => render()
+    globalThis.addEventListener(CANVAS_LABEL_PREFS_EVENT, handleLabelPrefsChange)
     renderer.domElement.addEventListener("pointerdown", handlePointerDownForCamera)
     renderer.domElement.addEventListener("pointermove", handlePointerMove)
     renderer.domElement.addEventListener("pointerup", handlePointerUp)
@@ -596,6 +599,7 @@ cameraStateRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, select
       renderer.domElement.removeEventListener("webglcontextlost", handleWebglContextLost)
       renderer.domElement.removeEventListener("webglcontextrestored", handleWebglContextRestored)
       globalThis.removeEventListener("keydown", handleKeyDown)
+      globalThis.removeEventListener(CANVAS_LABEL_PREFS_EVENT, handleLabelPrefsChange)
       resizeObserver?.disconnect()
       disposeScene(scene)
       renderer.dispose()

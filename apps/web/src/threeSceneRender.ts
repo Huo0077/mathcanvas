@@ -8,6 +8,8 @@ import { LABEL_BOX_SIZE } from "./canvasEvidence"
 import { curveToleranceFor, toleranceBucket } from "./conicSampling"
 import { pointLabelPlacements } from "./pointLabels"
 import { syncOverlay } from "./overlaySync"
+import { renderDomMathLabel } from "./mathLabelTypography"
+import { loadCanvasLabelPrefs } from "./uiPreferences"
 import { resolveMeasurementVisual } from "./measurementVisuals"
 import { pointHandleWorldRadius } from "./threePicking"
 import type { CameraState } from "./threeCamera"
@@ -181,6 +183,7 @@ export function createThreeSceneRender({ renderer, scene, camera, cameraStateRef
           ...LABEL_BOX_SIZE
         })))
         const adjustedByKey = new Map(adjusted.boxes.map((box) => [box.id, box]))
+        const mathItalic = loadCanvasLabelPrefs().mathItalic
         syncOverlay(
           labelOverlay,
           placements.map((placement) => {
@@ -191,6 +194,10 @@ export function createThreeSceneRender({ renderer, scene, camera, cameraStateRef
             const label = globalThis.document.createElement("span")
             label.className = "three-point-label"
             return label
+          },
+          {
+            renderText: (node, text) => renderDomMathLabel(node, text, mathItalic),
+            renderVersion: String(mathItalic)
           }
         )
       }

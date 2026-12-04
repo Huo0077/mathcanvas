@@ -39,7 +39,9 @@ describe("document exporters", () => {
     const svg = exportSvg(document)
 
     expect(svg).toContain(`fill="${DRAWING_INK}"`)
-    expect(svg).toContain('font-family="Cambria Math, Georgia, serif"')
+    expect(svg).toContain("STIX Two Text")
+    expect(svg).not.toContain("Cambria Math")
+    expect(svg).toContain('paint-order="stroke"')
     expect(svg).not.toContain("var(--color-")
   })
 

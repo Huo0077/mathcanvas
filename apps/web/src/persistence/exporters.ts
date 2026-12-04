@@ -4,6 +4,7 @@ import { adaptiveSampleFunctionSegments, evaluateParameterExpression, hyperbolaD
 import { DRAWING_INK, svgStyleFor } from "../primitiveStyle"
 import { resolveAnnotationPoint } from "../annotations"
 import { clipFunctionSegmentsToBounds } from "../functionGraph"
+import { EXPORT_MATH_FONT_FAMILY, svgMathLabelMarkup } from "../mathLabelTypography"
 import { VIEWBOX, WORLD_BOUNDS, WORLD_SCALE, rayToViewport, worldToSvg } from "../viewport"
 
 const toX = (x: number) => worldToSvg({ x, y: 0 }).x
@@ -87,7 +88,9 @@ function annotationSvg(annotation: GeometryDocument["annotations"][number], prim
   const offset = annotation.offset ?? { x: 0.25, y: 0.25 }
   const labelPoint = { x: point.x + offset.x, y: point.y + offset.y }
   const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-  return `<g data-annotation-id="${escape(annotation.id)}"><line x1="${toX(point.x)}" y1="${toY(point.y)}" x2="${toX(labelPoint.x)}" y2="${toY(labelPoint.y)}" stroke="#8aa0b8" stroke-width="1.25" stroke-dasharray="3 3" /><circle cx="${toX(point.x)}" cy="${toY(point.y)}" r="3" fill="#ffffff" stroke="#8aa0b8" stroke-width="1.5" /><text x="${toX(labelPoint.x) + 5}" y="${toY(labelPoint.y) - 5}" fill="${DRAWING_INK}" font-size="13" font-weight="700" font-family="Cambria Math, Georgia, serif">${escape(annotation.text)}</text></g>`
+  const { textItalic, innerXml } = svgMathLabelMarkup(annotation.text, true)
+  const italicAttr = textItalic ? ' font-style="italic"' : ""
+  return `<g data-annotation-id="${escape(annotation.id)}"><line x1="${toX(point.x)}" y1="${toY(point.y)}" x2="${toX(labelPoint.x)}" y2="${toY(labelPoint.y)}" stroke="#8aa0b8" stroke-width="1.25" stroke-dasharray="3 3" /><circle cx="${toX(point.x)}" cy="${toY(point.y)}" r="3" fill="#ffffff" stroke="#8aa0b8" stroke-width="1.5" /><text x="${Math.round(toX(labelPoint.x) + 5)}" y="${Math.round(toY(labelPoint.y) - 5)}" fill="${DRAWING_INK}" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" font-size="14" font-weight="500" font-family="${EXPORT_MATH_FONT_FAMILY}"${italicAttr}>${innerXml}</text></g>`
 }
 
 export function exportSvg(document: GeometryDocument): string {
