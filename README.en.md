@@ -6,7 +6,7 @@
 
 **AI-Native Interactive Workbench for 2D/3D Geometry, University Higher Mathematics, Conics & CAD Projection**
 
-[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.0.0)
+[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/Huo0077/mathcanvas/actions/workflows/ci.yml)
 [![Unified Release](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/android-release.yml?style=flat-square&logo=tauri&label=Win%20%26%20Android%20Build)](https://github.com/Huo0077/mathcanvas/actions/workflows/android-release.yml)
 [![Stars](https://img.shields.io/github/stars/Huo0077/mathcanvas?style=flat-square&color=f59e0b)](https://github.com/Huo0077/mathcanvas/stargazers)
@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="#-unified-downloads-v600"><b>📥 Download v6.0.0</b></a>
+  <a href="#-unified-downloads-v610"><b>📥 Download v6.1.0</b></a>
   &nbsp;·&nbsp;
   <a href="#-screenshots">📸 Screenshots</a>
   &nbsp;·&nbsp;
@@ -44,18 +44,18 @@
 
 ---
 
-## 📥 Unified Downloads (v6.0.0)
+## 📥 Unified Downloads (v6.1.0)
 
-All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) are available on [GitHub Releases (`v6.0.0`)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.0.0):
+All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) are available on [GitHub Releases (`v6.1.0`)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0):
 
 | Platform | Package Type | Best For | Direct Download |
 | --- | --- | --- | --- |
-| **Windows x64** | **NSIS Installer** (Recommended) | Everyday desktop use with Start Menu shortcut & uninstaller | [MathCanvas_6.0.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/MathCanvas_6.0.0_x64-setup.exe) |
-| **Windows x64** | **Portable Executable** | Zero-install USB / classroom PCs without admin rights | [MathCanvas_6.0.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/MathCanvas_6.0.0_x64.exe) |
-| **Windows x64** | **MSI Package** | School lab / enterprise silent deployment | [MathCanvas_6.0.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/MathCanvas_6.0.0_x64_en-US.msi) |
-| **Android ARM64** | **Signed Release APK** (Recommended) | Android 7.0+ phones & tablets with adaptive icon & Material 3 touch UI | [MathCanvas-6.0.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/MathCanvas-6.0.0-android-arm64.apk) |
+| **Windows x64** | **NSIS Installer** (Recommended) | Everyday desktop use with Start Menu shortcut & uninstaller | [MathCanvas_6.1.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64-setup.exe) |
+| **Windows x64** | **Portable Executable** | Zero-install USB / classroom PCs without admin rights | [MathCanvas_6.1.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64.exe) |
+| **Windows x64** | **MSI Package** | School lab / enterprise silent deployment | [MathCanvas_6.1.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64_en-US.msi) |
+| **Android ARM64** | **Signed Release APK** (Recommended) | Android 7.0+ phones & tablets with adaptive icon & Material 3 touch UI | [MathCanvas-6.1.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas-6.1.0-android-arm64.apk) |
 
-- **Checksums**: [SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.0.0/SHA256SUMS-android.txt) · [All Releases](https://github.com/Huo0077/mathcanvas/releases)
+- **Checksums**: [SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-android.txt) · [All Releases](https://github.com/Huo0077/mathcanvas/releases)
 
 ---
 

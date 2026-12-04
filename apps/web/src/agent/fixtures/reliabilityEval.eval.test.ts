@@ -249,7 +249,7 @@ function runContext(document: GeometryDocument, runId: string) {
     target: {
       projectId: "project-reliability",
       documentId: document.metadata.id,
-      workspace: document.workspace === "calculus" ? "conics" as const : document.workspace,
+      workspace: document.workspace === "calculus" || document.workspace === "digital" ? "conics" as const : document.workspace,
       epoch: `epoch:${document.metadata.id}`,
       generation: document.revision,
       contentHash: contentFingerprint(document)
@@ -291,7 +291,7 @@ function runtimeFor(planner: PlannerPort, runId: string, budget?: ReturnType<typ
       handle: {
         projectId: "project-reliability",
         documentId: current.metadata.id,
-        workspace: current.workspace === "calculus" ? "conics" : current.workspace,
+        workspace: current.workspace === "calculus" || current.workspace === "digital" ? "conics" : current.workspace,
         epoch: `epoch:${current.metadata.id}`,
         generation: current.revision,
         contentHash: contentFingerprint(current)

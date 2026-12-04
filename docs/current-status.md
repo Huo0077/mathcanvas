@@ -1,5 +1,12 @@
 # MathCanvas 当前状态
 
+## 2026-12-04 —— MathCanvas v6.1.0（全新「数字电路」三区极简交互工作台、双通道数电 AI Agent 联动与 STIX Two Text 字体升级）
+
+> **2026-12-04 全平台整合 v6.1.0 基线**：
+> - 新增独立 **「数字电路」工作区（`"digital"`）** 与完整确定性逻辑综合/布线内核：[booleanEngine.ts](../apps/web/src/digital/booleanEngine.ts)（递归下降解析、Quine–McCluskey + Petrick SOP/POS 化简、格雷码卡诺图、静态 1 冒险检测与 `withHazardRedundancy` 共识冗余项消除）、[circuitGraph.ts](../apps/web/src/digital/circuitGraph.ts)（多输入多输出原理图模型、Kahn 拓扑求值、1–6 输入反推分析与经典多口模板）、[wireRouter.ts](../apps/web/src/digital/wireRouter.ts)（`8px` 均匀网格 + 二叉堆 A\* 多网络避障正交布线，全量模板验证 0 器件穿透、0 异网叠线）及 [DigitalLogicWorkbench.tsx](../apps/web/src/components/digital/DigitalLogicWorkbench.tsx) / [CircuitEditorCanvas.tsx](../apps/web/src/components/digital/CircuitEditorCanvas.tsx)（无限平移/锚定缩放、磁吸双向连线、引脚对齐参考线、框选多选、美标/国标切换、一键消冒险与 SVG/PNG 导出；详见 [v6.1.0 发布说明](release/v6.1.0.md)）。
+> - 完成 **数字电路 ↔ AI Agent 双通道深度联动**：新增共享状态 [digitalStore.ts](../apps/web/src/digitalStore.ts) 与双通道引擎 [digitalAgentEngine.ts](../apps/web/src/digital/digitalAgentEngine.ts) 并接入 [agentRunner.ts](../apps/web/src/agent/agentRunner.ts) 与同屏 `CopilotDrawer`；经真实桌面凭据库 `deepseek-v4-flash` 4 组端到端实测（举重裁判全与非+国标、8421 BCD ≥ 5 无关项检测、三人表决多输出 `Y/Z`、基于画布精确快照只读追问）**`4 / 4`（100%）一次通过**。
+> - 完成离线 `STIX Two Text Variable` 数学标注排版清晰度升级与全平台配置、[README.md](../README.md)、[README.en.md](../README.en.md)、[CITATION.cff](../CITATION.cff) 及官网门户 [`portal/`](../portal/index.html) 同步升级至 **`v6.1.0`**。
+
 ## 2026-11-24 —— MathCanvas v6.0.0（全新「高等数学」十大交互可视化工作台、AI Agent 大学数学精确求解与 Android 图标/仓库升级）
 
 > **2026-11-24 全平台整合 v6.0.0 基线**：
@@ -267,7 +274,7 @@
 - **`DS4`（同候选真实浏览器渲染、冻结复播工件与隔离工作区受控交付）已完成（0 付费调用）**：新增 [dsCandidateBundle.ts](packages/agent-core/src/dsCandidateBundle.ts)（`mathcanvas.ds_candidate_bundle.v1`）绑定 `{ runId, candidateHash, documentHash, cameraHash, viewportHash }` 与可复播桥接校验；在 [canvasEvidence.ts](apps/web/src/canvasEvidence.ts) 与 [ConfirmationPanel.tsx](apps/web/src/components/agent/ConfirmationPanel.tsx) 暴露 DOM hash 链；扩展 [drawing-reliability-36-render.spec.ts](e2e/drawing-reliability-36-render.spec.ts) 与 [drawing-reliability-lifecycle.spec.ts](e2e/drawing-reliability-lifecycle.spec.ts)。最终编辑后实测：**全量 Vitest `547` 文件 / `5824 passed | 1 todo`**、`typecheck`/`lint`（`0 errors, 34 warnings`）/`test:rust` 全过、`@draw/desktop` `no-bundle` 构建出 `mathcanvas-desktop.exe`（SHA-256 `46EF3F1E0812E1B3CD66B8D7DA72035592598F78FF5DFAC6A0E9CD5042AD7BA5`）、串行 Playwright **`40 passed`**（36 题同候选渲染 + 负例/受控交付，`warnCases=25`，`humanReviewed="pending"`，`dsLiveAuthorizedRun="pending_authorization"`）。证据见 [DS4 渲染与受控交付审计](audit/2026-11-17-g3-ds4-render-delivery/README.md)；**停在 `DS5` 付费实测授权门禁前**。
 - **授权边界不变**：**已有36题调用不构成新一轮付费调用授权**，`DS5` 预检和整批均须用户先明确批准模型/题集、请求/token/费用上限及停止条件；用户/教师人工可读性与非沙盒 Windows 桌面窗口 UIA 仍是独立阻断，禁止宣称 G3-DS 或 G3 整体完成。
 
-最后更新：2026-11-24；产品版本：v6.0.0（持续更新升级中）；产品代码基线：v6.0.0-university-higher-math-and-agent。
+最后更新：2026-12-04；产品版本：v6.1.0（持续更新升级中）；产品代码基线：v6.1.0-digital-logic-and-agent。
 
 ## 2026-11-17 —— G3 渲染工程收尾（自动化通过，人工验收未关闭）
 

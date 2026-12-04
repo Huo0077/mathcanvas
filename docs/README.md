@@ -17,7 +17,7 @@
 
 | 子目录 | 内容职责 |
 | --- | --- |
-| [`release/`](release/v6.0.0.md) | 历次正式版发布说明（最新：[`v6.0.0.md`](release/v6.0.0.md)、[`v5.3.0.md`](release/v5.3.0.md)） |
+| [`release/`](release/v6.1.0.md) | 历次正式版发布说明（最新：[`v6.1.0.md`](release/v6.1.0.md)、[`v6.0.0.md`](release/v6.0.0.md)） |
 | [`acceptance/`](acceptance/agent-release-gate.md) | Agent 发布前门禁（[`agent-release-gate.md`](acceptance/agent-release-gate.md)）与工具循环记分卡 |
 | [`archive/`](archive/CHANGELOG-2026-09.md) | 早期变更日志归档（[`CHANGELOG-2026-09.md`](archive/CHANGELOG-2026-09.md)） |
 | `design/` · `decisions/` · `research/` · `taxonomy/` | 模块设计方案、架构决策记录（ADR）、调研纪要与题型分类规范 |

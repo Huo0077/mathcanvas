@@ -1,4 +1,4 @@
-export type Workspace = "calculus" | "conics" | "cad" | "geometry3d"
+export type Workspace = "calculus" | "conics" | "cad" | "geometry3d" | "digital"
 
 export interface Coordinate {
   x: number

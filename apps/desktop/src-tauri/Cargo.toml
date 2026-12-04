@@ -1,6 +1,6 @@
 [package]
 name = "mathcanvas-desktop"
-version = "6.0.0"
+version = "6.1.0"
 description = "MathCanvas desktop shell (Tauri 2)"
 authors = ["MathCanvas"]
 license = ""

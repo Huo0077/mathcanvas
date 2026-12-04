@@ -1,5 +1,10 @@
 # MathCanvas 项目过程日志
 
+## 2026-12-04 —— MathCanvas v6.1.0（全新「数字电路」交互工作台、零叠线 A\* 多网络布线与双通道数电 AI Agent 实测收口）
+
+- **数字电路内核、三区极简工作台与成熟 EDA 手感落地**：在 `apps/web/src/digital/` 与 `apps/web/src/components/digital/` 完成布尔表达式解析、QM+Petrick 精确 SOP/POS 化简（含无关项 `X` 与静态 1 冒险检测/一键补入共识冗余项）、多输入多输出原理图编辑、无限平移/锚定缩放、磁吸双向连线、引脚对齐参考线、框选多选、右键菜单与美标/国标符号切换；针对早期导线拉不直与多导线堆叠问题，将节点与引脚统一到 `8px` 网格并重写 [wireRouter.ts](../apps/web/src/digital/wireRouter.ts) 为 `8px` 均匀网格 + 二叉堆 A\* 避障多网络路由器（预留 16px 引脚桩 + 异网共线/转角高惩罚 + 同网干线共享），验证全部 6 套模板及密集多网交叉均实现 **0 器件重叠、0 异网导线重叠**。
+- **双通道数电 AI Agent 联动与真实 DeepSeek `4/4` 实测收口**：新建 [digitalStore.ts](../apps/web/src/digitalStore.ts) 与 [digitalAgentEngine.ts](../apps/web/src/digital/digitalAgentEngine.ts) 并接入 [agentRunner.ts](../apps/web/src/agent/agentRunner.ts) 及同屏 `CopilotDrawer`（即时落盘画布 + 底部一键撤销提示条）；通过本地保存的 `deepseek-v4-flash` 实测并修复了只读追问中常量赋值/「画布」关键词误触发综合及无无关项应用题手填二进制下标偶发错位的问题，最终 4 组实测（举重裁判全与非+国标、8421 BCD ≥ 5 无关项检测、三人表决多输出 `Y/Z`、基于画布快照只读追问）**4/4 全量一次通过**，同步升级发布 **`v6.1.0`**。
+
 ## 2026-11-24 —— MathCanvas v6.0.0（全新「高等数学」十大交互可视化工作台、AI Agent 大学数学精确求解、Android 图标修复与仓库整理）
 
 - **高等数学计算内核与交互工作台落地**：在 `packages/geometry-kernel/src/higher-math/` 实现 CSP 安全 RPN 字节码编译器及一元极值/定积分、拉格朗日乘数 Newton–KKT 与 Marching Squares 等高线、ODE RK45 与二维自治相平面稳定性、显式 3D 曲面 Hessian 驻点与切平面、2D 热传导/波动/泊松 PDE（含 WebWorker 60fps 仿真）、Jet 自动微分泰勒与傅里叶级数、直角/极坐标二重积分与散度旋度、$2\times 2$ 矩阵特征值/SVD、概率分布与 CLT 共 10 大模块；前端激活「高等数学」独立工作区（[CalculusWorkbench.tsx](../apps/web/src/components/calculus/CalculusWorkbench.tsx)）与 40+ 教学预设。

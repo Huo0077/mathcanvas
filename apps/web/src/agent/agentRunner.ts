@@ -7,10 +7,14 @@ import { contentFingerprint } from "@draw/scene-graph"
 
 import { useAgentStore, setDocumentGenerationReader, type AgentConversation } from "../agentStore"
 import { useCalculusStore } from "../calculusStore"
+import { useDigitalStore } from "../digitalStore"
 import { useSceneStore } from "../store"
 import { conversationRepository } from "../conversationRepository"
 import { summaryOfDocument } from "../conversationSummary"
 import { appendRunEvent } from "../services/runEventClient"
+import { invokeDesktop } from "../services/desktopRuntime"
+import { startModelRun } from "../services/modelClient"
+import { hasDigitalLogicIntent, runDigitalAgentTurn } from "../digital/digitalAgentEngine"
 import { createAgentRuntime, type AgentRuntime } from "./agentRuntime"
 import { deriveAcceptance } from "./acceptance"
 import { SYSTEM_PROMPT_VERSION } from "./systemPrompt"
@@ -608,6 +612,70 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
       const delivery = { candidateHash: null as string | null, draftId: null as string | null, agentWrites: 0 }
       const unresolved = imageEvidence?.uncertainties.filter((item, index) => item.impact !== "appearance" && !imageEvidence.reviewed.includes(index)) ?? []
       const unconfirmedCount = imageEvidence?.unconfirmedObservations ?? 0
+
+      // 数字电路双通道 Agent（通道 A 离线确定性秒出 + 通道 B 大模型工具闭环）：
+      // 仅在未注入脚本化测试 planner 时生效，绝不影响现有几何/高数测试与规划路径。
+      if (
+        dependencies.planner === undefined &&
+        unresolved.length === 0 &&
+        unconfirmedCount === 0 &&
+        hasDigitalLogicIntent(prompt, useSceneStore.getState().document.workspace)
+      ) {
+        const digitalState = useDigitalStore.getState()
+        const outcome = await runDigitalAgentTurn(
+          prompt,
+          { graph: digitalState.graph, symbolStandard: digitalState.symbolStandard },
+          {
+            runId,
+            resolveProvider: dependencies.modelPlanner?.resolveProvider ?? resolveActiveProvider,
+            startModelRun: (req) =>
+              dependencies.modelPlanner?.runModel
+                ? dependencies.modelPlanner.runModel(
+                    { ...req, tools: req.tools ?? [] },
+                    { isCancelled: () => false }
+                  )
+                : startModelRun(req, { invoke: invokeDesktop })
+          }
+        )
+        const now = Date.now()
+        for (const step of outcome.traceSteps) {
+          useAgentStore.getState().recordRunEvent(
+            {
+              phase: step.phase,
+              status: step.phase === "failed" ? "error" : "ok",
+              summary: step.summary,
+              at: now,
+              ...(step.toolId ? { toolId: step.toolId } : {})
+            },
+            eventRunId
+          )
+        }
+        const didMutate = Boolean(outcome.nextGraph || outcome.nextStandard)
+        if (outcome.nextGraph) {
+          useDigitalStore.getState().commitGraph(outcome.nextGraph, {
+            fit: true,
+            templateId: outcome.templateId,
+            symbolStandard: outcome.nextStandard,
+            agentSummary: outcome.noticeSummary
+          })
+        } else if (outcome.nextStandard) {
+          useDigitalStore.getState().setSymbolStandard(outcome.nextStandard)
+        }
+        if (didMutate && useSceneStore.getState().document.workspace !== "digital") {
+          useSceneStore.getState().switchWorkspace("digital", "agent")
+        }
+        await useAgentStore.getState().recordAnswer(outcome.replyText, eventRunId, generation())
+        await useAgentStore.getState().recordReceipt(
+          {
+            status: didMutate ? "committed" : "no_change",
+            ...(outcome.noticeSummary ? { detail: outcome.noticeSummary } : {})
+          },
+          eventRunId,
+          generation()
+        )
+        if (eventRunId !== undefined) useAgentStore.getState().endRun(eventRunId)
+        return { phase: "completed", draftId: null }
+      }
       const selection: PlannerSelection = unresolved.length === 0 && unconfirmedCount === 0 ? await selectPlanner(prompt, imageNotes, eventRunId) : {
         requestedSkillIds: [], textProfileId: "local-planner",
         planner: { plan: async () => ({

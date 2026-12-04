@@ -8,6 +8,18 @@
 
 
 
+## 2026-12-04 —— MathCanvas v6.1.0（全新「数字电路」三区极简交互工作台、双通道数电 AI Agent 联动与 STIX Two Text 字体升级）
+
+- **全新「数字电路」内核与零叠线多网络避障布线**（[booleanEngine.ts](apps/web/src/digital/booleanEngine.ts)、[circuitGraph.ts](apps/web/src/digital/circuitGraph.ts)、[circuitSynthesizer.ts](apps/web/src/digital/circuitSynthesizer.ts)、[wireRouter.ts](apps/web/src/digital/wireRouter.ts)）：
+  - 新增递归下降布尔表达式解析器与 Quine–McCluskey + Petrick 精确 SOP/POS 化简器（支持 2–4 变量与无关项 `X`）、静态 1 冒险检测与 `withHazardRedundancy` 共识冗余项自动消除；
+  - 新增多输入多输出可编辑电路图模型（`INPUT/OUTPUT/CONST0/CONST1/AND/OR/NOT/NAND/NOR/XOR/XNOR`）、Kahn 拓扑安全求值、任意 1–6 输入多输出真值表/卡诺图反推及 5 套经典多口模板；
+  - 自研 `8px` 均匀网格 + 二叉堆 A\* 避障多网络正交布线引擎与 IEEE/IEC 实心节点圆点计算，经全量模板与密集多网交叉实测验证 0 器件穿透、0 异网导线重叠。
+- **三区极简数字电路交互工作台**（[DigitalLogicWorkbench.tsx](apps/web/src/components/digital/DigitalLogicWorkbench.tsx)、[CircuitEditorCanvas.tsx](apps/web/src/components/digital/CircuitEditorCanvas.tsx)、[KarnaughMapView.tsx](apps/web/src/components/digital/KarnaughMapView.tsx)、[TimingWaveformSvg.tsx](apps/web/src/components/digital/TimingWaveformSvg.tsx)、[digital.css](apps/web/src/styles/digital.css)、[digitalStore.ts](apps/web/src/digitalStore.ts)）：
+  - 注册 `"digital"` 工作区，提供左侧精简器件库、中央无限缩放/平移/磁吸连线/对齐参考线/框选多选/右键菜单画布与右侧多输出卡诺图/真值表/时序波形/表达式综合栏，支持美标（ANSI）↔ 国标（GB/IEC）切换、一键消除静态 1 冒险及 SVG/PNG 导出。
+- **双通道数字电路 AI Agent 联动与真机实测**（[digitalAgentEngine.ts](apps/web/src/digital/digitalAgentEngine.ts)、[agentRunner.ts](apps/web/src/agent/agentRunner.ts)、[App.tsx](apps/web/src/App.tsx)）：
+  - 通道 A 提供 0 延迟离线确定性综合/诊断/消冒险/门型转换/标制切换/整理；通道 B 注入当前电路精确 JSON 快照并通过 `digital_synthesize_equations` / `digital_synthesize_truth_table` / `digital_transform_circuit` 闭环解决复杂中文应用题，实时落盘并附带一键撤销提示条；通过真实 `deepseek-v4-flash` 4 组端到端实测（4/4 全过）。
+- **离线 STIX Two Text 数学字体升级与全平台发布同步至 `v6.1.0`**（[mathLabelTypography.ts](apps/web/src/mathLabelTypography.ts)、[tauri.conf.json](apps/desktop/src-tauri/tauri.conf.json)、[Cargo.toml](apps/desktop/src-tauri/Cargo.toml)、[README.md](README.md)、[README.en.md](README.en.md)、[portal/index.html](portal/index.html)、[v6.1.0.md](docs/release/v6.1.0.md)）。
+
 ## 2026-11-24 —— MathCanvas v6.0.0（全新「高等数学」十大交互可视化工作台、AI Agent 大学数学精确求解与 Android 图标/仓库升级）
 
 - **纯计算高等数学内核（`@draw/geometry-kernel/src/higher-math/`）**（[bytecode.ts](packages/geometry-kernel/src/higher-math/bytecode.ts)、[extrema1d.ts](packages/geometry-kernel/src/higher-math/extrema1d.ts)、[contour.ts](packages/geometry-kernel/src/higher-math/contour.ts)、[ode.ts](packages/geometry-kernel/src/higher-math/ode.ts)、[surface3d.ts](packages/geometry-kernel/src/higher-math/surface3d.ts)、[pde.ts](packages/geometry-kernel/src/higher-math/pde.ts)、[series.ts](packages/geometry-kernel/src/higher-math/series.ts)、[multivariable.ts](packages/geometry-kernel/src/higher-math/multivariable.ts)、[linalg2d.ts](packages/geometry-kernel/src/higher-math/linalg2d.ts)、[probability.ts](packages/geometry-kernel/src/higher-math/probability.ts)）：

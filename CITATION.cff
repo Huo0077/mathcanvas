@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use MathCanvas in your teaching, coursework, or research, please cite it using this metadata."
 type: software
 title: "MathCanvas: AI-Native Interactive 2D/3D Geometry, Higher Mathematics & CAD Workbench"
-version: "6.0.0"
-date-released: "2026-11-24"
+version: "6.1.0"
+date-released: "2026-12-04"
 authors:
   - alias: "Huo0077"
     website: "https://github.com/Huo0077"

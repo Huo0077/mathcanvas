@@ -21,6 +21,7 @@ import "./styles/agent.css"
 import "./styles/settings.css"
 import "./styles/workspace-layout.css"
 import "./styles/calculus.css"
+import "./styles/digital.css"
 
 applyReducedMotion(loadReducedMotion())
 applyFontScale(loadFontScale())

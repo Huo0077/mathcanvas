@@ -2,7 +2,7 @@ import type { GeometryDocument, PrimitiveSpec, ValidationResult, Vector3 } from 
 import { MEASUREMENT_METRICS } from "./types"
 import { isSampledPrimitiveType } from "./sampledTypes"
 
-const workspaces = new Set(["calculus", "conics", "cad", "geometry3d"])
+const workspaces = new Set(["calculus", "conics", "cad", "geometry3d", "digital"])
 const primitiveTypes = new Set(["point", "point3", "line", "line3", "segment", "segment3", "ray", "ray3", "polyline", "connection", "locus", "parabola", "ellipse", "hyperbola", "function", "derivative", "tangent", "normal", "secant", "integral", "analysisSet", "cube", "pyramid", "cylinder", "cone", "sphere", "plane3", "circle3", "edge3", "face3", "polyhedron3", "section", "intersectionLine", "intersectionSolid", "intersectionFace", "intersectionPoint3", "circle", "arc", "intersection", "lineCircleIntersection", "circleIntersection", "curveIntersection", "intersectionSet"])
 /**
  * 能长出切线的来源曲线。

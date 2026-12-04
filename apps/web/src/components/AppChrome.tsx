@@ -80,7 +80,7 @@ export function AppChrome({
   }
 
   return <div className="clean-chrome" ref={chromeRef}>
-    <WorkspaceHeader title={{ conics: "平面几何", geometry3d: "立体几何", cad: "工程图纸", calculus: "高等数学" }[activeWorkspace]}>
+    <WorkspaceHeader title={{ conics: "平面几何", geometry3d: "立体几何", cad: "工程图纸", calculus: "高等数学", digital: "数字电路" }[activeWorkspace]}>
       <CommandSearch commands={searchableCommands} onRun={execute} />
       <button type="button" className="clean-button" data-menu-trigger aria-expanded={menu === "file"} onClick={() => toggleMenu("file")}>文件 <span aria-hidden="true">⌄</span></button>
       <button type="button" className="clean-button primary" aria-label="保存 .mgeo" onClick={onSave}>保存</button>
@@ -91,7 +91,7 @@ export function AppChrome({
           aria-pressed={activeWorkspace === workspace.id}
           onClick={() => { onWorkspaceChange(workspace.id); closeMenu() }}>{workspace.label}</button>)}
       </div>
-      {activeWorkspace !== "calculus" && <div className="clean-toolbar-tools">
+      {activeWorkspace !== "calculus" && activeWorkspace !== "digital" && <div className="clean-toolbar-tools">
         <div className="clean-primary-tools">
           {primary.map((command) => <button key={command.id} type="button" className="clean-icon-button"
             aria-label={command.label} title={command.prompt ?? command.label}
