@@ -79,11 +79,12 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 
 ## 🎯 Why MathCanvas?
 
-| Capability | **MathCanvas v6.0** | GeoGebra | Desmos | MATLAB / Python |
+| Capability | **MathCanvas v6.1** | GeoGebra | Desmos | MATLAB / Python |
 | --- | :---: | :---: | :---: | :---: |
 | **Natural-Language Problem → Verified Scene** | ✅ Built-in AI + Certificate Gate | ❌ Manual commands | ❌ Formulas only | ❌ Requires coding |
 | **3D Solid Folding, Auxiliary Planes & Exact Angles** | ✅ Exact radical `sin` / `cos` | ⚠️ Numerical mostly | ❌ Limited 3D | ❌ Scripted plots |
 | **Zero-Code University Higher-Math & 60fps PDE Lab** | ✅ 10 interactive visual modules | ⚠️ Partial | ❌ 1D/2D focus | ⚠️ Paid / coding |
+| **Digital Logic Schematic, K-Map & Dual-Channel AI** | ✅ 8px zero-stacking A\* routing + 1-click hazard fix | ❌ | ❌ | ❌ |
 | **3D → Standard 4-View CAD Engineering Export** | ✅ SVG / DXF / PDF / HTML | ❌ | ❌ | ❌ |
 | **Lightweight Native Desktop + Android Offline App** | ✅ Tauri 2 (~10 MB) + Signed APK | ✅ | 🌐 Web/Mobile | ❌ Multi-GB desktop |
 
@@ -94,7 +95,7 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 1. **AI Problem Reader & Mathematical Verification Certificate Gate**:
    - Paste high-school geometry, conic section, or university calculus/linear-algebra/probability problems directly in natural language.
    - Automatically infers auxiliary segments and spatial planes, previews every candidate primitive in an isolated ghost draft, verifies premises numerically/symbolically before commit, and supports single-step `Ctrl+Z` undo.
-2. **Five Specialized Workspaces**:
+2. **Six Specialized Workspaces**:
    - **Planar Geometry & Conics**: Points, lines, circles, arcs, ellipses, hyperbolas (with automatic asymptotes), parabolas, derivatives, tangents, definite integrals, and curve-bound dynamic points.
    - **3D Solid Geometry**: Polyhedra wizard, point-on-edge/face/solid bindings, unfolded net animation, circumscribed/inscribed spheres, and one-click dihedral, line-plane, and skew-line angle measurements with exact radical expressions.
    - **University Higher Mathematics (10 Interactive Modules)**:
@@ -108,6 +109,7 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
      8. Cartesian (`dx dy` / `dy dx`) & Polar (`r dr dθ`) Double Integrals with 3D Riemann Prisms
      9. `2×2` Linear Algebra Transformations (Homotopy animation, complex/real eigenvalues & SVD unit-circle deformation)
      10. Probability Distributions (Normal, Binomial, Poisson, Exponential, `χ²`, Student-`t`) & Central Limit Theorem Lab
+   - **Digital Logic Circuits (Minimalist 3-Zone EDA & Dual-Channel AI)**: Multi-input/multi-output interactive schematic editor with infinite pan/zoom, magnetic wiring, ANSI/IEEE ↔ GB/IEC gate symbol switching, 8px zero-stacking obstacle-aware A\* multi-net routing, exact Quine–McCluskey + Petrick K-map/truth-table/waveform reverse analysis, 1-click static-1 hazard elimination, and dual-channel offline + LLM tool-calling Digital Logic AI Agent.
    - **Engineering Drafting (CAD)**: One-click front, top, left, and axonometric projections from 3D models, layers, dimensions, and SVG / DXF / PDF / standalone interactive HTML exports.
    - **13 LLM Provider Presets & Native Encrypted Keyring**: DeepSeek, OpenAI, Claude, Gemini, Qwen, GLM, Kimi, SiliconFlow, Doubao, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, backed by Windows Credential Manager and Android `ChaCha20 + HMAC-SHA256` encrypted storage.
 

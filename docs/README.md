@@ -7,7 +7,7 @@
 | 文档 | 说明 |
 | --- | --- |
 | [`current-status.md`](current-status.md) | **唯一实时状态入口**：当前产品版本、门禁读数与阶段进展 |
-| [`feature-catalog.md`](feature-catalog.md) | 全工作区（平面几何、立体几何、高等数学、工程制图、Agent）能力清单 |
+| [`feature-catalog.md`](feature-catalog.md) | 全工作区（平面几何、立体几何、高等数学、数字电路、工程制图、Agent）能力清单 |
 | [`architecture.md`](architecture.md) | 前后端、确定性几何/高数内核、响应式场景图与宿主壳分层架构 |
 | [`project-progress.md`](project-progress.md) | 按时间倒序记录的研发与实测过程日志（早期归档见 [`project-progress-early.md`](project-progress-early.md)） |
 | [`agent-next-round-progress.md`](agent-next-round-progress.md) | Agent 演进与下一阶段工作导航 |

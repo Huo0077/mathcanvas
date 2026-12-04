@@ -12,10 +12,15 @@
 
 **已知限制不得被功能目录掩盖**：早期审查发现的 C1 漏小问条件错误放行、M2 题图复核绕过、原生安全与 E2E 问题已分别按 [主计划](superpowers/plans/2026-11-15-main-restart-master-plan.md) 的 `G0/G1/G2` 及 `G3-Math`（36/36）收口，[审查驱动技术附录](superpowers/plans/2026-11-15-review-driven-next-implementation-plan.md)保留技术参考；DeepSeek 真实模型画图测试（按用户指示保留由其本人后续执行）、非沙盒桌面交互走查、人工可读性签收与 `P8` 发布门禁仍未关闭，真实状态仅以[当前状态](current-status.md)为准。
 
-## v5.1.0–v6.0.0 新增核心能力（2026-11-22 ~ 2026-11-24）
+## v5.1.0–v6.1.0 新增核心能力（2026-11-22 ~ 2026-12-04）
 
-> 实时门禁与完整发布摘要见 [当前状态](current-status.md) 与 [v6.0.0 发布说明](release/v6.0.0.md)。
+> 实时门禁与完整发布摘要见 [当前状态](current-status.md) 与 [v6.1.0 发布说明](release/v6.1.0.md)。
 
+- **数字电路三区极简交互工作台、零叠线布线与双通道数电 AI Agent（`v6.1.0`）**：
+  - **独立「数字电路」工作区（`"digital"`）**：左侧精简器件库（IN/OUT/常量 0/1、`AND/OR/NOT/NAND/NOR/XOR/XNOR` 门器件与 5 套经典多口模板）；中央无限平移/滚轮锚定缩放画布，支持拖拽/单击/双击放置、双向 18px 磁吸连线、引脚对齐参考线、框选多选/成组拖动、右键菜单、美标（ANSI/IEEE）↔ 国标（GB/IEC 60617）符号切换、拓扑整理与 SVG/PNG 导出；右侧实时多输出逻辑分析栏（格雷码卡诺图、多输出真值表、时序波形、多行表达式综合与静态 1 冒险一键消除）。
+  - **确定性逻辑内核与 8px 零叠线 A\* 多网络路由器**：内置递归下降布尔解析器、Quine–McCluskey + Petrick SOP/POS 精确化简（支持 2–4 变量与无关项 `X`）、`withHazardRedundancy` 共识冗余项自动消冒险以及 `8px` 均匀网格 + 二叉堆 A\* 多网络避障正交布线（预留 16px 引脚桩 + 异网共线/转角高惩罚 + 同网干线共享 + IEEE/IEC 实心节点圆点，全量模板实测 0 器件穿透、0 异网叠线）。
+  - **双通道数电 AI Agent 同屏共创**：通道 A（0 延迟离线确定性路由）覆盖布尔式/最小项综合、经典多口电路、电路诊断、一键消冒险、门型等价转换与整理；通道 B（大模型 + 确定性工具闭环 `digital_synthesize_equations` / `digital_synthesize_truth_table` / `digital_transform_circuit`）自动注入当前电路精确 JSON 快照攻克中文应用题与只读追问，即时写入画布并配底部一键撤销条；通过真实 `deepseek-v4-flash` 4 组端到端实测 4/4 一次通过。
+  - **数学画布字体清晰度升级**：引入离线打包 `STIX Two Text Variable` 数学字体与 [mathLabelTypography.ts](../apps/web/src/mathLabelTypography.ts)，锐化 2D/3D 画布与坐标轴标注排版并在设置页支持实时预览。
 - **大学高等数学十大交互可视化工作台与 Agent 机器精度解题（`v6.0.0`）**：
   - **独立「高等数学」工作区**：涵盖一元极值/尖点/拐点/渐近线与复合 Gauss–Legendre 定积分、拉格朗日乘数法等高线相切与三维 Newton–KKT 求解（支持 2D↔3D 抬升联动）、ODE 斜率场 RK45 与二维自治相平面平衡点稳定性、显式 3D 曲面 Hessian 驻点/鞍点与切平面、WebWorker 60fps 二维热传导/波动/泊松 PDE 仿真、Jet 自动微分泰勒与傅里叶轮盘合成、直角/极坐标二重积分与散度旋度探针、$2\times 2$ 矩阵同伦变换/特征值/SVD 及 6 大概率分布与中心极限定理（CLT）抽样实验；
   - **AI Agent 高数精确求解与无缝联动**：`dsActionTools` `query_measurement` 新增 10 类高数精确内核求解器，支持离线确定性高数规划（严格零拦截初高中几何基准题）与提问自动同步参数至「高等数学」工作台，经真实 `deepseek-v4-flash` 端到端 10 题实测 10/10 全过。
@@ -32,7 +37,7 @@
 
 ## 桌面题图识别（开发版 · UI 已暂时隐藏）
 
-> **2026-11-24 状态说明**：由于正式识图服务尚未配备，当前 `v5.3.0` 仍通过 [featureFlags.ts](../apps/web/src/featureFlags.ts) 中的 `IMAGE_READER_UI_ENABLED = false` 暂时隐藏全部前端识图入口（功能区「图片识题」、Agent 输入栏「图片识题」按钮与题图识别面板、工具栏「拍照识题」）。下方描述的底层识别组件、协议与单测（`ProblemImageComposer.test.tsx`）继续保留，待后续识图能力正式开发完成后将开关改为 `true` 即可恢复。
+> **2026-12-04 状态说明**：由于正式识图服务尚未配备，当前 `v6.1.0` 仍通过 [featureFlags.ts](../apps/web/src/featureFlags.ts) 中的 `IMAGE_READER_UI_ENABLED = false` 暂时隐藏全部前端识图入口（功能区「图片识题」、Agent 输入栏「图片识题」按钮与题图识别面板、工具栏「拍照识题」）。下方描述的底层识别组件、协议与单测（`ProblemImageComposer.test.tsx`）继续保留，待后续识图能力正式开发完成后将开关改为 `true` 即可恢复。
 
 1. 在「设置 → 模型服务」添加支持图像的模型，点击「验证」。图像验证要求模型读出测试图的验证码。旧版的图像验证记录需要重新验证。
 2. 先进入适合题型的平面或立体工作区，再打开「更多工具 → 图片识题」，也可直接在 Agent 输入框粘贴。支持拖入、粘贴或选择 PNG、JPEG、WebP 文件，可同时添加同一题的题干和配图，最多两张。
