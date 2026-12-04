@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest"
+
+import { extractConversationHistory, routeAgentDomain, WORKSPACE_COPILOT_META } from "./agentDomainRouter"
+
+describe("agentDomainRouter (unified 4-domain arbitration & multi-turn memory)", () => {
+  it("prevents cross-domain hijack: Finance prompt from Digital workspace routes to finance", () => {
+    expect(routeAgentDomain("画一个利润桥瀑布图", "digital")).toBe("finance")
+    expect(routeAgentDomain("画双轴组合图展示营收和毛利率", "digital")).toBe("finance")
+    expect(routeAgentDomain("画一个全加器逻辑电路", "finance")).toBe("digital")
+    expect(routeAgentDomain("画一个正方体 ABCD-A1B1C1D1", "finance")).toBe("geometry")
+    expect(routeAgentDomain("画椭圆 x^2/9 + y^2/4 = 1", "calculus")).toBe("geometry")
+    expect(routeAgentDomain("求 f(x) = x^3 - 3x 的极值与拐点", "conics")).toBe("calculus")
+  })
+
+  it("keeps ambiguous multi-turn follow-ups sticky to the active workspace", () => {
+    expect(routeAgentDomain("把刚才的成本改成 180 再算一遍", "finance")).toBe("finance")
+    expect(routeAgentDomain("在刚才那个表决器基础上再加一个输入 D", "digital")).toBe("digital")
+    expect(routeAgentDomain("把刚才展开的阶数改成 7 阶", "calculus")).toBe("calculus")
+    expect(routeAgentDomain("把这条线加粗标红", "conics")).toBe("geometry")
+  })
+
+  it("does not let Finance '最大收益/最大亏损' trigger Calculus", () => {
+    expect(routeAgentDomain("这个策略的最大收益和最大亏损是多少？", "finance")).toBe("finance")
+  })
+
+  it("extracts bounded multi-turn conversation history cleanly", () => {
+    const msgs = [
+      { id: "m1", role: "user", text: "第一轮提问" },
+      { id: "m2", role: "assistant", text: "第一轮回答" },
+      { id: "m3", role: "user", text: "第二轮提问" },
+      { id: "m4", role: "assistant", text: "", pending: true }
+    ]
+    const history = extractConversationHistory(msgs, "m3", 6)
+    expect(history).toEqual([
+      { role: "user", content: "第一轮提问" },
+      { role: "assistant", content: "第一轮回答" }
+    ])
+  })
+
+  it("provides workspace-specific Copilot metadata for all 6 workspaces", () => {
+    for (const ws of ["conics", "geometry3d", "cad", "calculus", "digital", "finance"] as const) {
+      expect(WORKSPACE_COPILOT_META[ws].label.length).toBeGreaterThan(0)
+      expect(WORKSPACE_COPILOT_META[ws].quickPrompts.length).toBeGreaterThanOrEqual(3)
+    }
+  })
+})

@@ -8,13 +8,17 @@ import { contentFingerprint } from "@draw/scene-graph"
 import { useAgentStore, setDocumentGenerationReader, type AgentConversation } from "../agentStore"
 import { useCalculusStore } from "../calculusStore"
 import { useDigitalStore } from "../digitalStore"
+import { useFinanceStore } from "../financeStore"
 import { useSceneStore } from "../store"
 import { conversationRepository } from "../conversationRepository"
 import { summaryOfDocument } from "../conversationSummary"
 import { appendRunEvent } from "../services/runEventClient"
 import { invokeDesktop } from "../services/desktopRuntime"
-import { startModelRun } from "../services/modelClient"
-import { hasDigitalLogicIntent, runDigitalAgentTurn } from "../digital/digitalAgentEngine"
+import { cancelModelRun, startModelRun } from "../services/modelClient"
+import { extractConversationHistory, routeAgentDomain } from "./agentDomainRouter"
+import { runCalculusAgentTurn } from "../calculus/calculusAgentEngine"
+import { runDigitalAgentTurn } from "../digital/digitalAgentEngine"
+import { runFinanceAgentTurn } from "../finance/financeAgentEngine"
 import { createAgentRuntime, type AgentRuntime } from "./agentRuntime"
 import { deriveAcceptance } from "./acceptance"
 import { SYSTEM_PROMPT_VERSION } from "./systemPrompt"
@@ -495,6 +499,8 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
   }
   /** 最近一轮（老调用方不传 `runId` 时用它）。 */
   let lastRunId: string | null = null
+  /** 正在运行中的数电/财务/高数独立通道运行表（支持用户点击「停止」实时取消）。 */
+  const domainActiveRuns = new Map<string, { cancelled: boolean; eventRunId: string | undefined }>()
 
   /**
    * 用户指的那一轮。
@@ -593,7 +599,6 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
   async function runPrompt(text: string, promptMessageId: string, options?: RunPromptOptions): Promise<RunPromptResult> {
       const requestedSelectedIds = options?.selectedIds ?? []
       const { prompt, imageNotes, imageEvidence } = splitImagePrompt(text)
-      useCalculusStore.getState().syncFromAgentPrompt(prompt)
       sequence += 1
       const runId = `run-${sequence}-${Date.now().toString(36)}`
       /**
@@ -613,68 +618,143 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
       const unresolved = imageEvidence?.uncertainties.filter((item, index) => item.impact !== "appearance" && !imageEvidence.reviewed.includes(index)) ?? []
       const unconfirmedCount = imageEvidence?.unconfirmedObservations ?? 0
 
-      // 数字电路双通道 Agent（通道 A 离线确定性秒出 + 通道 B 大模型工具闭环）：
-      // 仅在未注入脚本化测试 planner 时生效，绝不影响现有几何/高数测试与规划路径。
-      if (
-        dependencies.planner === undefined &&
-        unresolved.length === 0 &&
-        unconfirmedCount === 0 &&
-        hasDigitalLogicIntent(prompt, useSceneStore.getState().document.workspace)
-      ) {
-        const digitalState = useDigitalStore.getState()
-        const outcome = await runDigitalAgentTurn(
-          prompt,
-          { graph: digitalState.graph, symbolStandard: digitalState.symbolStandard },
-          {
-            runId,
-            resolveProvider: dependencies.modelPlanner?.resolveProvider ?? resolveActiveProvider,
-            startModelRun: (req) =>
-              dependencies.modelPlanner?.runModel
-                ? dependencies.modelPlanner.runModel(
-                    { ...req, tools: req.tools ?? [] },
-                    { isCancelled: () => false }
-                  )
-                : startModelRun(req, { invoke: invokeDesktop })
+      // 全平台四域统一总路由（高中几何 / 高等数学 / 数字电路 / 财务分析）：
+      // 1) 显式强领域词跨区直达，杜绝数电抢劫财务、高数被踢回平面几何；
+      // 2) 全部独立域统一注入最近 6 轮多轮对话记忆与实时 Cancel 取消句柄；
+      // 3) 仅在未注入脚本化测试 planner 时启用，绝不干扰几何内核测试。
+      const activeWs = useSceneStore.getState().document.workspace
+      const targetDomain =
+        dependencies.planner === undefined && unresolved.length === 0 && unconfirmedCount === 0
+          ? routeAgentDomain(prompt, activeWs)
+          : "geometry"
+
+      if (targetDomain !== "geometry") {
+        const activeConv =
+          (pinned?.conversationId
+            ? useAgentStore.getState().conversations.find((c) => c.id === pinned.conversationId)
+            : undefined) ?? useAgentStore.getState().activeConversation
+        const historyTurns = extractConversationHistory(activeConv?.messages ?? [], promptMessageId, 6)
+        const domainSlot = { cancelled: false, eventRunId }
+        domainActiveRuns.set(runId, domainSlot)
+        lastRunId = runId
+
+        const runModelWithCancel = (req: Parameters<typeof startModelRun>[0]) =>
+          dependencies.modelPlanner?.runModel
+            ? dependencies.modelPlanner.runModel(
+                { ...req, tools: req.tools ?? [] },
+                { isCancelled: () => domainSlot.cancelled }
+              )
+            : startModelRun(req, { invoke: invokeDesktop })
+
+        const sharedDeps = {
+          runId,
+          history: historyTurns,
+          resolveProvider: dependencies.modelPlanner?.resolveProvider ?? resolveActiveProvider,
+          startModelRun: runModelWithCancel
+        }
+
+        try {
+          if (targetDomain === "calculus") {
+            const calcState = useCalculusStore.getState()
+            const outcome = await runCalculusAgentTurn(prompt, calcState.liveSnapshot, sharedDeps)
+            if (domainSlot.cancelled) return { phase: "completed", draftId: null }
+            const now = Date.now()
+            for (const step of outcome.traceSteps) {
+              useAgentStore.getState().recordRunEvent(
+                { phase: step.phase, status: step.phase === "failed" ? "error" : "ok", summary: step.summary, at: now, ...(step.toolId ? { toolId: step.toolId } : {}) },
+                eventRunId
+              )
+            }
+            const didMutate = Boolean(outcome.nextRoute)
+            if (outcome.nextRoute) {
+              useCalculusStore.getState().syncHigherMathRoute(outcome.nextRoute, prompt, outcome.noticeSummary)
+              if (useSceneStore.getState().document.workspace !== "calculus") {
+                useSceneStore.getState().switchWorkspace("calculus", "agent")
+              }
+            }
+            await useAgentStore.getState().recordAnswer(outcome.replyText, eventRunId, generation())
+            await useAgentStore.getState().recordReceipt(
+              { status: didMutate ? "committed" : "no_change", ...(outcome.noticeSummary ? { detail: outcome.noticeSummary } : {}) },
+              eventRunId,
+              generation()
+            )
+            if (eventRunId !== undefined) useAgentStore.getState().endRun(eventRunId)
+            return { phase: "completed", draftId: null }
           }
-        )
-        const now = Date.now()
-        for (const step of outcome.traceSteps) {
-          useAgentStore.getState().recordRunEvent(
-            {
-              phase: step.phase,
-              status: step.phase === "failed" ? "error" : "ok",
-              summary: step.summary,
-              at: now,
-              ...(step.toolId ? { toolId: step.toolId } : {})
-            },
-            eventRunId
-          )
+
+          if (targetDomain === "digital") {
+            const digitalState = useDigitalStore.getState()
+            const outcome = await runDigitalAgentTurn(
+              prompt,
+              { graph: digitalState.graph, symbolStandard: digitalState.symbolStandard },
+              sharedDeps
+            )
+            if (domainSlot.cancelled) return { phase: "completed", draftId: null }
+            const now = Date.now()
+            for (const step of outcome.traceSteps) {
+              useAgentStore.getState().recordRunEvent(
+                { phase: step.phase, status: step.phase === "failed" ? "error" : "ok", summary: step.summary, at: now, ...(step.toolId ? { toolId: step.toolId } : {}) },
+                eventRunId
+              )
+            }
+            const didMutate = Boolean(outcome.nextGraph || outcome.nextStandard)
+            if (outcome.nextGraph) {
+              useDigitalStore.getState().commitGraph(outcome.nextGraph, {
+                fit: true,
+                templateId: outcome.templateId,
+                symbolStandard: outcome.nextStandard,
+                agentSummary: outcome.noticeSummary
+              })
+            } else if (outcome.nextStandard) {
+              useDigitalStore.getState().setSymbolStandard(outcome.nextStandard)
+            }
+            if (didMutate && useSceneStore.getState().document.workspace !== "digital") {
+              useSceneStore.getState().switchWorkspace("digital", "agent")
+            }
+            await useAgentStore.getState().recordAnswer(outcome.replyText, eventRunId, generation())
+            await useAgentStore.getState().recordReceipt(
+              { status: didMutate ? "committed" : "no_change", ...(outcome.noticeSummary ? { detail: outcome.noticeSummary } : {}) },
+              eventRunId,
+              generation()
+            )
+            if (eventRunId !== undefined) useAgentStore.getState().endRun(eventRunId)
+            return { phase: "completed", draftId: null }
+          }
+
+          if (targetDomain === "finance") {
+            const financeState = useFinanceStore.getState()
+            const outcome = await runFinanceAgentTurn(prompt, financeState.model, sharedDeps)
+            if (domainSlot.cancelled) return { phase: "completed", draftId: null }
+            const now = Date.now()
+            for (const step of outcome.traceSteps) {
+              useAgentStore.getState().recordRunEvent(
+                { phase: step.phase, status: step.phase === "failed" ? "error" : "ok", summary: step.summary, at: now, ...(step.toolId ? { toolId: step.toolId } : {}) },
+                eventRunId
+              )
+            }
+            const didMutate = Boolean(outcome.nextModel)
+            if (outcome.nextModel) {
+              useFinanceStore.getState().commitModel(outcome.nextModel, {
+                presetId: outcome.presetId,
+                agentSummary: outcome.noticeSummary,
+                linkedCharts: outcome.linkedCharts
+              })
+              if (useSceneStore.getState().document.workspace !== "finance") {
+                useSceneStore.getState().switchWorkspace("finance", "agent")
+              }
+            }
+            await useAgentStore.getState().recordAnswer(outcome.replyText, eventRunId, generation())
+            await useAgentStore.getState().recordReceipt(
+              { status: didMutate ? "committed" : "no_change", ...(outcome.noticeSummary ? { detail: outcome.noticeSummary } : {}) },
+              eventRunId,
+              generation()
+            )
+            if (eventRunId !== undefined) useAgentStore.getState().endRun(eventRunId)
+            return { phase: "completed", draftId: null }
+          }
+        } finally {
+          domainActiveRuns.delete(runId)
         }
-        const didMutate = Boolean(outcome.nextGraph || outcome.nextStandard)
-        if (outcome.nextGraph) {
-          useDigitalStore.getState().commitGraph(outcome.nextGraph, {
-            fit: true,
-            templateId: outcome.templateId,
-            symbolStandard: outcome.nextStandard,
-            agentSummary: outcome.noticeSummary
-          })
-        } else if (outcome.nextStandard) {
-          useDigitalStore.getState().setSymbolStandard(outcome.nextStandard)
-        }
-        if (didMutate && useSceneStore.getState().document.workspace !== "digital") {
-          useSceneStore.getState().switchWorkspace("digital", "agent")
-        }
-        await useAgentStore.getState().recordAnswer(outcome.replyText, eventRunId, generation())
-        await useAgentStore.getState().recordReceipt(
-          {
-            status: didMutate ? "committed" : "no_change",
-            ...(outcome.noticeSummary ? { detail: outcome.noticeSummary } : {})
-          },
-          eventRunId,
-          generation()
-        )
-        if (eventRunId !== undefined) useAgentStore.getState().endRun(eventRunId)
-        return { phase: "completed", draftId: null }
       }
       const selection: PlannerSelection = unresolved.length === 0 && unconfirmedCount === 0 ? await selectPlanner(prompt, imageNotes, eventRunId) : {
         requestedSkillIds: [], textProfileId: "local-planner",
@@ -1226,6 +1306,20 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
      * 不假装取消成功。
      */
     stop(runId) {
+      const targetId = runId ?? lastRunId
+      if (targetId && domainActiveRuns.has(targetId)) {
+        const slot = domainActiveRuns.get(targetId)!
+        slot.cancelled = true
+        domainActiveRuns.delete(targetId)
+        void cancelModelRun(targetId, invokeDesktop).catch(() => undefined)
+        useAgentStore.getState().failPendingReply(
+          { code: "cancelled_by_user", message: "已按你的要求停下。未修改当前画布。", retryable: true },
+          slot.eventRunId,
+          generation()
+        )
+        if (slot.eventRunId !== undefined) useAgentStore.getState().endRun(slot.eventRunId)
+        return true
+      }
       const entry = resolveRun(runId)
       if (!entry) return false
       const { runtime: run, commit } = entry

@@ -21,6 +21,9 @@ interface EngineeringWorkbenchProps {
   inspectorWidth?: number
   onInspectorResize?: (width: number) => void
   statusBar: ReactNode
+  copilotOpen?: boolean
+  onToggleCopilot?: () => void
+  copilotDrawer?: ReactNode
 }
 
 const modes: { value: CadMode; label: string }[] = [
@@ -28,7 +31,7 @@ const modes: { value: CadMode; label: string }[] = [
   { value: "draft", label: "2D 绘图" }
 ]
 
-export function EngineeringWorkbench({ document, mode, onModeChange, commandBar, leftDock, canvas, inspector, inspectorWidth, onInspectorResize, statusBar }: EngineeringWorkbenchProps) {
+export function EngineeringWorkbench({ document, mode, onModeChange, commandBar, leftDock, canvas, inspector, inspectorWidth, onInspectorResize, statusBar, copilotOpen = false, onToggleCopilot, copilotDrawer }: EngineeringWorkbenchProps) {
   const [leftOpen, setLeftOpen] = useState(() => !isCompactViewport())
   const [rightOpen, setRightOpen] = useState(() => !isCompactViewport())
 
@@ -74,6 +77,11 @@ export function EngineeringWorkbench({ document, mode, onModeChange, commandBar,
       <div className="workbench-dock-toggles">
         <button type="button" aria-expanded={leftOpen} onClick={toggleLeft}>{leftOpen ? "收起" : "展开"}模型与图纸树</button>
         <button type="button" aria-expanded={rightOpen} onClick={toggleRight}>{rightOpen ? "收起" : "展开"}工程属性检查器</button>
+        {onToggleCopilot && (
+          <button type="button" aria-expanded={copilotOpen} onClick={onToggleCopilot}>
+            ✨ AI 助手
+          </button>
+        )}
       </div>
     </div>
     <div className="workbench-command-region" role="region" aria-label="工程命令栏">{commandBar}</div>
@@ -90,6 +98,7 @@ export function EngineeringWorkbench({ document, mode, onModeChange, commandBar,
       <div className="workbench-canvas-slot" role="region" aria-label="工程图视口">{canvas}</div>
       {rightOpen && <div id="engineering-properties-dock" className="workbench-dock workbench-dock-right" role="region" aria-label="工程属性检查器">{inspector}</div>}
       {rightOpen && inspectorWidth !== undefined && onInspectorResize && <InspectorResizeHandle controls="engineering-properties-dock" width={inspectorWidth} onResize={onInspectorResize} />}
+      {copilotDrawer}
     </div>
     <div className="workbench-status-region" role="region" aria-label="工程状态栏">{statusBar}</div>
   </div>

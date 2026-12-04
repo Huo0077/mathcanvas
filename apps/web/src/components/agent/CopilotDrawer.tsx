@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react"
+import type { Workspace } from "@draw/dsl"
+import { WORKSPACE_COPILOT_META } from "../../agent/agentDomainRouter"
 import { useAgentStore } from "../../agentStore"
 import { formatConversationTime } from "../../agentTranscript"
 import { AgentComposer } from "./AgentComposer"
@@ -6,6 +8,7 @@ import { AgentMessageList } from "./AgentMessageList"
 
 export interface CopilotDrawerProps {
   open: boolean
+  activeWorkspace?: Workspace
   onClose: () => void
   onRun?: (prompt: string, promptMessageId: string) => void | Promise<void>
   onConfirm?: (runId?: string) => void
@@ -35,6 +38,7 @@ function GeminiSparkle({ spinning = false }: { spinning?: boolean }) {
  */
 export function CopilotDrawer({
   open,
+  activeWorkspace = "conics",
   onClose,
   onRun,
   onConfirm,
@@ -42,6 +46,7 @@ export function CopilotDrawer({
   onStop,
   onRetry
 }: CopilotDrawerProps) {
+  const workspaceMeta = WORKSPACE_COPILOT_META[activeWorkspace] ?? WORKSPACE_COPILOT_META.conics
   const conversations = useAgentStore((state) => state.conversations)
   const activeConversation = useAgentStore((state) => state.activeConversation)
   const pendingReplyId = useAgentStore((state) => state.pendingReplyId)
@@ -101,7 +106,9 @@ export function CopilotDrawer({
         <div className="copilot-drawer-title">
           <span className="copilot-drawer-icon"><GeminiSparkle spinning={isGenerating} /></span>
           <span>AI 助手</span>
-          <span className="copilot-drawer-badge">同屏共创</span>
+          <span className="copilot-drawer-badge" title={`当前联动工作区：${workspaceMeta.label}`}>
+            {workspaceMeta.label}
+          </span>
         </div>
         <div className="copilot-drawer-actions">
           <button
@@ -189,6 +196,33 @@ export function CopilotDrawer({
         </section>
       )}
       <div className="copilot-drawer-scroll" ref={scrollRef}>
+        {(!activeConversation || activeConversation.messages.length === 0) && (
+          <div style={{ padding: "12px 14px 4px", display: "flex", flexDirection: "column", gap: "6px" }}>
+            <div style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--color-muted)" }}>
+              当前上下文：{workspaceMeta.label}（{workspaceMeta.badge}）· 点击快速开始
+            </div>
+            {workspaceMeta.quickPrompts.map((qp) => (
+              <button
+                key={qp}
+                type="button"
+                style={{
+                  textAlign: "left",
+                  padding: "7px 10px",
+                  borderRadius: "8px",
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-surface-subtle)",
+                  color: "var(--color-ink)",
+                  fontSize: "12px",
+                  lineHeight: 1.4,
+                  cursor: "pointer"
+                }}
+                onClick={() => { void sendPrompt(qp) }}
+              >
+                {qp}
+              </button>
+            ))}
+          </div>
+        )}
         <AgentMessageList
           conversation={activeConversation}
           onExample={(prompt) => { void sendPrompt(prompt) }}
@@ -199,7 +233,7 @@ export function CopilotDrawer({
         />
       </div>
       <div className="copilot-drawer-composer">
-        <AgentComposer onSend={sendPrompt} busy={isGenerating} />
+        <AgentComposer onSend={sendPrompt} busy={isGenerating} placeholder={workspaceMeta.placeholder} />
       </div>
     </aside>
   )

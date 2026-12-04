@@ -4,9 +4,9 @@
 
 # MathCanvas
 
-**面向中学与大学全学段数学教学、立体几何探究、高等数学可视化与工程绘图的 AI 原生交互式数学工作台**
+**面向中学与大学全学段数学教学、立体几何探究、高等数学可视化、数字电路、财务分析与工程绘图的 AI 原生交互式跨端工作台**
 
-[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0)
+[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/Huo0077/mathcanvas/actions/workflows/ci.yml)
 [![Unified Release](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/android-release.yml?style=flat-square&logo=tauri&label=Win%20%26%20Android%20Build)](https://github.com/Huo0077/mathcanvas/actions/workflows/android-release.yml)
 [![Stars](https://img.shields.io/github/stars/Huo0077/mathcanvas?style=flat-square&color=f59e0b)](https://github.com/Huo0077/mathcanvas/stargazers)
@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="#-全平台整合下载v610"><b>📥 下载整合版 v6.1.0</b></a>
+  <a href="#-全平台整合下载v620"><b>📥 下载整合版 v6.2.0</b></a>
   &nbsp;·&nbsp;
   <a href="#-界面展示">📸 界面展示</a>
   &nbsp;·&nbsp;
@@ -42,24 +42,24 @@
 
 ---
 
-> **MathCanvas** 将 **自然语言 AI 读题作图**、**动态几何约束联动**、**二维解析 / 函数分析**、**大学高等数学可视化实验**、**三维立体空间建模** 与 **工程制图四视图投影** 整合在同一个流畅的跨端工作台中。你可以像在传统几何软件里那样自由拖拽动点、调节参数、测量距离与二面角，也可以直接输入一道完整的数学题，由内置 AI 助手自动理解题意、构造图形、联动辅助线与空间面，并经独立数学核验证书检验后写入画布继续探索。
+> **MathCanvas** 将 **自然语言 4 大领域 AI 同屏共创**、**动态几何约束联动**、**二维解析 / 函数分析**、**大学高等数学可视化实验**、**数字电路原理图与零叠线布线**、**机构级财务分析作图（14 种财报/研报图表）**、**三维立体空间建模** 与 **工程制图四视图投影** 整合在同一个流畅的跨端工作台中。你可以像在传统几何与 EDA/BI 软件里那样直接交互编辑，也可以用自然语言多轮对话驱动内置 AI 助手自动路由并精准作图、验算与调优。
 >
 > **持续更新与问题反馈**：MathCanvas 持续高频迭代中。如遇软件 Bug 或有题目无法画出，欢迎直接提交 [GitHub Issue](https://github.com/Huo0077/mathcanvas/issues/new/choose) 或发邮件至 **[dogf9066@gmail.com](mailto:dogf9066@gmail.com)**。
 
 ---
 
-## 📥 全平台整合下载（v6.1.0）
+## 📥 全平台整合下载（v6.2.0）
 
-**`v6.1.0`** 为 **Windows x64 + Android ARM64 全平台整合正式版**（新增全新「数字电路」三区原理图与零叠线布线工作台、双通道数电 AI Agent 联动、离线 STIX Two Text 数学字体升级及高等数学体验深化），所有安装包与 SHA-256 校验文件统一托管于 [GitHub Releases](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0)：
+**`v6.2.0`** 为 **Windows x64 + Android ARM64 全平台整合正式版**（新增全新机构级「财务分析」14 图作图工作台、全平台 4 大领域统一 AI Agent 路由、独立双通道高数 Agent、高数/数电/财务多轮对话与真实中断取消，以及全工作区一致的 Copilot 交互体验），所有安装包与 SHA-256 校验文件统一托管于 [GitHub Releases](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0)：
 
 | 平台 | 安装包类型 | 适用场景 | 直链下载 |
 | --- | --- | --- | --- |
-| **Windows x64** | **NSIS 标准安装程序**（推荐） | 日常使用，含开始菜单快捷方式与标准卸载 | [MathCanvas_6.1.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64-setup.exe) |
-| **Windows x64** | **绿色免安装便携版** | U 盘随身携带、机房免管理员权限即点即用 | [MathCanvas_6.1.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64.exe) |
-| **Windows x64** | **MSI 安装包** | 学校机房域控批量分发 / 静默部署 | [MathCanvas_6.1.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64_en-US.msi) |
-| **Android ARM64** | **正式签名 APK**（推荐） | Android 7.0+ 手机 / 平板，内置品牌自适应图标与 Material 3 触控重排 | [MathCanvas-6.1.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas-6.1.0-android-arm64.apk) |
+| **Windows x64** | **NSIS 标准安装程序**（推荐） | 日常使用，含开始菜单快捷方式与标准卸载 | [MathCanvas_6.2.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64-setup.exe) |
+| **Windows x64** | **绿色免安装便携版** | U 盘随身携带、机房免管理员权限即点即用 | [MathCanvas_6.2.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64.exe) |
+| **Windows x64** | **MSI 安装包** | 学校机房域控批量分发 / 静默部署 | [MathCanvas_6.2.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64_en-US.msi) |
+| **Android ARM64** | **正式签名 APK**（推荐） | Android 7.0+ 手机 / 平板，内置品牌自适应图标与 Material 3 触控重排 | [MathCanvas-6.2.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas-6.2.0-android-arm64.apk) |
 
-- **校验文件**：[SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-android.txt) · [查看全部历史 Releases](https://github.com/Huo0077/mathcanvas/releases)
+- **校验文件**：[SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-android.txt) · [查看全部历史 Releases](https://github.com/Huo0077/mathcanvas/releases)
 - **软件官网门户**：仓库根目录自带纯静态展示门户 [`portal/`](portal/index.html)（含使用说明、实机操作演示视频 `portal/assets/media/demo-workflow.webm`、多工作区交互画廊及 GitHub Releases 直链下载，可直接部署至任意静态 Web 服务器）。
 
 ---
@@ -84,12 +84,13 @@
 
 ## 🎯 为什么选择 MathCanvas？
 
-| 核心能力对比 | **MathCanvas v6.1** | GeoGebra | Desmos | MATLAB / Python |
+| 核心能力对比 | **MathCanvas v6.2** | GeoGebra | Desmos | MATLAB / Python |
 | --- | :---: | :---: | :---: | :---: |
-| **自然语言数学题直接生成可交互图形** | ✅ 内置 AI 读题 + 数学核验证书门禁 | ❌ 需手动逐条输入指令 | ❌ 仅支持手工输入解析式 | ❌ 需手写绘图代码 |
+| **自然语言 4 领域 AI 同屏共创（多轮+证书门禁）** | ✅ 几何 / 高数 / 数电 / 财务统一路由 | ❌ 需手动逐条输入指令 | ❌ 仅支持手工输入解析式 | ❌ 需手写绘图代码 |
 | **立体几何翻折、以线推面与精确空间角** | ✅ 二面角 / 线面角 / 异面角直出根式 `sin`/`cos` | ⚠️ 偏数值近似，辅助面构造繁琐 | ❌ 3D 几何能力受限 | ❌ 静态脚本绘图 |
-| **零代码大学高数 / 线代 / 概率与 60fps PDE 仿真** | ✅ 十大交互可视化实验模块 + AI 精确验算 | ⚠️ 覆盖零散，无内置 PDE 仿真 | ❌ 聚焦一维/二维函数 | ⚠️ 商业授权昂贵或需编程 |
+| **零代码大学高数 / 线代 / 概率与 60fps PDE 仿真** | ✅ 十大交互可视化实验模块 + 独立双通道 AI | ⚠️ 覆盖零散，无内置 PDE 仿真 | ❌ 聚焦一维/二维函数 | ⚠️ 商业授权昂贵或需编程 |
 | **交互式数字电路原理图、卡诺图与双通道数电 AI** | ✅ 8px 零叠线 A\* 布线 + 冒险一键消除 + 离线/模型综合 | ❌ | ❌ | ❌ |
+| **机构级财务分析与研报作图（14 图 + 出版画框）** | ✅ 双轴组合 / 堆叠 / 估值散点 / 瀑布 / 会计括号 / 透明 PNG | ❌ | ❌ | ⚠️ 需手写 Matplotlib 脚本 |
 | **3D 模型一键投影标准工程制图四视图** | ✅ 主/俯/左/轴测同步 + SVG/DXF/PDF/HTML | ❌ | ❌ | ❌ |
 | **轻量级跨端原生离线安装包** | ✅ Tauri 2（~10 MB）+ Android 签名 APK | ✅ | 🌐 网页 / 移动端为主 | ❌ 桌面体积数 GB |
 
@@ -108,12 +109,13 @@
 - **预览态与提交后图元框全量可见**：Agent 完成作图后，图元框立即以独立「AI 预览图元」分组展示全部待落盘对象并支持点击检视属性；确认写入后多面体与命名折叠面默认展开，直接列出全部**顶点 / 棱 / 面**，且支持 `Ctrl+Z` 一步完整撤销。
 - **跨工作区自动路由与往期回溯**：平面解析几何、圆锥曲线切线、函数导数题与立体几何题自动路由到对应维度画布；「往期」面板随时回溯完整推理与上下文。
 
-### 2. 六大专业工作区
+### 2. 六大专业工作区 + 模型设置中心
 - **平面几何（含函数与圆锥曲线）**：点、线、圆、圆弧、椭圆/双曲线/抛物线方程直出、渐近线与切圆自动推导、函数求导/切线/定积分区域，以及曲线轨道动点实时联动与全图元自动取景。
 - **立体几何（3D 实时交互）**：常用立体向导、点绑棱/面/实体、两线定面、单顶点拖拽与多面体自动三角化、透明面/隐藏边/法向量/旋转环/展开图双向联动，以及**二面角、线面角（含垂线/射影/直角标记）、空间直线夹角（含异面直线平移辅助线）** `sin` / `cos` 精确值一键复制。
-- **高等数学（10 大大学数学交互模块）**：一元极值/拐点/渐近线与 Gauss–Legendre 定积分、拉格朗日乘数法等高线相切与 2D↔3D 抬升联动、ODE 斜率场 RK45 与二维自治相平面稳定性、显式 3D 曲面鞍点与切平面、WebWorker 60fps 二维热传导/波动/泊松 PDE 仿真、Jet 自动微分泰勒与傅里叶轮盘合成、直角/极坐标二重积分与散度旋度探针、二阶矩阵同伦变换/特征值/SVD 及 6 大概率分布与中心极限定理抽样实验，全部直通 AI Agent 机器精度求解。
+- **高等数学（10 大大学数学交互模块 + 独立双通道 AI）**：一元极值/拐点/渐近线与 Gauss–Legendre 定积分、拉格朗日乘数法等高线相切与 2D↔3D 抬升联动、ODE 斜率场 RK45 与二维自治相平面稳定性、显式 3D 曲面鞍点与切平面、WebWorker 60fps 二维热传导/波动/泊松 PDE 仿真、Jet 自动微分泰勒与傅里叶轮盘合成、直角/极坐标二重积分与散度旋度探针、二阶矩阵同伦变换/特征值/SVD 及 6 大概率分布与中心极限定理抽样实验，全部直通独立双通道高数 AI Agent 与实时画布快照多轮问答。
 - **数字电路（三区极简交互 EDA 与双通道数电 AI）**：多输入多输出原理图编辑（无限平移/锚定缩放、磁吸双向连线、引脚对齐参考线、框选多选、美标/国标符号一键切换、SVG/PNG 导出）、`8px` 零叠线 A\* 多网络避障正交布线、Quine–McCluskey + Petrick 卡诺图/真值表/时序波形实时反推、静态 1 冒险一键补冗余项消除，并内置离线确定性秒出 + 大模型工具闭环双通道数电 AI 助手。
-- **工程制图（CAD）**：由 3D 文档一键自动投影生成标准四视图（主视/俯视/左视/轴测），支持图层管理、2D 工程标注及 SVG / DXF / PDF / 自包含 HTML 交互快照导出。
+- **财务分析（机构级财报/研报 14 图作图工作台与双通道财务 AI）**：涵盖**双轴柱线组合图（默认，自动对齐零基准线 + 预测斜纹柱）**、**堆叠/100% 堆叠柱状图**、**同业估值散点图（均值四象限 + OLS $R^2$）**、盈亏瀑布桥图、多维对比、财务三表实时联动、资产负债结构、现金流拆解、杜邦 ROE 连环替代、本量利盈亏平衡、DCF 敏感性热力矩阵、风险龙卷风、估值足球场与健康雷达；内置「格式与轴」出版画框（会计负数括号 `(120)`、Y 轴断轴锯齿、底部来源与脚注、5 套专业配色、画布标注层与透明背景 PNG 一键导出/复制）及自然语言格式微调 AI。
+- **工程制图（CAD）**：由 3D 文档一键自动投影生成标准四视图（主视/俯视/左视/轴测），支持图层管理、2D 工程标注、同屏 `✨ AI 助手` 及 SVG / DXF / PDF / 自包含 HTML 交互快照导出。
 - **Agent 与多模型服务设置**：内置 **13 家主流模型预设**（DeepSeek、OpenAI、Claude、Gemini、通义千问、智谱 GLM、Kimi、硅基流动、豆包、OpenRouter、Ollama、LM Studio 及自定义 OpenAI 兼容接口），支持一键「自动获取」可用模型列表与丰富的偏好设置。
 
 ### 3. Android 移动端深度重构与原生集成
@@ -245,7 +247,7 @@ CI / 发布流水线：
 
 ## 📚 文档与版本导航
 
-- **最新发布说明与版本信息**：最新版本标签为 **`v6.1.0`**（[发布说明](docs/release/v6.1.0.md)），完整变更记录见 [CHANGELOG](CHANGELOG.md)，学术与课程引用元数据见 [CITATION.cff](CITATION.cff)。
+- **最新发布说明与版本信息**：最新版本标签为 **`v6.2.0`**（[发布说明](docs/release/v6.2.0.md)），完整变更记录见 [CHANGELOG](CHANGELOG.md)，学术与课程引用元数据见 [CITATION.cff](CITATION.cff)。
 - **工程进度与技术文档**（总览见 [`docs/README.md`](docs/README.md)）：
   - [当前状态（唯一实时状态入口）](docs/current-status.md)
   - [功能目录](docs/feature-catalog.md)

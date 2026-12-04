@@ -25,7 +25,7 @@ export const APP_MODULES: AppModuleDefinition[] = [
   { id: "settings", label: "模型服务", hint: "provider 与密钥", icon: "settings" }
 ]
 
-export type WorkspaceId = Extract<Workspace, "conics" | "geometry3d" | "cad" | "calculus" | "digital">
+export type WorkspaceId = Extract<Workspace, "conics" | "geometry3d" | "cad" | "calculus" | "digital" | "finance">
 
 export interface WorkspaceDefinition {
   id: WorkspaceId
@@ -38,7 +38,8 @@ export const WORKSPACE_DEFINITIONS: WorkspaceDefinition[] = [
   { id: "geometry3d", label: "立体几何" },
   { id: "cad", label: "工程制图" },
   { id: "calculus", label: "高等数学" },
-  { id: "digital", label: "数字电路" }
+  { id: "digital", label: "数字电路" },
+  { id: "finance", label: "财务分析" }
 ]
 
 export function workspaceLabel(id: Workspace): string {

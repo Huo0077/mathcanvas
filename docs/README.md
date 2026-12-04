@@ -7,7 +7,7 @@
 | 文档 | 说明 |
 | --- | --- |
 | [`current-status.md`](current-status.md) | **唯一实时状态入口**：当前产品版本、门禁读数与阶段进展 |
-| [`feature-catalog.md`](feature-catalog.md) | 全工作区（平面几何、立体几何、高等数学、数字电路、工程制图、Agent）能力清单 |
+| [`feature-catalog.md`](feature-catalog.md) | 全工作区（平面几何、立体几何、高等数学、数字电路、财务分析、工程制图、Agent）能力清单 |
 | [`architecture.md`](architecture.md) | 前后端、确定性几何/高数内核、响应式场景图与宿主壳分层架构 |
 | [`project-progress.md`](project-progress.md) | 按时间倒序记录的研发与实测过程日志（早期归档见 [`project-progress-early.md`](project-progress-early.md)） |
 | [`agent-next-round-progress.md`](agent-next-round-progress.md) | Agent 演进与下一阶段工作导航 |
@@ -17,7 +17,7 @@
 
 | 子目录 | 内容职责 |
 | --- | --- |
-| [`release/`](release/v6.1.0.md) | 历次正式版发布说明（最新：[`v6.1.0.md`](release/v6.1.0.md)、[`v6.0.0.md`](release/v6.0.0.md)） |
+| [`release/`](release/v6.2.0.md) | 历次正式版发布说明（最新：[`v6.2.0.md`](release/v6.2.0.md)、[`v6.1.0.md`](release/v6.1.0.md)） |
 | [`acceptance/`](acceptance/agent-release-gate.md) | Agent 发布前门禁（[`agent-release-gate.md`](acceptance/agent-release-gate.md)）与工具循环记分卡 |
 | [`archive/`](archive/CHANGELOG-2026-09.md) | 早期变更日志归档（[`CHANGELOG-2026-09.md`](archive/CHANGELOG-2026-09.md)） |
 | `design/` · `decisions/` · `research/` · `taxonomy/` | 模块设计方案、架构决策记录（ADR）、调研纪要与题型分类规范 |

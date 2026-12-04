@@ -1092,6 +1092,38 @@ export function CalculusWorkbench({
     }
   }, [syncedRevision, syncedRoute, syncedPrompt, applyRoutedAction])
 
+  // 实时向高等数学 Agent 上报当前画布快照，支持多轮调参与基于画布的精确问答
+  useEffect(() => {
+    const a = Number(domainAInput)
+    const b = Number(domainBInput)
+    const domain1d: [number, number] = Number.isFinite(a) && Number.isFinite(b) && a < b ? [a, b] : [-4, 4]
+    useCalculusStore.getState().updateLiveSnapshot({
+      activeModule,
+      expression1d: expr1D,
+      domain1d,
+      tangentX0,
+      taylorExpr,
+      taylorCenter,
+      taylorOrder,
+      odeRhs: odeRhsExpr,
+      surfaceExpr,
+      objectiveExpr,
+      constraintExpr,
+      summaryText:
+        activeModule === "extrema1d"
+          ? `一元微积分：f(x) = ${expr1D}，区间 [${domain1d[0]}, ${domain1d[1]}]，切点 x₀ = ${tangentX0}`
+          : activeModule === "series"
+            ? `泰勒/级数：${taylorExpr}，展开中心 x₀ = ${taylorCenter}，阶数 ${taylorOrder}`
+            : activeModule === "ode1d"
+              ? `一阶微分方程：dy/dx = ${odeRhsExpr}`
+              : activeModule === "surface3d"
+                ? `三维曲面：z = ${surfaceExpr}`
+                : activeModule === "lagrange"
+                  ? `拉格朗日条件极值：目标 ${objectiveExpr}，约束 ${constraintExpr} = 0`
+                  : `当前处于 ${activeModule} 模块`
+    })
+  }, [activeModule, constraintExpr, domainAInput, domainBInput, expr1D, objectiveExpr, odeRhsExpr, surfaceExpr, tangentX0, taylorCenter, taylorExpr, taylorOrder])
+
   const handleRunSmartPrompt = () => {
     const action = routeHigherMathPrompt(smartPrompt)
     applyRoutedAction(action, false)

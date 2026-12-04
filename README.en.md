@@ -4,9 +4,9 @@
 
 # MathCanvas
 
-**AI-Native Interactive Workbench for 2D/3D Geometry, University Higher Mathematics, Conics & CAD Projection**
+**AI-Native Interactive Workbench for 2D/3D Geometry, University Higher Mathematics, Digital Logic, Institutional Financial Charting & CAD Projection**
 
-[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0)
+[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/Huo0077/mathcanvas/actions/workflows/ci.yml)
 [![Unified Release](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/android-release.yml?style=flat-square&logo=tauri&label=Win%20%26%20Android%20Build)](https://github.com/Huo0077/mathcanvas/actions/workflows/android-release.yml)
 [![Stars](https://img.shields.io/github/stars/Huo0077/mathcanvas?style=flat-square&color=f59e0b)](https://github.com/Huo0077/mathcanvas/stargazers)
@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="#-unified-downloads-v610"><b>📥 Download v6.1.0</b></a>
+  <a href="#-unified-downloads-v620"><b>📥 Download v6.2.0</b></a>
   &nbsp;·&nbsp;
   <a href="#-screenshots">📸 Screenshots</a>
   &nbsp;·&nbsp;
@@ -44,18 +44,18 @@
 
 ---
 
-## 📥 Unified Downloads (v6.1.0)
+## 📥 Unified Downloads (v6.2.0)
 
-All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) are available on [GitHub Releases (`v6.1.0`)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.1.0):
+All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) are available on [GitHub Releases (`v6.2.0`)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0):
 
 | Platform | Package Type | Best For | Direct Download |
 | --- | --- | --- | --- |
-| **Windows x64** | **NSIS Installer** (Recommended) | Everyday desktop use with Start Menu shortcut & uninstaller | [MathCanvas_6.1.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64-setup.exe) |
-| **Windows x64** | **Portable Executable** | Zero-install USB / classroom PCs without admin rights | [MathCanvas_6.1.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64.exe) |
-| **Windows x64** | **MSI Package** | School lab / enterprise silent deployment | [MathCanvas_6.1.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas_6.1.0_x64_en-US.msi) |
-| **Android ARM64** | **Signed Release APK** (Recommended) | Android 7.0+ phones & tablets with adaptive icon & Material 3 touch UI | [MathCanvas-6.1.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/MathCanvas-6.1.0-android-arm64.apk) |
+| **Windows x64** | **NSIS Installer** (Recommended) | Everyday desktop use with Start Menu shortcut & uninstaller | [MathCanvas_6.2.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64-setup.exe) |
+| **Windows x64** | **Portable Executable** | Zero-install USB / classroom PCs without admin rights | [MathCanvas_6.2.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64.exe) |
+| **Windows x64** | **MSI Package** | School lab / enterprise silent deployment | [MathCanvas_6.2.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64_en-US.msi) |
+| **Android ARM64** | **Signed Release APK** (Recommended) | Android 7.0+ phones & tablets with adaptive icon & Material 3 touch UI | [MathCanvas-6.2.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas-6.2.0-android-arm64.apk) |
 
-- **Checksums**: [SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.1.0/SHA256SUMS-android.txt) · [All Releases](https://github.com/Huo0077/mathcanvas/releases)
+- **Checksums**: [SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-android.txt) · [All Releases](https://github.com/Huo0077/mathcanvas/releases)
 
 ---
 
@@ -79,12 +79,13 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 
 ## 🎯 Why MathCanvas?
 
-| Capability | **MathCanvas v6.1** | GeoGebra | Desmos | MATLAB / Python |
+| Capability | **MathCanvas v6.2** | GeoGebra | Desmos | MATLAB / Python |
 | --- | :---: | :---: | :---: | :---: |
-| **Natural-Language Problem → Verified Scene** | ✅ Built-in AI + Certificate Gate | ❌ Manual commands | ❌ Formulas only | ❌ Requires coding |
+| **4-Domain Natural-Language AI Co-Pilot** | ✅ Geometry / Higher-Math / Digital / Finance | ❌ Manual commands | ❌ Formulas only | ❌ Requires coding |
 | **3D Solid Folding, Auxiliary Planes & Exact Angles** | ✅ Exact radical `sin` / `cos` | ⚠️ Numerical mostly | ❌ Limited 3D | ❌ Scripted plots |
-| **Zero-Code University Higher-Math & 60fps PDE Lab** | ✅ 10 interactive visual modules | ⚠️ Partial | ❌ 1D/2D focus | ⚠️ Paid / coding |
+| **Zero-Code University Higher-Math & 60fps PDE Lab** | ✅ 10 interactive modules + Dual-Channel AI | ⚠️ Partial | ❌ 1D/2D focus | ⚠️ Paid / coding |
 | **Digital Logic Schematic, K-Map & Dual-Channel AI** | ✅ 8px zero-stacking A\* routing + 1-click hazard fix | ❌ | ❌ | ❌ |
+| **Institutional Financial Charting (14 Charts)** | ✅ Dual-Axis Combo / Stacked / Valuation Scatter / Transparent PNG | ❌ | ❌ | ⚠️ Requires Matplotlib scripts |
 | **3D → Standard 4-View CAD Engineering Export** | ✅ SVG / DXF / PDF / HTML | ❌ | ❌ | ❌ |
 | **Lightweight Native Desktop + Android Offline App** | ✅ Tauri 2 (~10 MB) + Signed APK | ✅ | 🌐 Web/Mobile | ❌ Multi-GB desktop |
 
@@ -110,7 +111,8 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
      9. `2×2` Linear Algebra Transformations (Homotopy animation, complex/real eigenvalues & SVD unit-circle deformation)
      10. Probability Distributions (Normal, Binomial, Poisson, Exponential, `χ²`, Student-`t`) & Central Limit Theorem Lab
    - **Digital Logic Circuits (Minimalist 3-Zone EDA & Dual-Channel AI)**: Multi-input/multi-output interactive schematic editor with infinite pan/zoom, magnetic wiring, ANSI/IEEE ↔ GB/IEC gate symbol switching, 8px zero-stacking obstacle-aware A\* multi-net routing, exact Quine–McCluskey + Petrick K-map/truth-table/waveform reverse analysis, 1-click static-1 hazard elimination, and dual-channel offline + LLM tool-calling Digital Logic AI Agent.
-   - **Engineering Drafting (CAD)**: One-click front, top, left, and axonometric projections from 3D models, layers, dimensions, and SVG / DXF / PDF / standalone interactive HTML exports.
+   - **Institutional Financial Charting (14 Charts & Dual-Channel Finance AI)**: Dual-Axis Bar+Line Combo (default, with aligned zero baselines & hatched Actual/Forecast bars), Stacked / 100% Stacked Columns, Peer Valuation Scatter (mean 4-quadrants & OLS regression $R^2$), Waterfall Bridge, Multi-Period Comparison, Synced 3-Statement Model, Balance Sheet, Cash Flow, DuPont ROE Tree, Break-Even CVP, DCF Heatmap, Tornado Sensitivity, Valuation Football Field, and Health Radar — complete with accounting parentheses `(120)`, axis break zigzags, source/footnote publication frames, canvas annotations, 5 institutional palettes, and transparent PNG export/copy.
+   - **Engineering Drafting (CAD)**: One-click front, top, left, and axonometric projections from 3D models, layers, dimensions, integrated Copilot drawer, and SVG / DXF / PDF / standalone interactive HTML exports.
    - **13 LLM Provider Presets & Native Encrypted Keyring**: DeepSeek, OpenAI, Claude, Gemini, Qwen, GLM, Kimi, SiliconFlow, Doubao, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, backed by Windows Credential Manager and Android `ChaCha20 + HMAC-SHA256` encrypted storage.
 
 ---

@@ -8,7 +8,7 @@
 >
 > 范围：仓库内约 790 个受版本管理的文件，按目录盘点并沿关键数据流抽查入口、接口、状态边界与相应测试；**不表示逐行审计了每个文件**，也不等于安全渗透测试或真实模型质量评测。`node_modules/`、构建产物、临时日志不作为产品源码审查对象。
 
-> **时间边界（2026-10-06；2026-12-04 补充索引）**：本审阅主体对应 2026-09-29 的 `7ff6322`；`v6.0.0`（高等数学纯计算内核 `packages/geometry-kernel/src/higher-math/` + `CalculusWorkbench` + `calculusStore.ts`）与 `v6.1.0`（数字电路工作区 `apps/web/src/digital/` + `DigitalLogicWorkbench` + `digitalStore.ts` + 双通道 `digitalAgentEngine.ts` + 离线 `STIX Two Text` 排版模块）已按同一“纯计算与平台 I/O 分离”架构原则增量扩展。当前能力与门禁见 [当前状态](current-status.md) / [下一轮工作导航](agent-next-round-progress.md)。
+> **时间边界（2026-10-06；2026-12-05 补充索引）**：本审阅主体对应 2026-09-29 的 `7ff6322`；`v6.0.0`（高等数学纯计算内核 `packages/geometry-kernel/src/higher-math/` + `CalculusWorkbench` + `calculusStore.ts`）、`v6.1.0`（数字电路工作区 `apps/web/src/digital/` + `DigitalLogicWorkbench` + `digitalStore.ts` + 双通道 `digitalAgentEngine.ts` + 离线 `STIX Two Text` 排版模块）与 `v6.2.0`（机构级财务分析工作区 `apps/web/src/finance/` + `FinanceWorkbench` + `financeStore.ts`、统一 4 领域路由器 `agentDomainRouter.ts` 及独立双通道高数引擎 `calculusAgentEngine.ts`）已按同一“纯计算与平台 I/O 分离”架构原则增量扩展。当前能力与门禁见 [当前状态](current-status.md) / [下一轮工作导航](agent-next-round-progress.md)。
 
 ## 1. 一图读懂
 
@@ -61,14 +61,15 @@ flowchart TB
 | [`packages/geometry-kernel/src/index.ts`](../packages/geometry-kernel/src/index.ts) | 交点、圆锥曲线、函数采样/微积分、三维构造/截面/布尔/投影/测量、动态宿主约束与响应式求值。 |
 | [`packages/scene-graph/src/operations.ts`](../packages/scene-graph/src/operations.ts)、[`transactions.ts`](../packages/scene-graph/src/transactions.ts) | 域操作、依赖重算、批量原子事务、内容指纹、语义 diff。 |
 | [`packages/agent-core/src/coordinator.ts`](../packages/agent-core/src/coordinator.ts)、[`toolRegistry.ts`](../packages/agent-core/src/toolRegistry.ts) | Agent 状态机、工具可见性、草稿校验与用户确认之前的门禁；核心逻辑不直接依赖 Web UI 或 Rust 网络。 |
-| [`apps/web/src/agent/agentRunner.ts`](../apps/web/src/agent/agentRunner.ts)、[`agentRuntime.ts`](../apps/web/src/agent/agentRuntime.ts) | 选择本地/真实模型规划器，装配观测、草稿和宿主端口，将事件映射到界面；并在未注入脚本测试 planner 时将数电意图路由至双通道数电 Agent。 |
+| [`apps/web/src/agent/agentRunner.ts`](../apps/web/src/agent/agentRunner.ts)、[`agentDomainRouter.ts`](../apps/web/src/agent/agentDomainRouter.ts)、[`agentRuntime.ts`](../apps/web/src/agent/agentRuntime.ts) | 统一 4 领域路由（几何/CAD、高等数学、数字电路、财务分析）、多轮对话历史与真实停止取消，装配观测、草稿和宿主端口并将事件映射到界面。 |
+| [`apps/web/src/finance/`](../apps/web/src/finance/financeInstitutionalEngine.ts)、[`financeStore.ts`](../apps/web/src/financeStore.ts)、[`components/finance/`](../apps/web/src/components/finance/FinanceWorkbench.tsx) | `v6.2.0` 新增机构级财务分析作图工作区：14 种财务图表（默认双轴柱线组合、堆叠、估值散点等）、会计负数与出版画框、画布标注层、透明 PNG 导出及双通道财务 AI Agent。 |
 | [`apps/web/src/digital/`](../apps/web/src/digital/digitalAgentEngine.ts)、[`digitalStore.ts`](../apps/web/src/digitalStore.ts)、[`components/digital/`](../apps/web/src/components/digital/DigitalLogicWorkbench.tsx) | `v6.1.0` 新增数字电路工作区：布尔解析与 QM+Petrick 化简、静态 1 冒险消元、多输入多输出拓扑图、8px 零叠线 A\* 多网络路由器及双通道数电 AI Agent 联动。 |
-| [`packages/geometry-kernel/src/higher-math/`](../packages/geometry-kernel/src/higher-math/bytecode.ts)、[`calculusStore.ts`](../apps/web/src/calculusStore.ts)、[`components/calculus/`](../apps/web/src/components/calculus/CalculusWorkbench.tsx) | `v6.0.0` 新增大学高等数学 10 大可视化模块与零 `eval` CSP 安全 RPN 字节码求解引擎。 |
+| [`packages/geometry-kernel/src/higher-math/`](../packages/geometry-kernel/src/higher-math/bytecode.ts)、[`calculusAgentEngine.ts`](../apps/web/src/calculus/calculusAgentEngine.ts)、[`calculusStore.ts`](../apps/web/src/calculusStore.ts)、[`components/calculus/`](../apps/web/src/components/calculus/CalculusWorkbench.tsx) | `v6.0.0`/`v6.2.0` 大学高等数学 10 大可视化模块、零 `eval` CSP 安全 RPN 字节码求解引擎及独立双通道高数 AI Agent（含实时画布快照回传）。 |
 | [`apps/desktop/src-tauri/src/lib.rs`](../apps/desktop/src-tauri/src/lib.rs) | 初始化 Rust 托管状态并注册 Tauri 命令；`repository/`、`providers/`、`proxy/`、`secrets/` 分别处理存储、模型、代理和凭据。 |
 
 ### 3.1 几何文档、编辑与撤销
 
-`GeometryDocument` 包含 `workspace`、`revision`、`primitives`、参数/测量与元数据，传统画布的**文档**和 UI 偏好/临时拖动预览分离。`Workspace` 类型覆盖 `conics`、`geometry3d`、`cad`、`calculus` 与 `digital`；不能把 UI 标签与底层 ID 混为一谈。[文档类型](../packages/dsl/src/types.ts)、[状态管理](../apps/web/src/store.ts)。
+`GeometryDocument` 包含 `workspace`、`revision`、`primitives`、参数/测量与元数据，传统画布的**文档**和 UI 偏好/临时拖动预览分离。`Workspace` 类型覆盖 `conics`、`geometry3d`、`cad`、`calculus`、`digital` 与 `finance`；不能把 UI 标签与底层 ID 混为一谈。[文档类型](../packages/dsl/src/types.ts)、[状态管理](../apps/web/src/store.ts)。
 
 手工操作经 store 调用 `commitPatch` 或 `commitTransaction`。事务按顺序检查并应用域操作，以便后一操作引用前一操作创建的对象；任意步骤失败则返回原文档，成功后再校验结果文档并计算内容指纹。`applyBatch` 只占一步撤销，历史有上限；派生对象由场景依赖和重算链更新。[事务代码](../packages/scene-graph/src/transactions.ts)、[操作执行](../packages/scene-graph/src/apply.ts)、[依赖图](../packages/scene-graph/src/graph.ts)。
 

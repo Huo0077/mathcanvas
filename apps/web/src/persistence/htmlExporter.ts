@@ -64,7 +64,8 @@ const WORKSPACE_LABELS: Record<GeometryDocument["workspace"], string> = {
   conics: "平面几何",
   cad: "工程制图",
   geometry3d: "立体几何",
-  digital: "数字电路"
+  digital: "数字电路",
+  finance: "财务分析"
 }
 
 export interface HtmlSnapshotInput {

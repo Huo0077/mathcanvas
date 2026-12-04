@@ -8,6 +8,18 @@
 
 
 
+## 2026-12-05 —— MathCanvas v6.2.0（机构级「财务分析」作图工作台、全平台 4 大领域统一 AI Agent 与多轮上下文重构）
+
+- **全新机构级「财务分析」工作台与 14 种高频财务图表**（[financeInstitutionalEngine.ts](apps/web/src/finance/financeInstitutionalEngine.ts)、[financeAdvancedEngine.ts](apps/web/src/finance/financeAdvancedEngine.ts)、[financeEngine.ts](apps/web/src/finance/financeEngine.ts)、[financeStore.ts](apps/web/src/financeStore.ts)、[FinanceWorkbench.tsx](apps/web/src/components/finance/FinanceWorkbench.tsx)、[FinanceRightInspector.tsx](apps/web/src/components/finance/FinanceRightInspector.tsx)、[FinanceInstitutionalChartsSvg.tsx](apps/web/src/components/finance/FinanceInstitutionalChartsSvg.tsx)、[FinanceSvgPrimitives.tsx](apps/web/src/components/finance/FinanceSvgPrimitives.tsx)、[finance.css](apps/web/src/styles/finance.css)）：
+  - 注册 `"finance"` 工作区（[types.ts](packages/dsl/src/types.ts)、[schema.ts](packages/dsl/src/schema.ts)、[shellModules.ts](apps/web/src/shellModules.ts)），移除常驻案例画廊，聚焦 **4 大业务图组（14 种图表）** + **画布标注层**（参考线 / 预测阴影区 / 业务批注），右侧提供「数据 / 格式与轴 / 指标与诊断」三页检查器与 `填示例 / 清空` 微按钮；
+  - 新增 **双轴柱线组合图（`combo`，新默认图，零基准线对齐与预测斜纹柱）**、**堆叠 / 100% 堆叠柱状图（`stacked`）** 与 **同业估值散点图（`scatter`，均值四象限 + OLS 回归 $R^2$）**，叠加瀑布桥图、多维对比、财务三表联动、资产负债结构、现金流拆解、杜邦分析、本量利盈亏平衡、DCF 热力矩阵、龙卷风敏感度、估值足球场与健康雷达共 14 种专业图表；
+  - 新增会计负数括号 `(120)` / `−120`、小数精度、千分位、标签密度、Y 轴断轴锯齿、出版级 `资料来源 / 脚注说明` 画框、5 套机构配色（商务蓝 / 麦肯锡 / 研报红灰 / IBCS 专业 / 黑白打印）与透明背景 PNG 导出/一键复制。
+- **全平台 4 大领域统一 AI Agent 路由、独立高数双通道引擎与多轮对话重构**（[agentDomainRouter.ts](apps/web/src/agent/agentDomainRouter.ts)、[agentRunner.ts](apps/web/src/agent/agentRunner.ts)、[calculusAgentEngine.ts](apps/web/src/calculus/calculusAgentEngine.ts)、[calculusStore.ts](apps/web/src/calculusStore.ts)、[CalculusWorkbench.tsx](apps/web/src/components/calculus/CalculusWorkbench.tsx)、[digitalAgentEngine.ts](apps/web/src/digital/digitalAgentEngine.ts)、[financeAgentEngine.ts](apps/web/src/finance/financeAgentEngine.ts)）：
+  - 引入统一领域路由器，按「显式跨领域意图 → 当前工作区粘性 → 默认平面几何」彻底消除 4 大领域之间的串线劫持；
+  - 新增独立双通道高等数学 Agent 与实时画布快照回传，修复在线模式下高数提问误落入平面几何的问题；
+  - 为高数、数电、财务三大引擎全面补齐多轮对话历史与真实停止/取消（`cancelModelRun`）；财务 Agent 支持双轴组合 / 堆叠 / 估值散点工具与本地秒级格式微调指令。
+- **全工作区一致的 Copilot 交互与真实 4 领域 DeepSeek 6/6 回归发布 `v6.2.0`**（[CopilotDrawer.tsx](apps/web/src/components/agent/CopilotDrawer.tsx)、[AgentComposer.tsx](apps/web/src/components/agent/AgentComposer.tsx)、[EngineeringWorkbench.tsx](apps/web/src/components/EngineeringWorkbench.tsx)、[App.tsx](apps/web/src/App.tsx)、[tauri.conf.json](apps/desktop/src-tauri/tauri.conf.json)、[Cargo.toml](apps/desktop/src-tauri/Cargo.toml)、[README.md](README.md)、[README.en.md](README.en.md)、[portal/index.html](portal/index.html)、[v6.2.0.md](docs/release/v6.2.0.md)）。
+
 ## 2026-12-04 —— MathCanvas v6.1.0（全新「数字电路」三区极简交互工作台、双通道数电 AI Agent 联动与 STIX Two Text 字体升级）
 
 - **全新「数字电路」内核与零叠线多网络避障布线**（[booleanEngine.ts](apps/web/src/digital/booleanEngine.ts)、[circuitGraph.ts](apps/web/src/digital/circuitGraph.ts)、[circuitSynthesizer.ts](apps/web/src/digital/circuitSynthesizer.ts)、[wireRouter.ts](apps/web/src/digital/wireRouter.ts)）：

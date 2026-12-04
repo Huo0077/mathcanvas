@@ -20,11 +20,12 @@ interface AgentComposerProps {
   busy?: boolean
   disabled?: boolean
   draft?: { value: string; onChange: (value: string) => void }
+  placeholder?: string
   leadingAction?: ReactNode
   inputRef?: Ref<HTMLTextAreaElement>
 }
 
-export function AgentComposer({ onSend, busy = false, disabled = false, draft, leadingAction, inputRef }: AgentComposerProps) {
+export function AgentComposer({ onSend, busy = false, disabled = false, draft, placeholder, leadingAction, inputRef }: AgentComposerProps) {
   const [localValue, setLocalValue] = useState("")
   const value = draft?.value ?? localValue
   const setValue = draft?.onChange ?? setLocalValue
@@ -54,7 +55,7 @@ export function AgentComposer({ onSend, busy = false, disabled = false, draft, l
       aria-label="对话输入"
       rows={1}
       value={value}
-      placeholder="描述你要做的几何图形或数学问题…"
+      placeholder={placeholder ?? "描述你要做的几何图形或数学问题…"}
       onChange={(event) => setValue(event.target.value)}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={() => { composingRef.current = false; lastCompositionEndRef.current = performance.now() }}

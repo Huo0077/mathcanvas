@@ -1,5 +1,12 @@
 # MathCanvas 当前状态
 
+## 2026-12-05 —— MathCanvas v6.2.0（机构级「财务分析」作图工作台、全平台 4 大领域统一 AI Agent 与多轮上下文重构）
+
+> **2026-12-05 全平台整合 v6.2.0 基线**：
+> - 新增独立 **「财务分析」工作区（`"finance"`）** 与成熟机构级财报/研报作图内核：[financeInstitutionalEngine.ts](../apps/web/src/finance/financeInstitutionalEngine.ts)（双轴柱线组合图 `combo`、堆叠/100% 堆叠柱状图 `stacked`、同业估值散点图 `scatter` 与会计负数格式化）、[financeAdvancedEngine.ts](../apps/web/src/finance/financeAdvancedEngine.ts)（三表联动勾稽、杜邦连环替代与 14 类确定性洞察）、[financeEngine.ts](../apps/web/src/finance/financeEngine.ts)（5 套机构配色含研报红灰与黑白打印）及 [FinanceWorkbench.tsx](../apps/web/src/components/finance/FinanceWorkbench.tsx) / [FinanceRightInspector.tsx](../apps/web/src/components/finance/FinanceRightInspector.tsx)（移除常驻案例画廊，保留 4 组 14 图 + 画布标注层、`格式与轴` 出版画框、Y 轴断轴锯齿与透明背景 PNG 导出/复制；详见 [v6.2.0 发布说明](release/v6.2.0.md)）。
+> - 完成 **全平台 4 大领域统一 AI Agent 架构、独立双通道高数 Agent 与全工作区 Copilot 体验升级**：新增 [agentDomainRouter.ts](../apps/web/src/agent/agentDomainRouter.ts)（彻底消除高中几何 / 高等数学 / 数字电路 / 财务分析跨区劫持）、[calculusAgentEngine.ts](../apps/web/src/calculus/calculusAgentEngine.ts)（双通道高数引擎 + 实时画布快照回传，修复在线高数落入平面几何）与 [financeAgentEngine.ts](../apps/web/src/finance/financeAgentEngine.ts)，在 [agentRunner.ts](../apps/web/src/agent/agentRunner.ts) 为高数/数电/财务统一接入多轮对话历史与真实 `cancelModelRun` 中断；升级 [CopilotDrawer.tsx](../apps/web/src/components/agent/CopilotDrawer.tsx) 领域徽章/专属提示词并在 [EngineeringWorkbench.tsx](../apps/web/src/components/EngineeringWorkbench.tsx) 补齐 CAD AI 入口。经真实 `deepseek-v4-flash` 4 领域 6 场景端到端实测 **`6 / 6`（100%）一次通过**并逐张目视核验渲染截图。
+> - 全平台配置、[README.md](../README.md)、[README.en.md](../README.en.md)、[CITATION.cff](../CITATION.cff) 及官网门户 [`portal/`](../portal/index.html) 已同步升级至 **`v6.2.0`**；全量门禁实测通过：**`npm test` 577 文件 / 6,190 passed | 1 todo（0 失败）**、**`npm run typecheck`（0 错误）**、**`npm run lint`（0 错误）**、**`eval:reliability -- --offline`（3/3）**、**`eval:explicit-solid -- --offline`（2/2）**、**`eval:agent`（6/6）**、**`npm run test:docs`（8 文件 / 22 passed）**、**`npm run test:rust`（全量 0 失败）** 与 **`@draw/web` 生产构建**全部通过。
+
 ## 2026-12-04 —— MathCanvas v6.1.0（全新「数字电路」三区极简交互工作台、双通道数电 AI Agent 联动与 STIX Two Text 字体升级）
 
 > **2026-12-04 全平台整合 v6.1.0 基线**：
@@ -274,7 +281,7 @@
 - **`DS4`（同候选真实浏览器渲染、冻结复播工件与隔离工作区受控交付）已完成（0 付费调用）**：新增 [dsCandidateBundle.ts](packages/agent-core/src/dsCandidateBundle.ts)（`mathcanvas.ds_candidate_bundle.v1`）绑定 `{ runId, candidateHash, documentHash, cameraHash, viewportHash }` 与可复播桥接校验；在 [canvasEvidence.ts](apps/web/src/canvasEvidence.ts) 与 [ConfirmationPanel.tsx](apps/web/src/components/agent/ConfirmationPanel.tsx) 暴露 DOM hash 链；扩展 [drawing-reliability-36-render.spec.ts](e2e/drawing-reliability-36-render.spec.ts) 与 [drawing-reliability-lifecycle.spec.ts](e2e/drawing-reliability-lifecycle.spec.ts)。最终编辑后实测：**全量 Vitest `547` 文件 / `5824 passed | 1 todo`**、`typecheck`/`lint`（`0 errors, 34 warnings`）/`test:rust` 全过、`@draw/desktop` `no-bundle` 构建出 `mathcanvas-desktop.exe`（SHA-256 `46EF3F1E0812E1B3CD66B8D7DA72035592598F78FF5DFAC6A0E9CD5042AD7BA5`）、串行 Playwright **`40 passed`**（36 题同候选渲染 + 负例/受控交付，`warnCases=25`，`humanReviewed="pending"`，`dsLiveAuthorizedRun="pending_authorization"`）。证据见 [DS4 渲染与受控交付审计](audit/2026-11-17-g3-ds4-render-delivery/README.md)；**停在 `DS5` 付费实测授权门禁前**。
 - **授权边界不变**：**已有36题调用不构成新一轮付费调用授权**，`DS5` 预检和整批均须用户先明确批准模型/题集、请求/token/费用上限及停止条件；用户/教师人工可读性与非沙盒 Windows 桌面窗口 UIA 仍是独立阻断，禁止宣称 G3-DS 或 G3 整体完成。
 
-最后更新：2026-12-04；产品版本：v6.1.0（持续更新升级中）；产品代码基线：v6.1.0-digital-logic-and-agent。
+最后更新：2026-12-05；产品版本：v6.2.0（持续更新升级中）；产品代码基线：v6.2.0-finance-and-4domain-agent。
 
 ## 2026-11-17 —— G3 渲染工程收尾（自动化通过，人工验收未关闭）
 

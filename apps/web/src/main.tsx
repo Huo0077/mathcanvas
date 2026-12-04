@@ -22,6 +22,7 @@ import "./styles/settings.css"
 import "./styles/workspace-layout.css"
 import "./styles/calculus.css"
 import "./styles/digital.css"
+import "./styles/finance.css"
 
 applyReducedMotion(loadReducedMotion())
 applyFontScale(loadFontScale())

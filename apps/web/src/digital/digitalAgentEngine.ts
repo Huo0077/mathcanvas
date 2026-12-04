@@ -23,6 +23,7 @@ import {
   type CircuitGraph
 } from "./circuitGraph"
 import type { CircuitTopology, GateSymbolStandard } from "./circuitSynthesizer"
+import { buildMultiTurnMessages, type AgentChatTurn } from "../agent/agentDomainRouter"
 import type { ModelChatMessage, ModelClientStart, ModelRunRequest } from "../services/modelClient"
 import type { ProviderResolution } from "../agent/modelPlanner"
 
@@ -56,7 +57,7 @@ const CONTEXTUAL_DIGITAL_COMMANDS =
   /全与非|全或非|与或非|或与非|国标|美标|消除冒险|消冒险|冗余项|整理布局|整理电路|检查电路|分析电路|当前电路|这个电路|真值表|卡诺图|画一个|设计一个|改成|转为|换成|实现|化简|表达式|为什么输出|输出不对/i
 
 const STRONG_GEOMETRY_EXCLUSION =
-  /椭圆|抛物线|双曲线|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|切线|导数|积分|微分方程|泰勒|傅里叶|特征值|矩阵变换|正态分布/
+  /椭圆|抛物线|双曲线|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|切线|导数|积分|微分方程|泰勒|傅里叶|特征值|矩阵变换|正态分布|财务|财报|利润桥|瀑布图|杜邦|盈亏平衡|现金流|折现|估值足球场|期权|双轴组合|堆叠柱|预算偏差|桑基图|\b(?:roe|npv|irr|dcf|wacc|ebit|eps|ibcs|marimekko)\b/i
 
 export function hasDigitalLogicIntent(prompt: string, activeWorkspace: Workspace): boolean {
   const text = prompt.trim()
@@ -639,6 +640,7 @@ export async function runDigitalAgentTurn(
   context: DigitalAgentContext,
   deps: {
     runId: string
+    history?: readonly AgentChatTurn[]
     resolveProvider: () => Promise<ProviderResolution>
     startModelRun: (req: ModelRunRequest) => Promise<ModelClientStart>
   }
@@ -663,22 +665,20 @@ export async function runDigitalAgentTurn(
 
   const snapshot = buildCircuitSnapshotForModel(context)
   const useNativeTools = resolution.provider.capabilities.tools === "verified"
-  const messages: ModelChatMessage[] = [
-    {
-      role: "system",
-      content: [
-        "你是 MathCanvas 的数字电路教学与设计助手。",
-        "当前画布精确状态快照（由本地确定性内核实时反推，100% 准确）：",
-        snapshot,
-        "规则：",
-        useNativeTools
-          ? "1. 当用户需要设计、生成、化简或修改电路时：若无无关项 'X' 且可直接写出清晰逻辑方程（如 `Y = A(B + C)`），优先调用 `digital_synthesize_equations`（本地确定性求真值表与化简，零下标错误）；若含无关项 'X'（如 BCD 10~15）或明确给定真值表，则调用 `digital_synthesize_truth_table` 并逐项核对二进制 m0..m(2^n-1)；对当前电路做改门型/消冒险/整理则调用 `digital_transform_circuit`。"
-          : '1. 当用户需要设计、生成、化简或修改电路时，请输出一个 ```json 代码块，格式为 `{"tool":"digital_synthesize_equations","input":{"equations":["Y = A(B + C)"],"topology":"and-or","explanation":"..."}}` 或含无关项时用 `digital_synthesize_truth_table`。',
-        "2. 当用户只是询问原理、查错或提问当前电路时，直接基于上面的精确快照用简洁清晰的中文回答。"
-      ].join("\n")
-    },
-    { role: "user", content: prompt }
-  ]
+  const messages: ModelChatMessage[] = buildMultiTurnMessages(
+    [
+      "你是 MathCanvas 的数字电路教学与设计助手。",
+      "当前画布精确状态快照（由本地确定性内核实时反推，100% 准确）：",
+      snapshot,
+      "规则：",
+      useNativeTools
+        ? "1. 当用户需要设计、生成、化简或修改电路时：若无无关项 'X' 且可直接写出清晰逻辑方程（如 `Y = A(B + C)`），优先调用 `digital_synthesize_equations`（本地确定性求真值表与化简，零下标错误）；若含无关项 'X'（如 BCD 10~15）或明确给定真值表，则调用 `digital_synthesize_truth_table` 并逐项核对二进制 m0..m(2^n-1)；对当前电路做改门型/消冒险/整理则调用 `digital_transform_circuit`。"
+        : '1. 当用户需要设计、生成、化简或修改电路时，请输出一个 ```json 代码块，格式为 `{"tool":"digital_synthesize_equations","input":{"equations":["Y = A(B + C)"],"topology":"and-or","explanation":"..."}}` 或含无关项时用 `digital_synthesize_truth_table`。',
+      "2. 当用户只是询问原理、查错或提问当前电路时，直接基于上面的精确快照用简洁清晰的中文回答。"
+    ].join("\n"),
+    deps.history,
+    prompt
+  )
 
   const result = await deps.startModelRun({
     runId: deps.runId,

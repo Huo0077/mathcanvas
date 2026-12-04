@@ -22,6 +22,7 @@ import { EngineeringInspector, type InspectorSource } from "./components/Enginee
 import { EngineeringWorkbench, type CadMode } from "./components/EngineeringWorkbench"
 import { CalculusWorkbench } from "./components/calculus/CalculusWorkbench"
 import { DigitalLogicWorkbench } from "./components/digital/DigitalLogicWorkbench"
+import { FinanceWorkbench } from "./components/finance/FinanceWorkbench"
 import type { InspectorTab } from "./components/InspectorTabs"
 import { GraphicsView } from "./components/GraphicsView"
 import { GuidanceHint } from "./components/GuidanceHint"
@@ -1126,6 +1127,7 @@ export function App() {
 
   const copilotDrawer = <CopilotDrawer
     open={copilotOpen}
+    activeWorkspace={document.workspace}
     onClose={() => setCopilotOpen(false)}
     onRun={runAgentPrompt}
     onConfirm={(runId) => { agentRunner.confirm(runId) }}
@@ -1138,6 +1140,9 @@ export function App() {
     document={document}
     mode={cadMode}
     onModeChange={handleCadModeChange}
+    copilotOpen={copilotOpen}
+    onToggleCopilot={() => setCopilotOpen((open) => !open)}
+    copilotDrawer={copilotDrawer}
     commandBar={null}
     leftDock={documentTreePanel}
     canvas={cadCanvas}
@@ -1173,6 +1178,12 @@ export function App() {
         />
       ) : document.workspace === "digital" ? (
         <DigitalLogicWorkbench
+          copilotOpen={copilotOpen}
+          onToggleCopilot={() => setCopilotOpen((open) => !open)}
+          copilotDrawer={copilotDrawer}
+        />
+      ) : document.workspace === "finance" ? (
+        <FinanceWorkbench
           copilotOpen={copilotOpen}
           onToggleCopilot={() => setCopilotOpen((open) => !open)}
           copilotDrawer={copilotDrawer}
@@ -1302,7 +1313,7 @@ export function App() {
           <button type="button" onClick={draftRecovery.discard}>舍弃并解锁自动保存</button>
         </span>}
       </div>}
-      {document.workspace !== "cad" && document.workspace !== "calculus" && document.workspace !== "digital" && guidance && <GuidanceHint text={guidance} onDismiss={() => setGuidance(null)} />}
+      {document.workspace !== "cad" && document.workspace !== "calculus" && document.workspace !== "digital" && document.workspace !== "finance" && guidance && <GuidanceHint text={guidance} onDismiss={() => setGuidance(null)} />}
       {/* 项目包（`.mcanvas` 导出/导入 + 附件）：文件级动作，与"打开/保存 .mgeo"同一组入口。
           导入走的是 `load` —— 与打开文件**同一条路**（换文档 + 换一世），所以不需要第二套逻辑。 */}
       {packagePanelOpen && <ProjectPackagePanel

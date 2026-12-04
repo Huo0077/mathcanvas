@@ -50,7 +50,8 @@ const tabs: { id: RibbonTabId | Workspace; label: string }[] = [
   { id: "geometry3d", label: "立体几何" },
   { id: "cad", label: "工程制图" },
   { id: "calculus", label: "高等数学" },
-  { id: "digital", label: "数字电路" }
+  { id: "digital", label: "数字电路" },
+  { id: "finance", label: "财务分析" }
 ]
 
 export function WorkspaceTabs({ activeWorkspace, activeTab, expanded, pinned, onWorkspaceChange, onTabChange, onExpandedChange, onPinnedChange, onOpen, onSave, onPackage, onUndo, onRedo, canUndo, canRedo, onSettings, searchableCommands, onCommand }: WorkspaceTabsProps) {
@@ -59,7 +60,7 @@ export function WorkspaceTabs({ activeWorkspace, activeTab, expanded, pinned, on
       onTabChange(activeTab === "file" ? null : "file")
       return
     }
-    if (id === "conics" || id === "geometry3d" || id === "cad" || id === "calculus" || id === "digital") {
+    if (id === "conics" || id === "geometry3d" || id === "cad" || id === "calculus" || id === "digital" || id === "finance") {
       onWorkspaceChange(id)
       if (!expanded) onTabChange("home")
       return
