@@ -21,16 +21,21 @@ export interface AgentChatTurn {
 }
 
 const EXPLICIT_FINANCE_STRONG =
-  /财务|财报|利润桥|瀑布图|杜邦|净资产收益率|盈亏平衡|量本利|保本点|安全边际|经营杠杆|自由现金流|现金流折现|折现率|净现值|内部收益率|回收期|预算偏差|预算达成|收支桑基|财务桑基|桑基图|毛利率|净利率|权益乘数|资产周转率|估值足球场|足球场图|无差别点|资本结构|财务杠杆|每股收益|期权|看涨期权|看跌期权|跨式|牛市价差|铁鹰|希腊字母|复合增长率|偏差桥|三表联动|双轴组合|柱线组合|堆叠柱|同业估值|估值散点|会计括号|负数括号|资料来源|营收.*毛利|营收.*净利|营收.*增速|\b(?:roe|roa|ebit|ebt|eps|dfl|dol|npv|irr|wacc|dcf|cvp|ibcs|sankey|waterfall|dupont|football\s*field|bsm|black-?scholes|marimekko|mekko|cagr|straddle|condor|pe|pb|ev\/ebitda)\b/i
+  /财务|财报|利润桥|瀑布图|杜邦|净资产收益率|盈亏平衡|量本利|保本点|安全边际|经营杠杆|自由现金流|现金流折现|折现率|净现值|内部收益率|回收期|预算偏差|预算达成|收支桑基|财务桑基|桑基图|毛利率|净利率|权益乘数|资产周转率|估值足球场|足球场图|无差别点|资本结构|财务杠杆|每股收益|期权|看涨期权|看跌期权|跨式|牛市价差|铁鹰|希腊字母|复合增长率|偏差桥|三表联动|双轴组合|柱线组合|堆叠柱|同业估值|估值散点|市盈率|市净率|会计括号|负数括号|资料来源|营收.*毛利|营收.*净利|营收.*增速|P\/E|P\/B|\b(?:pe|pb)\s*(?:估值|倍数|vs|\/)|\b(?:roe|roa|ebit|ebitda|eps|dfl|dol|npv|irr|wacc|dcf|cvp|ibcs|sankey|waterfall|dupont|football\s*field|bsm|black-?scholes|marimekko|mekko|cagr|straddle|condor|ev\/ebitda)\b/i
 
 const EXPLICIT_DIGITAL_STRONG =
   /数字电路|数电|逻辑电路|逻辑门|卡诺图|真值表|全加器|半加器|译码器|编码器|表决器|数据选择器|多路选择器|竞争冒险|静态\s*[01]\s*冒险|全与非|全或非|与非门|或非门|异或门|同或门|与或非|最小项|最大项|布尔表达式|逻辑函数|化简逻辑|逻辑化简|\b(?:nand|nor|xor|xnor|k-?map|mux|sop|pos)\b|Σ\s*m\s*\(/i
 
 const EXPLICIT_GEOMETRY_STRONG =
-  /椭圆|抛物线|双曲线|正方体|长方体|四面体|三棱锥|四棱锥|棱柱|圆台|棱台|圆柱|圆锥(?!曲线)|球体|外接球|内切球|二面角|线面角|异面直线|截面|离心率|准线|焦半径|焦点弦|三视图|轴测图|翻折|折起/
+  /椭圆|抛物线|双曲线|圆锥曲线|正方体|长方体|四面体|三棱锥|四棱锥|棱柱|圆台|棱台|圆柱|圆锥(?!曲线)|球体|外接球|内切球|二面角|线面角|异面直线|截面|离心率|准线|焦半径|焦点弦|三视图|轴测图|翻折|折起|动点|斜率之积|相切|三角形|△|四边形|菱形|矩形|梯形|正方形|平行四边形|向量/
 
-const EXPLICIT_CALCULUS_STRONG =
-  /拉格朗日|条件极值|偏导|方向导数|鞍点|切平面|法线方程|二元函数|参数方程|极坐标|心脏线|心形线|玫瑰线|摆线|星形线|利萨茹|阿基米德螺线|微分方程|初值问题|斜率场|相平面|自治系统|极限环|偏微分|热传导|波动方程|泊松方程|拉普拉斯|泰勒|麦克劳林|傅里叶|吉布斯|二重积分|累次积分|交换积分次序|极坐标积分|∬|散度|旋度|\bdiv\b|\bcurl\b|特征值|特征向量|奇异值|\bsvd\b|正态分布|标准正态|卡方分布|\bt\s*分布|二项分布|泊松分布|指数分布|中心极限定理|\bclt\b|可去间断点|跳跃间断点|无穷间断点|旋转体体积|不定积分|定积分|拐点|渐近线|一阶导|二阶导|求导/i
+/** 仅大学高等数学独有的强特征词（不会与中学解析几何/圆锥曲线重合） */
+const EXPLICIT_CALCULUS_UNIVERSITY =
+  /拉格朗日|条件极值|偏导|方向导数|鞍点|切平面|法线方程|二元函数|参数方程|极坐标|心脏线|心形线|玫瑰线|摆线|星形线|利萨茹|阿基米德螺线|微分方程|初值问题|斜率场|相平面|自治系统|极限环|偏微分|热传导|波动方程|泊松方程|拉普拉斯|泰勒|麦克劳林|傅里叶|吉布斯|二重积分|累次积分|交换积分次序|极坐标积分|∬|散度|旋度|\bdiv\b|\bcurl\b|特征值|特征向量|奇异值|\bsvd\b|正态分布|标准正态|卡方分布|\bt\s*分布|二项分布|泊松分布|指数分布|中心极限定理|\bclt\b|可去间断点|跳跃间断点|无穷间断点|旋转体体积/i
+
+/** 仅在非几何场景下归入高等数学的一元微积分词 */
+const EXPLICIT_CALCULUS_1D =
+  /不定积分|定积分|拐点|渐近线|一阶导|二阶导|求导/
 
 /**
  * 全平台统一域路由总控：返回本轮指令应当交由哪个专业 Agent 处理。
@@ -48,15 +53,17 @@ export function routeAgentDomain(prompt: string, activeWorkspace: Workspace): Ag
   const isFinance = EXPLICIT_FINANCE_STRONG.test(text)
   const isDigital = EXPLICIT_DIGITAL_STRONG.test(text)
   const isGeometry = EXPLICIT_GEOMETRY_STRONG.test(text)
-  const isCalculusStrong = EXPLICIT_CALCULUS_STRONG.test(text)
+  const isCalculusUniversity = EXPLICIT_CALCULUS_UNIVERSITY.test(text)
+  const isCalculus1D = EXPLICIT_CALCULUS_1D.test(text)
 
   if (isFinance && !isDigital && !isGeometry) return "finance"
   if (isDigital && !isFinance && !isGeometry) return "digital"
-  if (isGeometry && !isCalculusStrong) return "geometry"
-  if (isCalculusStrong) return "calculus"
+  if (isCalculusUniversity && !isFinance && !isDigital) return "calculus"
+  if (isGeometry) return "geometry"
+  if (isCalculus1D) return "calculus"
 
-  // 显式微积分表达（如“极值/最大值/定积分/极限”），但注意在财务区“最大收益/最大亏损/最小值”不抢回高数
-  if (activeWorkspace !== "finance" && !isFinance && !isDigital && hasExplicitHigherMathIntent(text)) {
+  // 显式微积分表达（如“极值/最大值/定积分/极限”），但几何题与财务题均不被抢回高数
+  if (activeWorkspace !== "finance" && !isFinance && !isDigital && !isGeometry && hasExplicitHigherMathIntent(text)) {
     return "calculus"
   }
 
@@ -65,8 +72,12 @@ export function routeAgentDomain(prompt: string, activeWorkspace: Workspace): Ag
   if (activeWorkspace === "digital") return "digital"
   if (activeWorkspace === "calculus") return "calculus"
 
-  // 在非数电区直接贴了纯布尔表达式（如 Y = A'B + BC）也识别为数电
-  if (/^[A-Za-z]\w*\s*=\s*[A-Za-z01'′+·*()^|\s]+$/.test(text) && parseBooleanExpression(text).ok) {
+  // 在非数电区直接贴了纯布尔表达式（如 Y = A'B + BC，需含布尔运算符避免误判 y = x）也识别为数电
+  if (
+    /^[A-Za-z]\w*\s*=\s*[A-Za-z01'′+·*()^|\s]+$/.test(text) &&
+    /['′+·*^|01]/.test(text) &&
+    parseBooleanExpression(text).ok
+  ) {
     return "digital"
   }
 

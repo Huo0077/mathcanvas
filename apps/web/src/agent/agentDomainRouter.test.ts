@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import type { Workspace } from "@draw/dsl"
+import frozen36 from "../../../../test-fixtures/reliability/drawing-contracts-36.json"
 import { extractConversationHistory, routeAgentDomain, WORKSPACE_COPILOT_META } from "./agentDomainRouter"
 
 describe("agentDomainRouter (unified 4-domain arbitration & multi-turn memory)", () => {
@@ -42,5 +44,20 @@ describe("agentDomainRouter (unified 4-domain arbitration & multi-turn memory)",
       expect(WORKSPACE_COPILOT_META[ws].label.length).toBeGreaterThan(0)
       expect(WORKSPACE_COPILOT_META[ws].quickPrompts.length).toBeGreaterThanOrEqual(3)
     }
+  })
+
+  it("never hijacks any of the 36 frozen high-school geometry/conics cases (including GK-P08 hyperbola asymptote & JT-P08 PB slope)", () => {
+    const cases = (frozen36 as { cases: Array<{ id: string; prompt: string; workspace: Workspace }> }).cases
+    expect(cases.length).toBe(36)
+    for (const c of cases) {
+      expect(
+        routeAgentDomain(c.prompt, c.workspace),
+        `case ${c.id} must stay in geometry`
+      ).toBe("geometry")
+    }
+    // Valuation terms with explicit context still route to finance; bare segment names PB/PE stay in geometry
+    expect(routeAgentDomain("画一个同业 P/E vs ROE 估值散点图", "conics")).toBe("finance")
+    expect(routeAgentDomain("点 P 到点 B 连线 PB 且 PE 垂直于底面", "geometry3d")).toBe("geometry")
+    expect(routeAgentDomain("y = x", "conics")).toBe("geometry")
   })
 })
