@@ -679,6 +679,10 @@ pre {
   grid-column: span 2;
 }
 
+.bento-full {
+  grid-column: 1 / -1;
+}
+
 .bento-dark {
   background: linear-gradient(145deg, #0f172a, #17253d);
   color: var(--ink-light);
@@ -1438,7 +1442,8 @@ dialog.media-lightbox::backdrop {
     grid-template-columns: 1fr;
   }
 
-  .bento-wide {
+  .bento-wide,
+  .bento-full {
     grid-column: span 1;
   }
 

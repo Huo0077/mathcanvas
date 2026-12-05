@@ -170,11 +170,11 @@
   const nextPromptBtn = document.getElementById("nextPromptBtn")
   if (ticker && nextPromptBtn) {
     const samples = [
-      "在四棱锥 P-ABCD 中，PA⊥平面 ABCD，E 为 PB 中点，连接 AE、CE → 自动推导「面 AEC」并在图元框展开全部点/棱/面",
-      "若双曲线 y² - x²/m² = 1 的渐近线与圆 x² + y² - 4y + 3 = 0 相切 → 自动绘制渐近线与切圆",
-      "在正四面体中取面内动点 M 并旋转视角 → 实时计算二面角及 sin / cos 精确值",
-      "由 3D 立体模型一键切换至工程制图 → 自动生成主视 / 俯视 / 左视 / 轴测四视图",
-      "在 Android 手机端双指缩放 3D 模型 → 一键导出 .mgeo / SVG 至公共「下载/MathCanvas」并系统分享"
+      "在四棱锥 P-ABCD 中，PA⊥平面 ABCD，E 为 PB 中点，连接 AE、CE → 自动推导「面 AEC」并经数学核验证书门禁写入",
+      "画出微分方程 dy/dx = y - x² 的斜率场与过点 (0, 1) 的特解曲线 → 自动切入高等数学 RK45 求解并支持多轮快照追问",
+      "设计 3 人表决电路（A 为主裁判，A 同意且 B 或 C 同意输出 1），用全与非门实现 → 自动生成 8px 零叠线 3-NAND 原理图与卡诺图",
+      "帮我画 2022–2026E 营收与毛利率双轴柱线组合图，把负数改成会计括号并在 55% 加目标参考线 → 一键输出带预测斜纹与来源脚注的透明 PNG",
+      "由 3D 立体模型一键切换至工程制图 → 自动生成主视 / 俯视 / 左视 / 轴测四视图并导出 SVG / DXF / PDF"
     ]
     let sampleIndex = 0
     nextPromptBtn.addEventListener("click", () => {

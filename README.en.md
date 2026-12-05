@@ -38,7 +38,7 @@
 
 ---
 
-> **MathCanvas** brings **natural-language AI math problem solving**, **reactive 2D/3D dynamic geometry**, **conic sections**, **a 10-module university higher-mathematics visual lab**, and **4-view CAD engineering projection** into a single fast, native workbench for **Windows, Android, and Web**. Drag dynamic points on edges/faces/curves, inspect exact radical values (`sin` / `cos` of dihedral and line-plane angles), simulate 2D Heat/Wave/Poisson PDEs at 60fps, or paste a full exam problem and let the built-in AI Agent construct and mathematically verify the scene before committing it to the canvas.
+> **MathCanvas** brings **unified 4-domain natural-language AI co-creation**, **reactive 2D/3D dynamic geometry**, **conic sections**, **an 11-module university higher-mathematics visual lab**, **zero-stacking Digital Logic EDA**, **institutional 14-chart financial analysis**, and **4-view CAD engineering projection** into a single fast, native workbench for **Windows, Android, and Web**. Drag dynamic points on edges/faces/curves, inspect exact radical values (`sin` / `cos` of dihedral and line-plane angles), simulate 2D Heat/Wave/Poisson PDEs at 60fps, route obstacle-free digital circuits with Karnaugh maps, or export publication-grade financial charts with accounting parentheses and transparent PNGs directly into slides.
 >
 > **Feedback & Bug Reports**: MathCanvas is actively developed. Found a bug or a math problem that cannot be drawn yet? Open a [GitHub Issue](https://github.com/Huo0077/mathcanvas/issues/new/choose) or email **[dogf9066@gmail.com](mailto:dogf9066@gmail.com)**.
 
@@ -65,15 +65,23 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 
 ![MathCanvas 3D Solid Geometry & AI Co-Pilot](docs/media/hero-3d-ai-aec.png)
 
-### Specialized Workspaces & Multi-Provider Model Hub
+### Six Specialized Workspaces & Multi-Provider Model Hub
 
-| 3D Dihedral Angle & View Sync | 2D Conic Sections & Asymptotes |
+| Institutional Financial Charting (14 Charts & Publication Frame) | University Higher Mathematics (11 Interactive Modules) |
 | :---: | :---: |
-| ![3D Solid Geometry Workbench](docs/media/workbench-3d-dihedral.png) | ![2D Conics Workbench](docs/media/workbench-2d-conics.png) |
+| ![Institutional Financial Charting Workbench](docs/media/workbench-finance.png) | ![Higher Mathematics Lagrange Multipliers & KKT Lab](docs/media/workbench-calculus.png) |
 
-| 4-View CAD Orthographic Projection | 13 Built-In LLM Provider Presets |
+| Digital Logic EDA (8px Zero-Stacking A\* & K-Map) | 3D Dihedral Angle & View Sync |
 | :---: | :---: |
-| ![CAD Four-View Projection](docs/media/workbench-cad-views.png) | ![Model Provider Settings](docs/media/settings-providers.png) |
+| ![Digital Logic Full Adder & Karnaugh Map](docs/media/workbench-digital.png) | ![3D Solid Geometry Workbench](docs/media/workbench-3d-dihedral.png) |
+
+| 2D Conic Sections & Asymptotes | 4-View CAD Orthographic Projection |
+| :---: | :---: |
+| ![2D Conics Workbench](docs/media/workbench-2d-conics.png) | ![CAD Four-View Projection](docs/media/workbench-cad-views.png) |
+
+| 13 Built-In LLM Provider Presets |
+| :---: |
+| ![Model Provider Settings](docs/media/settings-providers.png) |
 
 ---
 
@@ -83,7 +91,7 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 | --- | :---: | :---: | :---: | :---: |
 | **4-Domain Natural-Language AI Co-Pilot** | ✅ Geometry / Higher-Math / Digital / Finance | ❌ Manual commands | ❌ Formulas only | ❌ Requires coding |
 | **3D Solid Folding, Auxiliary Planes & Exact Angles** | ✅ Exact radical `sin` / `cos` | ⚠️ Numerical mostly | ❌ Limited 3D | ❌ Scripted plots |
-| **Zero-Code University Higher-Math & 60fps PDE Lab** | ✅ 10 interactive modules + Dual-Channel AI | ⚠️ Partial | ❌ 1D/2D focus | ⚠️ Paid / coding |
+| **Zero-Code University Higher-Math & 60fps PDE Lab** | ✅ 11 interactive modules + Dual-Channel AI | ⚠️ Partial | ❌ 1D/2D focus | ⚠️ Paid / coding |
 | **Digital Logic Schematic, K-Map & Dual-Channel AI** | ✅ 8px zero-stacking A\* routing + 1-click hazard fix | ❌ | ❌ | ❌ |
 | **Institutional Financial Charting (14 Charts)** | ✅ Dual-Axis Combo / Stacked / Valuation Scatter / Transparent PNG | ❌ | ❌ | ⚠️ Requires Matplotlib scripts |
 | **3D → Standard 4-View CAD Engineering Export** | ✅ SVG / DXF / PDF / HTML | ❌ | ❌ | ❌ |
@@ -93,25 +101,26 @@ All official Windows x64 and Android ARM64 installers (with SHA-256 checksums) a
 
 ## ✨ Core Capabilities
 
-1. **AI Problem Reader & Mathematical Verification Certificate Gate**:
-   - Paste high-school geometry, conic section, or university calculus/linear-algebra/probability problems directly in natural language.
-   - Automatically infers auxiliary segments and spatial planes, previews every candidate primitive in an isolated ghost draft, verifies premises numerically/symbolically before commit, and supports single-step `Ctrl+Z` undo.
+1. **Unified 4-Domain AI Co-Pilot, Multi-Turn Memory & Verification Gate**:
+   - Unified domain router (`agentDomainRouter`) seamlessly dispatches natural-language prompts across **Geometry/CAD**, **Higher Mathematics**, **Digital Logic**, and **Financial Charting** with zero cross-domain hijacking, multi-turn conversation memory, real cancellation, and one-click undo.
+   - Automatically infers auxiliary segments and spatial planes for geometry, previews every candidate primitive in an isolated ghost draft, and verifies premises via an independent mathematical certificate before commit.
 2. **Six Specialized Workspaces**:
-   - **Planar Geometry & Conics**: Points, lines, circles, arcs, ellipses, hyperbolas (with automatic asymptotes), parabolas, derivatives, tangents, definite integrals, and curve-bound dynamic points.
+   - **Planar Geometry & Conics**: Points, lines, circles, arcs, ellipses, hyperbolas (with automatic asymptotes), parabolas, derivatives, tangents, definite integrals, offline STIX Two Text math typography, and curve-bound dynamic points.
    - **3D Solid Geometry**: Polyhedra wizard, point-on-edge/face/solid bindings, unfolded net animation, circumscribed/inscribed spheres, and one-click dihedral, line-plane, and skew-line angle measurements with exact radical expressions.
-   - **University Higher Mathematics (10 Interactive Modules)**:
+   - **University Higher Mathematics (11 Interactive Modules + Dual-Channel AI)**:
      1. 1D Extrema, Inflection Points, Asymptotes & 24×12 Gauss–Legendre Definite Integrals
-     2. 2D Lagrange Multipliers (`∇f = λ∇g` contour tangency + 2D↔3D surface lift)
-     3. Explicit 3D Surfaces `z = f(x, y)` (Hessian classification, saddle points, tangent planes & level slices)
+     2. Parametric & Polar Curves (Cardioids, Roses, Cycloids, Lissajous, Spirals)
+     3. 2D Lagrange Multipliers (`∇f = λ∇g` contour tangency + 2D↔3D surface lift)
      4. 1D ODE Slope Fields (Dormand–Prince RK45 IVP solver)
      5. 2D Autonomous Phase Planes & Vector Fields (Jacobian eigenvalues, stability, divergence & curl probe)
-     6. 60fps WebWorker 2D PDE Simulator (Heat, Wave & Poisson equations with Dirichlet/Neumann boundaries)
-     7. Jet Automatic Differentiation Taylor Polynomials & Fourier Epicycle Synthesis
-     8. Cartesian (`dx dy` / `dy dx`) & Polar (`r dr dθ`) Double Integrals with 3D Riemann Prisms
-     9. `2×2` Linear Algebra Transformations (Homotopy animation, complex/real eigenvalues & SVD unit-circle deformation)
-     10. Probability Distributions (Normal, Binomial, Poisson, Exponential, `χ²`, Student-`t`) & Central Limit Theorem Lab
+     6. Explicit 3D Surfaces `z = f(x, y)` (Hessian classification, saddle points, tangent planes & level slices)
+     7. 60fps WebWorker 2D PDE Simulator (Heat, Wave & Poisson equations with Dirichlet/Neumann boundaries)
+     8. Jet Automatic Differentiation Taylor Polynomials & Fourier Epicycle Synthesis
+     9. Cartesian (`dx dy` / `dy dx`) & Polar (`r dr dθ`) Double Integrals with 3D Riemann Prisms
+     10. `2×2` Linear Algebra Transformations (Homotopy animation, complex/real eigenvalues & SVD unit-circle deformation)
+     11. Probability Distributions (Normal, Binomial, Poisson, Exponential, `χ²`, Student-`t`) & Central Limit Theorem Lab
    - **Digital Logic Circuits (Minimalist 3-Zone EDA & Dual-Channel AI)**: Multi-input/multi-output interactive schematic editor with infinite pan/zoom, magnetic wiring, ANSI/IEEE ↔ GB/IEC gate symbol switching, 8px zero-stacking obstacle-aware A\* multi-net routing, exact Quine–McCluskey + Petrick K-map/truth-table/waveform reverse analysis, 1-click static-1 hazard elimination, and dual-channel offline + LLM tool-calling Digital Logic AI Agent.
-   - **Institutional Financial Charting (14 Charts & Dual-Channel Finance AI)**: Dual-Axis Bar+Line Combo (default, with aligned zero baselines & hatched Actual/Forecast bars), Stacked / 100% Stacked Columns, Peer Valuation Scatter (mean 4-quadrants & OLS regression $R^2$), Waterfall Bridge, Multi-Period Comparison, Synced 3-Statement Model, Balance Sheet, Cash Flow, DuPont ROE Tree, Break-Even CVP, DCF Heatmap, Tornado Sensitivity, Valuation Football Field, and Health Radar — complete with accounting parentheses `(120)`, axis break zigzags, source/footnote publication frames, canvas annotations, 5 institutional palettes, and transparent PNG export/copy.
+   - **Institutional Financial Charting (14 Charts & Dual-Channel Finance AI)**: Dual-Axis Bar+Line Combo (`CMB`, default, with aligned zero baselines & hatched Actual/Forecast bars), Stacked / 100% Stacked Columns (`STK`), Multi-Period CAGR (`TRD`), Profit Bridge Waterfall (`P&L`), IBCS Budget Variance (`IBCS`), Revenue/Cost Sankey (`FLOW`), Peer Valuation Scatter (`SCT`, mean 4-quadrants & OLS regression $R^2$), Valuation Football Field (`VAL`), DCF / IRR (`NPV`), DuPont ROE Tree (`ROE`), Break-Even CVP (`CVP`), EBIT-EPS (`CAP`), Option BSM (`OPT`), and Marimekko (`MKO`) — plus synced 3-statement modeling, canvas annotation overlays (reference lines, forecast bands, callouts), accounting parentheses `(120)`, axis break zigzags, source/footnote publication frames, 5 institutional palettes, and transparent PNG export/copy.
    - **Engineering Drafting (CAD)**: One-click front, top, left, and axonometric projections from 3D models, layers, dimensions, integrated Copilot drawer, and SVG / DXF / PDF / standalone interactive HTML exports.
    - **13 LLM Provider Presets & Native Encrypted Keyring**: DeepSeek, OpenAI, Claude, Gemini, Qwen, GLM, Kimi, SiliconFlow, Doubao, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, backed by Windows Credential Manager and Android `ChaCha20 + HMAC-SHA256` encrypted storage.
 
