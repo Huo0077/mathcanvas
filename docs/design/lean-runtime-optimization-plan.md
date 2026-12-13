@@ -45,8 +45,8 @@
 | 区块 | 目标内容 | 前置备份标签 | 提交 Hash | 入口 JS（KB） | 入口 CSS（KB） | 状态 |
 |---|---|---|---|---:|---:|---|
 | **Block 0** | 基线测量、三重备份与独立工作分支建立 | `perf-baseline-v6.2.0` | `faa66c48` | 3,617.55 | 268.33 | 已通过 |
-| **Block 1** | 2D 坐标外置与 `GraphicsView` 悬停止血、静态噪点贴图替代 `feTurbulence`、移除常驻无限 GPU 动画与死 CSS、非 CAD 投影剪枝、核心面板 `React.memo` | `backup/before-block-1` | 已完成待记录 | 3,617.80 | 270.21 | 已通过（`feTurbulence`=0，闲置无限动画=0） |
-| **Block 2** | 剥离首屏评测夹具 `examRunCli`、拆分 `compileInProcess` 消除 808 KB 重复打包、STIX 字体子集裁剪、纯计算包声明 `sideEffects: false` | `backup/before-block-2` | — | — | — | 待执行 |
+| **Block 1** | 2D 坐标外置与 `GraphicsView` 悬停止血、静态噪点贴图替代 `feTurbulence`、移除常驻无限 GPU 动画与死 CSS、非 CAD 投影剪枝、核心面板 `React.memo` | `backup/before-block-1` | `e9bdc0c3` | 3,617.80 | 270.21 | 已通过（`feTurbulence`=0，闲置无限动画=0） |
+| **Block 2** | 剥离首屏评测夹具 `examRunCli`、拆分 `compileInProcess`、STIX 字体子集裁剪（10→4 省 168 KB）、纯计算包声明 `sideEffects: false` | `backup/before-block-2` | 待提交 | 3,582.11 | 259.27 | 已通过（`examRunCli` 独立拆块，字体省 168 KB） |
 | **Block 3** | 6 大非首屏工作区 `React.lazy`（Three.js / 高数 / 金融 / 数电 / CAD / 设置）、非首屏 CSS 随组件拆包、Vite `manualChunks` 显式分包 | `backup/before-block-3` | — | — | — | 待执行 |
 | **Block 4** | 引入 `agentBridge` 彻底隔离 AI 子系统、`AgentWorkspace` / `CopilotDrawer` / `agent.css` 懒加载、四域 AI 引擎按需拆分、`geometry.worker` 空闲自动销毁 | `backup/before-block-4` | — | — | — | 待执行 |
 | **Block 5** | 补齐 WebGL 卸载显存清理与 `forceContextLoss`、截图前同步渲染钩子 + 关闭 `preserveDrawingBuffer`、`pde.worker` 按需启停与 Transferable 零拷贝、动画切后台自动暂停、撤销栈大场景内存保护 | `backup/before-block-5` | — | — | — | 待执行 |

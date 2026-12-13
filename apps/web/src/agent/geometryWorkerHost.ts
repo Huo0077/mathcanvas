@@ -1,4 +1,4 @@
-import { compileInProcess, compileInWorker } from "./geometryCompileStrategy"
+import { compileInWorker } from "./geometryWorkerCompile"
 import { createGeometryWorkerClient, spawnGeometryWorker, type GeometryWorkerClient, type WorkerLike } from "./geometryWorkerClient"
 import type { CompileStrategy, StagedCompileResult } from "./draftStore"
 
@@ -136,6 +136,7 @@ export function createWorkerCompileStrategy(runId: string, factory?: () => Worke
         fallbackWarned = true
         console.warn(`[geometry-worker] unavailable, compiled on the main thread instead: ${reason}`)
       }
+      const { compileInProcess } = await import("./draftStore")
       return compileInProcess(input)
     }
   }

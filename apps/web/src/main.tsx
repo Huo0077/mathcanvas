@@ -1,5 +1,4 @@
-import "@fontsource-variable/stix-two-text"
-import "@fontsource-variable/stix-two-text/wght-italic.css"
+import "./styles/stix-fonts.css"
 import {
   applyCanvasLabelPrefs,
   applyFontScale,
@@ -13,7 +12,7 @@ import { createRoot } from "react-dom/client"
 
 import { App } from "./App"
 import { AppErrorBoundary } from "./components/AppErrorBoundary"
-import { maybeRunExamFromShell } from "./agent/fixtures/examRunCli"
+import { invokeDesktop, isDesktopShell } from "./services/desktopRuntime"
 import "./styles/global.css"
 // Agent 工作区（模块 B）自成一套版式：单独一份样式表，改动它不会碰到画布的那套规则。
 import "./styles/agent.css"
@@ -44,4 +43,16 @@ createRoot(document.getElementById("root")!).render(
  * 浏览器里 `exam_run_target` 那条 IPC 直接失败、这个调用立刻返回 ——
  * 所以普通开发与测试一点都感觉不到它存在。跑完由它把报告交给 Rust 并退出。
  */
-void maybeRunExamFromShell()
+async function probeAndRunExamFromShell(): Promise<void> {
+  if (!isDesktopShell()) return
+  try {
+    const target = await invokeDesktop<string | null>("exam_run_target")
+    if (target === null || target.trim() === "") return
+    const { maybeRunExamFromShell } = await import("./agent/fixtures/examRunCli")
+    await maybeRunExamFromShell()
+  } catch {
+    // 非评测启动或 IPC 不可用时静默跳过，零首屏加载代价。
+  }
+}
+
+void probeAndRunExamFromShell()

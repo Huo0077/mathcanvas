@@ -26,7 +26,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { hasSecret } from "../../services/secretClient"
+import { hasSecret, removeSecret } from "../../services/secretClient"
 import {
   checkProviderCapabilities,
   isVerified,
@@ -86,7 +86,6 @@ export function ProviderSettings({ client, unavailableReason }: ProviderSettings
     forgetSecret: async (secretRef: string) => {
       // 复用 `secretClient` 的 `removeSecret`：它已经处理了"没有桌面外壳"与
       // "IPC 失败"两种情况，而这两条路径在设置界面里都被测过。
-      const { removeSecret } = await import("../../services/secretClient")
       const result = await removeSecret(secretRef)
       if (!result.ok) throw new Error(`${result.code}: ${result.detail}`)
     },
