@@ -92,3 +92,24 @@
 - `npm run test:docs`：**8 / 8 文件，22 passed / 0 failed**（含无 BOM 与 UTF-8 完整性检查）
 - `npm run test:rust`：**17 测试套件，327 passed / 0 failed**（4 ignored）
 
+---
+
+## 六、最终全链路复核与二次瘦身（Post-Audit Polish，2026-12-13）
+
+通过生成首屏入口 chunk 的完整 sourcemap 进行逐字节审计，发现并根除了 4 处隐蔽依赖泄漏与 1 条遗留构建警告：
+
+1. **剥离 `@draw/agent-core` 首屏传递依赖（199.4 KB / 12 文件 → 32.8 KB / 5 个纯工具叶模块，-83.5%）**：
+   - 将 `MAX_DEPTH` / `isPlainObject` 抽为独立叶模块 `packages/agent-core/src/plainObject.ts`（切断 `hashing.ts` → `schemaReaders.ts` → `actionRegistry.ts` → `function-evidence.ts` 整条传递链）
+   - 将 `factBelongsToDocument` 抽为独立叶模块 `packages/agent-core/src/factScope.ts`（切断 `agentStore.ts` → `contextBuilder.ts` → `sceneObservation.ts` / `skills/catalog.ts` / `skills/manifest.ts` / `actionRegistry.ts`）
+   - 将 `CAPABILITY_REGISTRY_REVISION` 抽为独立叶模块 `packages/agent-core/src/capabilityRevision.ts`（避免读取单个字符串常量拉入 82 条能力描述符表）
+2. **批量删除动作叶模块化**：抽离 `packages/scene-graph/src/actions/deleteMany.ts`（`compileDeleteManyAction`），手工删除命令与 `actions/index.ts` 共用同一份实现（严格遵守 §7.4），彻底解除 `structureCommands.ts` 对 `CAPABILITY_REGISTRY_REVISION` 与全量 `compileActions` 的静态耦合。
+3. **消除最后 1 条 Vite 构建警告**：`geometryWorkerHost.ts` 仅被懒加载的 `agentRuntime.ts` 引用，统一对 `draftStore` 的引用方式，消除混合静/动态导入告警。
+4. **移除 `App.tsx` 中已空置的 `<PaperTexture />` 死挂载**。
+
+**复核后最新实测指标**：
+- 首屏同步 JS 入口包：`index-*.js` 进一步降至 **815.63 KiB（gzip 247.67 kB）**，较基线 `3,617.55 KB` 累计缩减 **-77.5%**（gzip **-77.9%**）
+- Vite 构建混合导入警告：**0**
+- 所有重构目录（`dsAction/`、`obligations/`、`verification/`、`finance/inspectors/`）循环依赖数：**0**
+- 回归验证：`npm run lint`（0/0）、`npm run typecheck`（0）、17 份关联回归测试（268/268 passed，含 `App.test.tsx` 116 项与 `scripts/docs-consistency` 8/8）全部通过。
+
+

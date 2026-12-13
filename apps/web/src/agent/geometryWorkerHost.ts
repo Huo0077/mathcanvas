@@ -1,6 +1,6 @@
 import { compileInWorker } from "./geometryWorkerCompile"
 import { createGeometryWorkerClient, spawnGeometryWorker, type GeometryWorkerClient, type WorkerLike } from "./geometryWorkerClient"
-import type { CompileStrategy, StagedCompileResult } from "./draftStore"
+import { compileInProcess, type CompileStrategy, type StagedCompileResult } from "./draftStore"
 
 /**
  * **几何 Worker 的宿主生命周期**（方案 3 的最后一块）。
@@ -181,7 +181,6 @@ export function createWorkerCompileStrategy(runId: string, factory?: () => Worke
         fallbackWarned = true
         console.warn(`[geometry-worker] unavailable, compiled on the main thread instead: ${reason}`)
       }
-      const { compileInProcess } = await import("./draftStore")
       return compileInProcess(input)
     } finally {
       inFlightCompiles = Math.max(0, inFlightCompiles - 1)

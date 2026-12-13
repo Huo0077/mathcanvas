@@ -1,5 +1,8 @@
 import type { PrimitiveSpec, Workspace } from "@draw/dsl"
 import type { DomainOperation } from "@draw/scene-graph"
+import { CAPABILITY_REGISTRY_REVISION } from "./capabilityRevision"
+
+export { CAPABILITY_REGISTRY_REVISION }
 
 /**
  * **能力注册表**：Agent 能做什么、不能做什么的单一事实来源。
@@ -38,9 +41,6 @@ export interface CapabilityRegistry {
   /** 每个操作变体 → 负责它的能力（39 个键，一个不少）。 */
   byOperation: Record<string, CapabilityDescriptor>
 }
-
-/** 注册表修订号：描述符表语义变化时递增，Agent 把它写进 run 记录以便事后对账。 */
-export const CAPABILITY_REGISTRY_REVISION = "2026-10-01.1"
 
 const PLANAR: Workspace[] = ["conics"]
 const SOLID: Workspace[] = ["geometry3d"]

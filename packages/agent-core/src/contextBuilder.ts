@@ -1,7 +1,10 @@
 import type { Budget } from "./budget"
 import type { ConversationBinding, ConversationFactView, ConversationMessageView, DocumentHandle, RunContext } from "./contracts"
 import { DEFAULT_DERIVED_STATUS_LIMIT, MAX_DERIVED_STATUS_LIMIT, type ObservedDerivedStatus } from "./sceneObservation"
+import { factBelongsToDocument } from "./factScope"
 import { createSkillCatalog, type SkillBundle } from "./skills/catalog"
+
+export { factBelongsToDocument }
 
 /**
  * **上下文组装**（Task 2.2 Step 4）。
@@ -361,16 +364,6 @@ export const MAX_CONVERSATION_FACTS = 16
  * 这正是"当前场景优先于旧消息"（§1.2）与"最近消息 35%"两条同时成立的方式。
  */
 export const CONVERSATION_BANDS = { scene: 0.20, facts: 0.15, summary: 0.20, messages: 0.35, reserve: 0.10 } as const
-
-/**
- * **这条事实属不属于这份文档**（规格 §5.1；§9 门的"会话之间不串事实"）。
- *
- * 没有 `documentId` 的按"未知"处理 —— 保留（旧数据不该被静默丢掉），
- * 但**能证明是别的文档的**一律不进上下文。
- */
-export function factBelongsToDocument(fact: ConversationFactView, documentId: string): boolean {
-  return fact.documentId === undefined || fact.documentId === documentId
-}
 
 /**
  * 顺序**只看 `createdAt`**（稳定排序，保持调用方给的先后）。

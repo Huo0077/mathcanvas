@@ -15,8 +15,7 @@
  */
 
 import type { GeometryDocument } from "@draw/dsl"
-import { CAPABILITY_REGISTRY_REVISION } from "@draw/agent-core"
-import { cascadeDeletionClosure, compileActions, createIdAllocator, validateDeletion, type DomainOperation } from "@draw/scene-graph"
+import { cascadeDeletionClosure, compileDeleteManyAction, validateDeletion, type DomainOperation } from "@draw/scene-graph"
 
 export interface StructureCommandDeps {
   document: GeometryDocument
@@ -56,12 +55,11 @@ export function createStructureCommands({ document, selectedIds, apply, applyBat
      * `validateDeletion` 仍然先行，因为它给的是**用户可读**的拒绝理由（如"对象已锁定"）；
      * 编译器的诊断是给 run 记录与模型修复路径看的，措辞面向执行而非面向人。
      */
-    const compiled = compileActions(document, [{ actionId: "object.delete_many", actionKey: "manual-delete", factIds: [], inputs: { targets: [...targetIds] } }], {
-      targetDocument: document,
-      targetWorkspace: document.workspace,
-      orderedSelection: [...targetIds],
-      capabilityRevision: CAPABILITY_REGISTRY_REVISION,
-      idAllocator: createIdAllocator(document.primitives.map((primitive) => primitive.id))
+    const compiled = compileDeleteManyAction(document, {
+      actionId: "object.delete_many",
+      actionKey: "manual-delete",
+      factIds: [],
+      inputs: { targets: [...targetIds] }
     })
     if (compiled.diagnostics.length > 0) {
       setFileError(compiled.diagnostics.map((entry) => entry.message).join("；"))

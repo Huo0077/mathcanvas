@@ -1,4 +1,4 @@
-import { isPlainObject, MAX_DEPTH } from "./schemaReaders"
+import { isPlainObject, MAX_DEPTH } from "./plainObject"
 
 /**
  * **确定性 ID 与规范化哈希**（从 `schemas.ts` 拆出，评审方案 2）。

@@ -5,6 +5,7 @@ import type { DomainOperation } from "../operations"
 import { tangentThroughPoint } from "../analysisRecompute"
 import { solidTopology3 } from "../sectionRecompute"
 import type { ActionContext, ActionDiagnostic, CompileResult, DraftAction, IdAllocator } from "./types"
+import { compileDeleteManyAction } from "./deleteMany"
 
 // 动作层的类型契约对外可见：草稿存储（`draftStore`）与 Agent 适配器都要引用它们。
 export type { ActionContext, ActionDiagnostic, CompileResult, DraftAction, DraftActionId, IdAllocator } from "./types"
@@ -2011,12 +2012,7 @@ function compileSectionMaterialize(action: Extract<DraftAction, { actionId: "sec
 }
 
 function compileDeleteMany(action: Extract<DraftAction, { actionId: "object.delete_many" }>, context: ActionContext): CompileResult {
-  const { actionKey, inputs } = action
-  if (inputs.targets.length === 0) return { operations: [], diagnostics: [diagnostic(actionKey, "empty_batch", "nothing to delete")], aliasToId: {} }
-  const missing = inputs.targets.filter((id) => !findPrimitive(context.targetDocument, id))
-  if (missing.length > 0) return { operations: [], diagnostics: [diagnostic(actionKey, "target_not_found", `no object ${missing[0]}`)], aliasToId: {} }
-  // 一整批一个操作：顺序无关由 `deleteObjects` 保证（Task 0.4）。
-  return { operations: [{ op: "deleteObjects", ids: [...inputs.targets] }], diagnostics: [], aliasToId: {} }
+  return compileDeleteManyAction(context.targetDocument, action)
 }
 
 function compileUpdateInputs(action: Extract<DraftAction, { actionId: "object.update_inputs" }>, context: ActionContext): CompileResult {

@@ -1,6 +1,8 @@
 import { ACTIONS, type ActionSpec } from "./actionRegistry"
-
+import { isPlainObject, MAX_DEPTH } from "./plainObject"
 import type { ParseError } from "./contracts"
+
+export { isPlainObject, MAX_DEPTH }
 
 /**
  * **运行时校验的基础读取层**（从 `schemas.ts` 拆出，评审方案 2）。
@@ -21,19 +23,12 @@ import type { ParseError } from "./contracts"
 export const MAX_STRING = 512
 export const MAX_ARRAY = 32
 export const MAX_ACTIONS = 32
-export const MAX_DEPTH = 12
 
 // ---------------------------------------------------------------- 错误与基础校验
 // ---------------------------------------------------------------- 错误与基础校验
 
 export function fail(code: string, path: string, detail: string): ParseError {
   return { code, path, detail }
-}
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
-  const prototype = Object.getPrototypeOf(value) as unknown
-  return prototype === Object.prototype || prototype === null
 }
 
 /** 有限数检查：`NaN` / `±Infinity` 一律拒绝（非有限数会污染几何内核）。 */

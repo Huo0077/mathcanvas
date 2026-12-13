@@ -31,7 +31,6 @@ import { useKeyboardShortcuts } from "./useKeyboardShortcuts"
 import { createCommandDispatch } from "./commandDispatch"
 import { advanceSpatialCreation, finishSpatialCreation, removeLastSpatialAnchor, type SpatialAnchor, type SpatialCreationSession, type SpatialTool } from "./spatialCreationSession"
 import { commitSpatialCreation } from "./spatialCreationCommands"
-import { PaperTexture } from "./components/PaperTexture"
 import { PointerCoordinateReadout } from "./components/PointerCoordinateReadout"
 import { ModuleRail } from "./components/ModuleRail"
 import { setPointerCoordinate } from "./pointerCoordinateStore"
@@ -1122,9 +1121,6 @@ export function App() {
   }, [])
 
   return <div className="app-shell" data-app-module={activeModule} style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-    {/* 纸纹滤镜的定义。放在 App 里（而不是只放在入口）是因为整个界面的 CSS 都引用 `#paper-grain`，
-        任何渲染 App 的地方（含测试与嵌入）都必须有这份定义，否则纹理层会渲染成空白。 */}
-    <PaperTexture />
     {/* 顶级导航：模块 A 传统工作区 / 模块 B Agent 工作区。它常驻在最左侧（两个模块都在），
         所以"现在在哪个大板块、怎么换回去"永远看得见，而不是藏在 Agent 区内部的一个按钮里。 */}
     <ModuleRail
