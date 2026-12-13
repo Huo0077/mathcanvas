@@ -85,6 +85,7 @@ fn run_provider_request(
     tool_choice: Option<String>,
 ) -> Result<Vec<serde_json::Value>, serde_json::Value> {
     let proxy = app.try_state::<ProxyState>().ok_or_else(|| missing_state("the proxy"))?;
+    let _ = proxy.ensure_started_blocking();
     let cancel = proxy.session.lock().map_err(|_| missing_state("the proxy state is poisoned"))?
         .as_ref().map(|handle| handle.cancel_handle(&run_id)).unwrap_or_default();
 
@@ -339,6 +340,7 @@ pub async fn provider_check(app: tauri::AppHandle, profile_id: String, profile_r
         //（探针在真网络下可能等很久，而"停不下来"是最难受的一种）。
         let cancel = {
             let proxy = app.try_state::<ProxyState>().ok_or("the proxy is not initialised")?;
+            let _ = proxy.ensure_started_blocking();
             let session = proxy.session.lock().map_err(|_| "the proxy state is poisoned".to_string())?;
             session.as_ref().map(|handle| handle.cancel_handle(&format!("probe-{profile_id}"))).unwrap_or_default()
         };
@@ -452,6 +454,6 @@ pub fn get_runtime_info(app: tauri::AppHandle) -> Result<runtime::DesktopRuntime
     let repository_ready = app.try_state::<RepositoryState>().is_some();
     let transport_ready = app
         .try_state::<ProxyState>()
-        .is_some_and(|state| state.session.lock().map(|session| session.is_some()).unwrap_or(false));
+        .is_some_and(|state| state.is_available());
     Ok(runtime::build_runtime_info(&version, &data_root, secret_store_ready, repository_ready, transport_ready))
 }

@@ -122,19 +122,10 @@ pub fn run() {
             let blob_root = app_data_root.join("attachments");
             let blobs = BlobStore::open(&blob_root).map_err(|error| format!("cannot open the attachment store at {}: {error}", blob_root.display()))?;
             app.manage(BlobState { blobs });
-            // **起回环代理**（Task 1.5）。
-            //
-            // 它需要一个 tokio 运行时，所以这里建一个**常驻**的（不是每次用一次性的）：
-            // 代理要活到应用退出，而它的任务是长驻的。运行时一被丢弃，服务器就没了 ——
-            // 所以它必须挂进托管状态，让生命周期跟着应用走，而不是靠"记得别 drop 它"。
-            //
-            // **起不来不崩**：如实把会话留成 `None`，前端据此显示"模型通道不可用"，
-            // 而手动工作台照常能用（一个可选组件的失败不该让整个应用打不开）。
-            let runtime = tokio::runtime::Runtime::new().map_err(|error| format!("cannot start the proxy runtime: {error}"))?;
-            let session = runtime.block_on(proxy::server::start());
-            app.manage(commands::proxy::ProxyState::new(session.ok()));
-            // 运行时自己要被**持有住**，否则它一 drop 服务器就停了。
-            app.manage(commands::proxy::ProxyRuntime::new(runtime));
+            // **回环代理按需惰性托管**（Block 6 瘦身）：
+            // 不再额外创建第二套 `tokio::runtime::Runtime::new()` 多线程池，也不在开机时强绑回环端口；
+            // 仅当用户首次触发 AI 请求（调用 `proxy_session`）时，在 Tauri 内置异步运行时上按需启动。
+            app.manage(commands::proxy::ProxyState::lazy());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

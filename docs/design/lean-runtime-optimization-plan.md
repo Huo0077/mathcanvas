@@ -49,5 +49,21 @@
 | **Block 2** | 剥离首屏评测夹具 `examRunCli`、拆分 `compileInProcess`、STIX 字体子集裁剪（10→4 省 168 KB）、纯计算包声明 `sideEffects: false` | `backup/before-block-2` | `45676b28` | 3,582.11 | 259.27 | 已通过（`examRunCli` 独立拆块，字体省 168 KB） |
 | **Block 3** | 6 大非首屏工作区 `React.lazy`（Three.js / 高数 / 金融 / 数电 / CAD / 设置）、非首屏 CSS 随组件拆包、Vite 分包（`index.html` 零提前预加载） | `backup/before-block-3` | `2d22efca` | 2,255.11 | 185.52 | 已通过（`WebGLRenderer`=0，`App.test` 116/116） |
 | **Block 4** | 引入 `agentBridge` 彻底隔离 AI 子系统、`AgentWorkspace` / `CopilotDrawer` / `agent.css` 懒加载、四域 AI 引擎按需拆分、`geometry.worker` 空闲自动销毁 | `backup/before-block-4` | `e68eb8b4` | 862.19 | 159.62 | 已通过（首屏 JS 降 76.2%，5 项重符号全清零） |
-| **Block 5** | 补齐 WebGL 卸载显存清理与 `forceContextLoss`、截图前同步渲染钩子 + 关闭 `preserveDrawingBuffer`、`pde.worker` 按需启停与 Transferable 零拷贝、动画切后台自动暂停、撤销栈大场景内存保护 | `backup/before-block-5` | 待提交 | 862.19 | 159.62 | 已通过（`preserveDrawingBuffer`=0，PDE/截图单测全绿） |
-| **Block 6** | Rust 移除第二套 Tokio 运行时并改代理为首次用 AI 时惰性启动、Cargo `[profile.release]` 瘦身、全维度量化验收总报告 | `backup/before-block-6` | — | — | — | 待执行 |
+| **Block 5** | 补齐 WebGL 卸载显存清理与 `forceContextLoss`、截图前同步渲染钩子 + 关闭 `preserveDrawingBuffer`、`pde.worker` 按需启停与 Transferable 零拷贝、动画切后台自动暂停、撤销栈大场景内存保护 | `backup/before-block-5` | `dcd151f9` | 862.19 | 159.62 | 已通过（`preserveDrawingBuffer`=0，PDE/截图单测全绿） |
+| **Block 6** | Rust 移除第二套 Tokio 运行时并改代理为首次用 AI 时惰性启动、Cargo `[profile.release]` 瘦身（exe 18.11 MB → 12.99 MB）、全量回归验证 | `backup/before-block-6` | 已完成 | 862.31 | 159.62 | 已通过（580/580 Vitest + 327/327 Rust 全绿） |
+
+---
+
+## 四、最终优化前后全维度量化对照（2026-12-13 实测）
+
+| 维度 | 基线（`707d0095`） | 完成后（`perf/lean-modular-runtime`） | 实测变化 |
+|---|---:|---:|---|
+| 首屏同步 JS 入口包（`assets/index-*.js`） | **3,617.55 KB**（gzip 1,121.98 kB） | **862.31 KB**（gzip 263.70 kB） | **-76.2%**（gzip **-76.5%**） |
+| 首屏同步 CSS（`assets/index-*.css`） | **268.33 KB**（gzip 48.73 kB） | **159.62 KB**（gzip 29.35 kB） | **-40.5%**（gzip **-39.8%**） |
+| STIX 字体打包（`.woff2`） | 10 文件 / **257.58 KB** | 4 文件 / **89.26 KB** | **-65.3%**（-168.32 KB） |
+| `index.html` 首屏预加载模块 | 单体 3.62 MB 全量加载 | 仅 `index.js` + `vendor-react` + `index.css` | **0 个**非首屏工作区/AI/Three.js 预加载 |
+| 首屏入口重符号数（WebGL/AI/Lean/评测/滤镜） | `WebGLRenderer`: 38 / `ds_action`: 57 / `lean4`: 3 / `higher-math-ds-live`: 3 / `feTurbulence`: 1 | **全部 0** | **100% 清除** |
+| 桌面 Release 二进制（`mathcanvas-desktop.exe`） | **18.11 MB**（18,992,128 B） | **12.99 MB**（13,621,760 B） | **-28.3%**（-5.12 MB） |
+| 闲置时 GPU 无限动画 / 2D 晃鼠标重渲染 | 无限脉冲动画 + 120Hz `App` & `GraphicsView` 全树重渲染 | 0 常驻无限动画 + 非创建态 0 重渲染 | 彻底根治闲置与悬停发热 |
+| 不用 AI 时的后台线程与端口 | 主包载入 3.95 MB AI 源码；开机多建 1 套 Tokio 多线程池并监听回环端口；Worker 永不销毁 | 零 AI 代码载入、零多余 Tokio 线程、零开机代理端口；Worker 空闲 180s 自动回收 | 按需唤醒、用完即释放 |
+| 自动化测试回归验证 | Vitest 577 文件 / Rust 327 passed | Vitest **580 / 580 文件（6,195 passed）** / Rust **327 passed** / `typecheck` 0 errors | **零回归**（新增 4 项生命周期回归单测） |

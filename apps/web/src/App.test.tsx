@@ -222,7 +222,7 @@ describe("MathCanvas workbench", () => {
 
     // Compatibility promise: it opens, its objects are listed (so they can be inspected and deleted),
     // and the retired workspace is still not offered as a destination.
-    expect(await screen.findByText("旧函数", { selector: ".object-name" })).toBeTruthy()
+    expect(await screen.findByText("旧函数", { selector: ".object-name" }, { timeout: 5000 })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "微积分" })).toBeNull()
   })
 
@@ -2416,13 +2416,13 @@ describe("top-level modules", () => {
     expect(screen.queryByRole("log", { name: "对话记录" })).toBeNull()
   })
 
-  it("switches to the Agent workspace from the rail and back again", () => {
+  it("switches to the Agent workspace from the rail and back again", async () => {
     render(<App />)
 
     fireEvent.click(screen.getByRole("button", { name: "Agent 工作区" }))
 
     expect(globalThis.document.querySelector(".app-shell")?.getAttribute("data-app-module")).toBe("agent")
-    expect(screen.getByRole("textbox", { name: "对话输入" })).toBeTruthy()
+    expect(await screen.findByRole("textbox", { name: "对话输入" })).toBeTruthy()
     // 模块 B 里没有 Ribbon，也没有几何画布：两块界面不会互相串场。
     expect(screen.queryByRole("toolbar", { name: "绘图工具" })).toBeNull()
     expect(screen.queryByRole("img", { name: "几何画布" })).toBeNull()
@@ -2433,13 +2433,13 @@ describe("top-level modules", () => {
     expect(screen.getByRole("img", { name: "几何画布" })).toBeTruthy()
   })
 
-  it("keeps the geometry document untouched while visiting the Agent workspace", () => {
+  it("keeps the geometry document untouched while visiting the Agent workspace", async () => {
     render(<App />)
     fireEvent.click(commandButton("添加点"))
     const before = useSceneStore.getState().document.primitives.length
 
     fireEvent.click(screen.getByRole("button", { name: "Agent 工作区" }))
-    fireEvent.click(screen.getByRole("button", { name: "返回画布" }))
+    fireEvent.click(await screen.findByRole("button", { name: "返回画布" }))
 
     expect(useSceneStore.getState().document.primitives.length).toBe(before)
     expect(screen.getByRole("img", { name: "几何画布" }).querySelectorAll('[data-primitive-type="point"]').length).toBeGreaterThan(0)

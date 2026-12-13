@@ -6,6 +6,7 @@ import { createWorkerCompileStrategy, resetGeometryWorkerForTests } from "./geom
 import type { WorkerLike } from "./geometryWorkerClient"
 import { inlineWorker } from "./testing/inlineWorker"
 import type { StagedPlanEnvelope } from "./geometryCompileStrategy"
+import { handleGeometryRequest } from "./workerRuntime"
 
 /**
  * **生产那条 Worker 编译策略到底把 `witnessSearch` 带过了线程边界没有**（裁决 R11 / R37）。
@@ -70,7 +71,6 @@ function compileInput(witnessSearch?: boolean) {
 
 /** 记下发出去的每一条消息的假 Worker；消息**真的**交给运行时纯函数处理。 */
 async function recordingWorker(): Promise<{ factory: () => WorkerLike; posted: Record<string, unknown>[] }> {
-  const { handleGeometryRequest } = await import("./workerRuntime")
   const posted: Record<string, unknown>[] = []
   const factory = () => {
     const inner = inlineWorker((request) => handleGeometryRequest(request as never))

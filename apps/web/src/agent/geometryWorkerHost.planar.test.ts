@@ -6,6 +6,7 @@ import { createWorkerCompileStrategy, resetGeometryWorkerForTests } from "./geom
 import type { WorkerLike } from "./geometryWorkerClient"
 import { inlineWorker } from "./testing/inlineWorker"
 import type { StagedPlanEnvelope } from "./geometryCompileStrategy"
+import { handleGeometryRequest } from "./workerRuntime"
 
 /**
  * **V0b 的 Worker 那一侧**：平面作图题的原文核验，在生产那条真策略上走不走得通。
@@ -59,7 +60,6 @@ function planarInput(c: { x: number; y: number }) {
 
 /** 记下发出去的每一条消息的假 Worker；消息**真的**交给运行时纯函数处理。 */
 async function recordingWorker(): Promise<{ factory: () => WorkerLike; posted: Record<string, unknown>[] }> {
-  const { handleGeometryRequest } = await import("./workerRuntime")
   const posted: Record<string, unknown>[] = []
   const factory = () => {
     const inner = inlineWorker((request) => handleGeometryRequest(request as never))

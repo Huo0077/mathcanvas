@@ -61,3 +61,10 @@ winreg = "0.55"
 # 桌面端系统凭据管理器（Windows 凭据管理器 / Linux Secret Service）。
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 keyring = "4.2.0"
+
+# Release 体积裁剪（保留默认 panic = "unwind"，确保 startup_diagnostics 崩溃钩子与全部测试 100% 兼容）。
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
