@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import type { GeometryDocument } from "@draw/dsl"
 import { useAgentStore } from "../agentStore"
-import { agentRunner } from "./agentRunner"
+import { getActiveDraftCandidateViaBridge } from "./agentBridge"
 
 export interface ActiveGhostDraft {
   candidate: GeometryDocument
@@ -23,7 +23,7 @@ export function useActiveGhostDraft(document: GeometryDocument): ActiveGhostDraf
 
   return useMemo(() => {
     if (!activeDraftMessage?.draft) return null
-    const staged = agentRunner.getActiveDraftCandidate(activeDraftMessage.runId)
+    const staged = getActiveDraftCandidateViaBridge(activeDraftMessage.runId)
     if (!staged) return null
     const existingById = new Map(document.primitives.map((p) => [p.id, p]))
     // 清除重建后新草稿可能复用与旧文档相同的 id（solid-1/point-1…），需对比内容而非仅看 id 差集

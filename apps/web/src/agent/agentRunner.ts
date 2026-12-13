@@ -16,10 +16,8 @@ import { appendRunEvent } from "../services/runEventClient"
 import { invokeDesktop } from "../services/desktopRuntime"
 import { cancelModelRun, startModelRun } from "../services/modelClient"
 import { extractConversationHistory, routeAgentDomain } from "./agentDomainRouter"
-import { runCalculusAgentTurn } from "../calculus/calculusAgentEngine"
-import { runDigitalAgentTurn } from "../digital/digitalAgentEngine"
-import { runFinanceAgentTurn } from "../finance/financeAgentEngine"
 import { createAgentRuntime, type AgentRuntime } from "./agentRuntime"
+import { registerAgentRunner } from "./agentBridge"
 import { deriveAcceptance } from "./acceptance"
 import { SYSTEM_PROMPT_VERSION } from "./systemPrompt"
 import { createLocalPlanner, localIntentSkillIds } from "./localPlanner"
@@ -656,6 +654,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
         try {
           if (targetDomain === "calculus") {
             const calcState = useCalculusStore.getState()
+            const { runCalculusAgentTurn } = await import("../calculus/calculusAgentEngine")
             const outcome = await runCalculusAgentTurn(prompt, calcState.liveSnapshot, sharedDeps)
             if (domainSlot.cancelled) return { phase: "completed", draftId: null }
             const now = Date.now()
@@ -684,6 +683,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
 
           if (targetDomain === "digital") {
             const digitalState = useDigitalStore.getState()
+            const { runDigitalAgentTurn } = await import("../digital/digitalAgentEngine")
             const outcome = await runDigitalAgentTurn(
               prompt,
               { graph: digitalState.graph, symbolStandard: digitalState.symbolStandard },
@@ -723,6 +723,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
 
           if (targetDomain === "finance") {
             const financeState = useFinanceStore.getState()
+            const { runFinanceAgentTurn } = await import("../finance/financeAgentEngine")
             const outcome = await runFinanceAgentTurn(prompt, financeState.model, sharedDeps)
             if (domainSlot.cancelled) return { phase: "completed", draftId: null }
             const now = Date.now()
@@ -1368,6 +1369,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
  * 而组件在切换模块时会卸载。放进组件状态会让"切走再切回来"丢掉等待确认的草稿。
  */
 export const agentRunner = createAgentRunner()
+registerAgentRunner(agentRunner)
 
 /**
  * **把"现取当前文档版本"接到 store 上**（Follow-up item 3）。

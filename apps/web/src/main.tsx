@@ -14,8 +14,7 @@ import { App } from "./App"
 import { AppErrorBoundary } from "./components/AppErrorBoundary"
 import { invokeDesktop, isDesktopShell } from "./services/desktopRuntime"
 import "./styles/global.css"
-// Agent 工作区样式表在 Block 4 随 Agent 组件下沉；其余非首屏工作区（settings / calculus / digital / finance）已随对应懒加载组件按需拆包。
-import "./styles/agent.css"
+// 所有非首屏工作区与 AI 面板样式表（agent / settings / calculus / digital / finance）均已随对应懒加载组件按需拆包。
 import "./styles/workspace-layout.css"
 
 applyReducedMotion(loadReducedMotion())

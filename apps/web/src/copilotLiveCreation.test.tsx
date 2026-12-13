@@ -18,7 +18,7 @@ describe("Block 4: AI Copilot 同屏抽屉与画布实时 Ghost 草稿预览", (
     vi.restoreAllMocks()
   })
 
-  it("支持通过状态栏按钮展开与收起 AI Copilot 同屏抽屉（不卸载主画布）", () => {
+  it("支持通过状态栏按钮展开与收起 AI Copilot 同屏抽屉（不卸载主画布）", async () => {
     const document = createEmptyDocument("conics")
     useSceneStore.setState({
       document,
@@ -41,7 +41,7 @@ describe("Block 4: AI Copilot 同屏抽屉与画布实时 Ghost 草稿预览", (
 
     // 抽屉展开，画布仍然存在并同屏共存！
     expect(copilotToggle.getAttribute("aria-expanded")).toBe("true")
-    const drawer = screen.getByLabelText("AI 助手抽屉")
+    const drawer = await screen.findByLabelText("AI 助手抽屉")
     expect(drawer).toBeTruthy()
     expect(screen.getByRole("img", { name: "几何画布" })).toBeTruthy()
 

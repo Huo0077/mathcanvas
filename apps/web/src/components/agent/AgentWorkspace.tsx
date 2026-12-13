@@ -1,3 +1,4 @@
+import "../../styles/agent.css"
 import { useEffect, useRef, useState } from "react"
 
 import { useAgentStore } from "../../agentStore"

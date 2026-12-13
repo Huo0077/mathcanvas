@@ -28,13 +28,39 @@ import type { CompileStrategy, StagedCompileResult } from "./draftStore"
  * 只把"线程"换成函数调用 —— 与 `geometryWorkerClient.test.ts` 里那条等价性用例同一个手法。
  */
 
+const DEFAULT_IDLE_RECLAIM_MS = 180_000
+
 let client: GeometryWorkerClient | null = null
 let unloadHooked = false
 /** 降级提示只报一次（见 `createWorkerCompileStrategy`）。 */
 let fallbackWarned = false
+let inFlightCompiles = 0
+let idleTimer: ReturnType<typeof setTimeout> | null = null
+let idleReclaimMs = DEFAULT_IDLE_RECLAIM_MS
+
+function clearIdleTimer(): void {
+  if (idleTimer !== null) {
+    clearTimeout(idleTimer)
+    idleTimer = null
+  }
+}
+
+function scheduleIdleReclaim(): void {
+  clearIdleTimer()
+  if (!client || inFlightCompiles > 0 || idleReclaimMs <= 0) return
+  idleTimer = setTimeout(() => {
+    idleTimer = null
+    if (inFlightCompiles > 0 || !client) return
+    client.dispose()
+    client = null
+  }, idleReclaimMs)
+  const maybeNodeTimer = idleTimer as unknown as { unref?: () => void } | null
+  maybeNodeTimer?.unref?.()
+}
 
 /** 取（必要时建立）本页面的几何 Worker 客户端。 */
 export function geometryWorkerForPage(factory: () => WorkerLike = spawnGeometryWorker): GeometryWorkerClient {
+  clearIdleTimer()
   if (client) return client
   client = createGeometryWorkerClient(factory())
   /**
@@ -43,13 +69,30 @@ export function geometryWorkerForPage(factory: () => WorkerLike = spawnGeometryW
    */
   if (!unloadHooked && typeof globalThis.addEventListener === "function") {
     unloadHooked = true
-    globalThis.addEventListener("pagehide", () => { client?.dispose() })
+    globalThis.addEventListener("pagehide", () => {
+      clearIdleTimer()
+      client?.dispose()
+      client = null
+    })
   }
   return client
 }
 
+/** 仅测试用：配置空闲自动回收时间（毫秒）。 */
+export function setGeometryWorkerIdleTimeoutForTests(ms: number): void {
+  idleReclaimMs = ms
+}
+
+/** 仅测试用：探测几何 Worker 单例当前是否仍存活。 */
+export function isGeometryWorkerActiveForTests(): boolean {
+  return client !== null
+}
+
 /** 仅测试用：丢掉单例，让下一条用例从干净状态开始（并终止已有的那个）。 */
 export function resetGeometryWorkerForTests(): void {
+  clearIdleTimer()
+  inFlightCompiles = 0
+  idleReclaimMs = DEFAULT_IDLE_RECLAIM_MS
   client?.dispose()
   client = null
   unloadHooked = false
@@ -90,6 +133,8 @@ export function resetGeometryWorkerForTests(): void {
  */
 export function createWorkerCompileStrategy(runId: string, factory?: () => WorkerLike): CompileStrategy {
   return async (input): Promise<StagedCompileResult> => {
+    clearIdleTimer()
+    inFlightCompiles += 1
     try {
       return await compileInWorker(
         geometryWorkerForPage(factory),
@@ -138,6 +183,9 @@ export function createWorkerCompileStrategy(runId: string, factory?: () => Worke
       }
       const { compileInProcess } = await import("./draftStore")
       return compileInProcess(input)
+    } finally {
+      inFlightCompiles = Math.max(0, inFlightCompiles - 1)
+      scheduleIdleReclaim()
     }
   }
 }

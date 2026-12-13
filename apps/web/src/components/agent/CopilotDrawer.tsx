@@ -1,3 +1,4 @@
+import "../../styles/agent.css"
 import { useEffect, useRef, useState } from "react"
 import type { Workspace } from "@draw/dsl"
 import { WORKSPACE_COPILOT_META } from "../../agent/agentDomainRouter"

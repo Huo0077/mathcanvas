@@ -37,13 +37,17 @@ import { PointerCoordinateReadout } from "./components/PointerCoordinateReadout"
 import { ModuleRail } from "./components/ModuleRail"
 import { setPointerCoordinate } from "./pointerCoordinateStore"
 import { WorkspaceHeader } from "./components/WorkspaceHeader"
-import { AgentWorkspace } from "./components/agent/AgentWorkspace"
-import { CopilotDrawer } from "./components/agent/CopilotDrawer"
 import { useActiveGhostDraft } from "./agent/useActiveGhostDraft"
 import { isTextEditingTarget } from "./documentIds"
 import { readDesktopRuntime, type DesktopRuntimeInfo } from "./services/desktopRuntime"
-import { agentRunner } from "./agent/agentRunner"
-import { useAgentStore } from "./agentStore"
+import {
+  confirmAgentDraft,
+  discardAgentDraft,
+  retryAgentPromptViaBridge,
+  runAgentPromptViaBridge,
+  stopAgentRun
+} from "./agent/agentBridge"
+import { setDocumentGenerationReader, useAgentStore } from "./agentStore"
 import { useAgentDocumentBinding } from "./useAgentDocumentBinding"
 import { useDraftPersistence } from "./useDraftPersistence"
 import { DEFAULT_APP_MODULE, type AppModuleId } from "./shellModules"
@@ -139,6 +143,11 @@ const CadWorkbenchContainer = lazy(() => import("./components/CadWorkbenchContai
 const SettingsWorkspace = lazy(() => import("./components/settings/SettingsWorkspace").then((m) => ({ default: m.SettingsWorkspace })))
 const ProjectPackagePanel = lazy(() => import("./components/ProjectPackagePanel").then((m) => ({ default: m.ProjectPackagePanel })))
 const SpatialSolidWizard = lazy(() => import("./components/SpatialSolidWizard").then((m) => ({ default: m.SpatialSolidWizard })))
+const AgentWorkspace = lazy(() => import("./components/agent/AgentWorkspace").then((m) => ({ default: m.AgentWorkspace })))
+const CopilotDrawer = lazy(() => import("./components/agent/CopilotDrawer").then((m) => ({ default: m.CopilotDrawer })))
+
+// 确保在 Agent 引擎懒加载之前，会话 store 也能随时读取最新文档代数。
+setDocumentGenerationReader(() => useSceneStore.getState().document.revision)
 
 /**
  * 新建"动圆"的默认半径（世界单位）。与画布默认取景相称：够大能看清，又不至于一出来就超出视野。
@@ -492,7 +501,7 @@ export function App() {
    * 否则界面行为与 `agentRunner` 的测试会慢慢分叉。
    */
   const runAgentPrompt = async (prompt: string, promptMessageId: string) => {
-    await agentRunner.run(prompt, promptMessageId, { selectedIds })
+    await runAgentPromptViaBridge(prompt, promptMessageId, { selectedIds })
   }
 
   /**
@@ -510,7 +519,7 @@ export function App() {
     const after = useAgentStore.getState()
     const userMessage = [...(after.activeConversation?.messages ?? [])].reverse().find((message) => message.role === "user")
     if (!userMessage) return
-    void agentRunner.retry(userMessage.text, userMessage.id, { selectedIds })
+    void retryAgentPromptViaBridge(userMessage.text, userMessage.id, { selectedIds })
   }
 
 
@@ -1063,12 +1072,12 @@ export function App() {
       if (isTextEditingTarget(event.target)) return
       if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
-        agentRunner.confirm(activeGhostDraft.runId)
+        confirmAgentDraft(activeGhostDraft.runId)
       } else if (event.key === "Escape") {
         const isCreating = Boolean(creationStep) || Boolean(spatialSession) || (activeCommand && (activeCommand.startsWith("create-") || activeCommand.startsWith("draw-")))
         if (!isCreating) {
           event.preventDefault()
-          agentRunner.discard(activeGhostDraft.runId)
+          discardAgentDraft(activeGhostDraft.runId)
         }
       }
     }
@@ -1094,16 +1103,20 @@ export function App() {
     return () => { delete bridge.__mathcanvasHandleAndroidBack }
   }, [contextMenuState, renamingState, packagePanelOpen, solidWizardOpen, mobileDock, copilotOpen, activeModule])
 
-  const copilotDrawer = <CopilotDrawer
-    open={copilotOpen}
-    activeWorkspace={document.workspace}
-    onClose={() => setCopilotOpen(false)}
-    onRun={runAgentPrompt}
-    onConfirm={(runId) => { agentRunner.confirm(runId) }}
-    onDiscard={(runId) => { agentRunner.discard(runId) }}
-    onStop={(runId) => { agentRunner.stop(runId) }}
-    onRetry={retryLastPrompt}
-  />
+  const copilotDrawer = copilotOpen ? (
+    <Suspense fallback={<WorkspaceLoadingFallback label="正在加载 AI 助手…" />}>
+      <CopilotDrawer
+        open={copilotOpen}
+        activeWorkspace={document.workspace}
+        onClose={() => setCopilotOpen(false)}
+        onRun={runAgentPrompt}
+        onConfirm={(runId) => { confirmAgentDraft(runId) }}
+        onDiscard={(runId) => { discardAgentDraft(runId) }}
+        onStop={(runId) => { stopAgentRun(runId) }}
+        onRetry={retryLastPrompt}
+      />
+    </Suspense>
+  ) : null
 
   const handleModuleChange = useCallback((module: AppModuleId) => {
     setOpenImageReader(false)
@@ -1213,7 +1226,7 @@ export function App() {
                 type="button"
                 className="canvas-draft-banner-btn confirm"
                 onClick={() => {
-                  agentRunner.confirm(activeGhostDraft.runId)
+                  confirmAgentDraft(activeGhostDraft.runId)
                 }}
               >
                 ✓ 确认写入 (Enter)
@@ -1222,7 +1235,7 @@ export function App() {
                 type="button"
                 className="canvas-draft-banner-btn discard"
                 onClick={() => {
-                  agentRunner.discard(activeGhostDraft.runId)
+                  discardAgentDraft(activeGhostDraft.runId)
                 }}
               >
                 ✕ 放弃草稿 (Esc)
@@ -1337,16 +1350,18 @@ export function App() {
     </div> : activeModule === "agent" ? <div className="app-module" data-module="agent">
       <WorkspaceHeader title="Agent 工作区" />
       <div className="agent-run-layout">
-        <AgentWorkspace
-          onBackToWorkspace={() => { setOpenImageReader(false); setActiveModule(DEFAULT_APP_MODULE) }}
-          initialImageReaderOpen={IMAGE_READER_UI_ENABLED && openImageReader}
-          onRun={runAgentPrompt}
-          // 点的是哪块面板就确认哪一轮（`runId` 来自那条消息；Fix round 1 / C2）。
-          onConfirm={(runId) => { agentRunner.confirm(runId) }}
-          onDiscard={(runId) => { agentRunner.discard(runId) }}
-          onStop={(runId) => { agentRunner.stop(runId) }}
-          onRetry={retryLastPrompt}
-        />
+        <Suspense fallback={<WorkspaceLoadingFallback label="正在加载 Agent 工作区…" />}>
+          <AgentWorkspace
+            onBackToWorkspace={() => { setOpenImageReader(false); setActiveModule(DEFAULT_APP_MODULE) }}
+            initialImageReaderOpen={IMAGE_READER_UI_ENABLED && openImageReader}
+            onRun={runAgentPrompt}
+            // 点的是哪块面板就确认哪一轮（`runId` 来自那条消息；Fix round 1 / C2）。
+            onConfirm={(runId) => { confirmAgentDraft(runId) }}
+            onDiscard={(runId) => { discardAgentDraft(runId) }}
+            onStop={(runId) => { stopAgentRun(runId) }}
+            onRetry={retryLastPrompt}
+          />
+        </Suspense>
         {activeGhostDraft && <aside className="agent-candidate-preview" role="region" aria-label="草稿画布预览">
           <h2>当前草稿画布</h2>
           <div className="agent-candidate-preview-frame">
