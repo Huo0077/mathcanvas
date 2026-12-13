@@ -56,8 +56,19 @@ export type DocumentChangeReason = "user" | "agent"
 
 export const MAX_HISTORY_ENTRIES = 100
 
+/**
+ * 按当前文档规模自适应收敛撤销栈上限：常规场景保持完整 100 步，
+ * 超大 3D / 拓扑场景自动收紧快照数，防止百份大文档同时常驻堆内存。
+ */
+function historyLimitFor(document: GeometryDocument): number {
+  const count = document.primitives.length
+  if (count >= 800) return 20
+  if (count >= 200) return 40
+  return MAX_HISTORY_ENTRIES
+}
+
 function appendHistory(history: GeometryDocument[], document: GeometryDocument): GeometryDocument[] {
-  return [...history, document].slice(-MAX_HISTORY_ENTRIES)
+  return [...history, document].slice(-historyLimitFor(document))
 }
 
 /** Start new sessions in the planar workspace while keeping other workspaces available on demand. */

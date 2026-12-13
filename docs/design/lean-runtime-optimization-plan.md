@@ -48,6 +48,6 @@
 | **Block 1** | 2D 坐标外置与 `GraphicsView` 悬停止血、静态噪点贴图替代 `feTurbulence`、移除常驻无限 GPU 动画与死 CSS、非 CAD 投影剪枝、核心面板 `React.memo` | `backup/before-block-1` | `e9bdc0c3` | 3,617.80 | 270.21 | 已通过（`feTurbulence`=0，闲置无限动画=0） |
 | **Block 2** | 剥离首屏评测夹具 `examRunCli`、拆分 `compileInProcess`、STIX 字体子集裁剪（10→4 省 168 KB）、纯计算包声明 `sideEffects: false` | `backup/before-block-2` | `45676b28` | 3,582.11 | 259.27 | 已通过（`examRunCli` 独立拆块，字体省 168 KB） |
 | **Block 3** | 6 大非首屏工作区 `React.lazy`（Three.js / 高数 / 金融 / 数电 / CAD / 设置）、非首屏 CSS 随组件拆包、Vite 分包（`index.html` 零提前预加载） | `backup/before-block-3` | `2d22efca` | 2,255.11 | 185.52 | 已通过（`WebGLRenderer`=0，`App.test` 116/116） |
-| **Block 4** | 引入 `agentBridge` 彻底隔离 AI 子系统、`AgentWorkspace` / `CopilotDrawer` / `agent.css` 懒加载、四域 AI 引擎按需拆分、`geometry.worker` 空闲自动销毁 | `backup/before-block-4` | 待提交 | 862.19 | 159.62 | 已通过（首屏 JS 降 76.2%，5 项重符号全清零） |
-| **Block 5** | 补齐 WebGL 卸载显存清理与 `forceContextLoss`、截图前同步渲染钩子 + 关闭 `preserveDrawingBuffer`、`pde.worker` 按需启停与 Transferable 零拷贝、动画切后台自动暂停、撤销栈大场景内存保护 | `backup/before-block-5` | — | — | — | 待执行 |
+| **Block 4** | 引入 `agentBridge` 彻底隔离 AI 子系统、`AgentWorkspace` / `CopilotDrawer` / `agent.css` 懒加载、四域 AI 引擎按需拆分、`geometry.worker` 空闲自动销毁 | `backup/before-block-4` | `e68eb8b4` | 862.19 | 159.62 | 已通过（首屏 JS 降 76.2%，5 项重符号全清零） |
+| **Block 5** | 补齐 WebGL 卸载显存清理与 `forceContextLoss`、截图前同步渲染钩子 + 关闭 `preserveDrawingBuffer`、`pde.worker` 按需启停与 Transferable 零拷贝、动画切后台自动暂停、撤销栈大场景内存保护 | `backup/before-block-5` | 待提交 | 862.19 | 159.62 | 已通过（`preserveDrawingBuffer`=0，PDE/截图单测全绿） |
 | **Block 6** | Rust 移除第二套 Tokio 运行时并改代理为首次用 AI 时惰性启动、Cargo `[profile.release]` 瘦身、全维度量化验收总报告 | `backup/before-block-6` | — | — | — | 待执行 |

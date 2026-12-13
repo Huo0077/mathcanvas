@@ -1,3 +1,4 @@
+import { BEFORE_CANVAS_CAPTURE_EVENT } from "./webglCaptureEvent"
 import { createThreeSceneInteraction } from "./threeSceneInteraction"
 import { createThreeSceneGrid, type ThreeSceneGridHolder } from "./threeSceneGrid"
 import { createThreeSceneRender } from "./threeSceneRender"
@@ -255,7 +256,7 @@ export function useThreeSceneEffect(deps: ThreeSceneEffectDeps) {
 
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false })
     } catch {
       setWebglAvailable(false)
       return
@@ -567,7 +568,9 @@ cameraStateRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, select
       handlePointerDown(event)
     }
     const handleLabelPrefsChange = () => render()
+    const handleBeforeCapture = () => render()
     globalThis.addEventListener(CANVAS_LABEL_PREFS_EVENT, handleLabelPrefsChange)
+    globalThis.addEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
     renderer.domElement.addEventListener("pointerdown", handlePointerDownForCamera)
     renderer.domElement.addEventListener("pointermove", handlePointerMove)
     renderer.domElement.addEventListener("pointerup", handlePointerUp)
@@ -600,9 +603,11 @@ cameraStateRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, select
       renderer.domElement.removeEventListener("webglcontextrestored", handleWebglContextRestored)
       globalThis.removeEventListener("keydown", handleKeyDown)
       globalThis.removeEventListener(CANVAS_LABEL_PREFS_EVENT, handleLabelPrefsChange)
+      globalThis.removeEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
       resizeObserver?.disconnect()
       disposeScene(scene)
       renderer.dispose()
+      renderer.forceContextLoss?.()
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 入参是 ref（见上面那段说明），规则看不出

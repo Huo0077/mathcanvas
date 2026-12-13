@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 
+import { BEFORE_CANVAS_CAPTURE_EVENT } from "../../webglCaptureEvent"
+
 import type {
   Point3D,
   Surface3DAnalysis,
@@ -56,6 +58,18 @@ const DEFAULT_ORBIT: OrbitState = {
   radius: 7.4
 }
 
+function disposeGroupChildren(group: THREE.Group): void {
+  while (group.children.length > 0) {
+    const child = group.children[0]!
+    group.remove(child)
+    if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.LineSegments) {
+      child.geometry.dispose()
+      if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose())
+      else child.material.dispose()
+    }
+  }
+}
+
 export function CalculusSurface3D({
   surface,
   wireframe = true,
@@ -101,7 +115,7 @@ export function CalculusSurface3D({
 
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: false })
     } catch {
       setWebglUnavailable(true)
       return
@@ -149,11 +163,16 @@ export function CalculusSurface3D({
       ro = new ResizeObserver(handleResize)
       ro.observe(container)
     }
+    const handleBeforeCapture = () => syncCamera()
+    globalThis.addEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
     syncCamera()
 
     return () => {
+      globalThis.removeEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
       ro?.disconnect()
+      disposeGroupChildren(group)
       renderer.dispose()
+      renderer.forceContextLoss?.()
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement)
       }
@@ -170,15 +189,7 @@ export function CalculusSurface3D({
     if (!group || !surface) return
 
     // Dispose old meshes cleanly
-    while (group.children.length > 0) {
-      const child = group.children[0]!
-      group.remove(child)
-      if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.LineSegments) {
-        child.geometry.dispose()
-        if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose())
-        else child.material.dispose()
-      }
-    }
+    disposeGroupChildren(group)
 
     const { bounds, gridSize, zGrid, zMin, zMax } = surface
     const cx = 0.5 * (bounds.xMin + bounds.xMax)

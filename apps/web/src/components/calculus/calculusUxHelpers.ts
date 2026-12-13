@@ -1,3 +1,4 @@
+import { notifyBeforeCanvasCapture } from "../../webglCaptureEvent"
 import type {
   CltSimulationResult,
   DefiniteIntegral1DAnalysis,
@@ -343,6 +344,9 @@ export function exportStageCanvasPng(stageEl: HTMLElement | null, moduleId: High
     (c) => c.width > 0 && c.height > 0
   )
   if (canvases.length === 0) return false
+
+  // 在读取 WebGL canvas 像素前同步刷新一帧，避免 preserveDrawingBuffer=false 时截出空画布。
+  notifyBeforeCanvasCapture()
 
   let dataUrl: string
   try {

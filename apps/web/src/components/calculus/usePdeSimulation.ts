@@ -83,9 +83,9 @@ export function usePdeSimulation({
     resetSimulation()
   }, [resetSimulation])
 
-  // Spawn Web Worker in browser environments
+  // Spawn Web Worker lazily ONLY while the PDE simulator tab is active and time-evolving.
   useEffect(() => {
-    if (typeof Worker === "undefined") return
+    if (!active || kind === "poisson2d" || typeof Worker === "undefined") return
     let worker: Worker
     try {
       worker = new Worker(new URL("./pde.worker.ts", import.meta.url), { type: "module" })
@@ -102,10 +102,11 @@ export function usePdeSimulation({
     }
     workerRef.current = worker
     return () => {
+      busyRef.current = false
       worker.terminate()
       workerRef.current = null
     }
-  }, [])
+  }, [active, kind])
 
   const stepOnce = useCallback(
     (dt = 0.03) => {
@@ -118,17 +119,22 @@ export function usePdeSimulation({
         if (busyRef.current) return
         busyRef.current = true
         const reqId = ++requestIdRef.current
-        // Clone typed arrays so curr remains intact for current frame paint
-        worker.postMessage({
-          kind: "pde.step",
-          requestId: reqId,
-          state: {
-            ...curr,
-            u: new Float64Array(curr.u),
-            v: new Float64Array(curr.v)
+        // Transfer cloned typed array buffers zero-copy to avoid extra structured-clone heap churn.
+        const uCopy = new Float64Array(curr.u)
+        const vCopy = new Float64Array(curr.v)
+        worker.postMessage(
+          {
+            kind: "pde.step",
+            requestId: reqId,
+            state: {
+              ...curr,
+              u: uCopy,
+              v: vCopy
+            },
+            options: { dt, param: paramRef.current, damping: 0.03 }
           },
-          options: { dt, param: paramRef.current, damping: 0.03 }
-        })
+          [uCopy.buffer, vCopy.buffer]
+        )
       } else {
         const next = stepPdeSimulation(curr, { dt, param: paramRef.current, damping: 0.03 })
         stateRef.current = next
@@ -142,11 +148,36 @@ export function usePdeSimulation({
     if (!active || !playing || kind === "poisson2d") return
     let rafId = 0
     const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        rafId = 0
+        return
+      }
       stepOnce(0.025)
       rafId = window.requestAnimationFrame(tick)
     }
-    rafId = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(rafId)
+    const handleVisibilityChange = () => {
+      if (typeof document === "undefined") return
+      if (document.visibilityState === "hidden") {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick)
+      }
+    }
+    if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+      rafId = window.requestAnimationFrame(tick)
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange)
+    }
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange)
+      }
+    }
   }, [active, playing, kind, stepOnce])
 
   const injectPulse = useCallback(

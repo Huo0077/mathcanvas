@@ -325,6 +325,10 @@ export function CalculusWorkbench({
     if (activeModule !== "parametricPolar" || !paramPlaying) return
     let raf = 0
     const tick = () => {
+      if (typeof globalThis.document !== "undefined" && globalThis.document.visibilityState === "hidden") {
+        raf = 0
+        return
+      }
       if (paramPolarSubMode === "parametric") {
         const [a, b] = parsedParamTRange
         const step = (b - a) / 220
@@ -336,8 +340,21 @@ export function CalculusWorkbench({
       }
       raf = window.requestAnimationFrame(tick)
     }
-    raf = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(raf)
+    const onVis = () => {
+      if (globalThis.document.visibilityState === "hidden") {
+        if (raf) { window.cancelAnimationFrame(raf); raf = 0 }
+      } else if (!raf) {
+        raf = window.requestAnimationFrame(tick)
+      }
+    }
+    if (typeof globalThis.document === "undefined" || globalThis.document.visibilityState !== "hidden") {
+      raf = window.requestAnimationFrame(tick)
+    }
+    globalThis.document?.addEventListener("visibilitychange", onVis)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      globalThis.document?.removeEventListener("visibilitychange", onVis)
+    }
   }, [activeModule, paramPlaying, paramPolarSubMode, parsedParamTRange, parsedPolarThetaRange])
 
   const parametricResult = useMemo(() => {
@@ -750,14 +767,31 @@ export function CalculusWorkbench({
     if (activeModule !== "series" || seriesSubMode !== "fourier" || !epicyclePlaying) return
     let raf = 0
     const tick = () => {
+      if (typeof globalThis.document !== "undefined" && globalThis.document.visibilityState === "hidden") {
+        raf = 0
+        return
+      }
       setEpicyclePhase((prev) => {
         const next = prev + 0.045
         return next > 2 * Math.PI ? -2 * Math.PI : next
       })
       raf = window.requestAnimationFrame(tick)
     }
-    raf = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(raf)
+    const onVis = () => {
+      if (globalThis.document.visibilityState === "hidden") {
+        if (raf) { window.cancelAnimationFrame(raf); raf = 0 }
+      } else if (!raf) {
+        raf = window.requestAnimationFrame(tick)
+      }
+    }
+    if (typeof globalThis.document === "undefined" || globalThis.document.visibilityState !== "hidden") {
+      raf = window.requestAnimationFrame(tick)
+    }
+    globalThis.document?.addEventListener("visibilitychange", onVis)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      globalThis.document?.removeEventListener("visibilitychange", onVis)
+    }
   }, [activeModule, seriesSubMode, epicyclePlaying])
 
   const taylorResult = useMemo(() => {
@@ -882,6 +916,10 @@ export function CalculusWorkbench({
     if (activeModule !== "linalg" || !linalgPlaying) return
     let raf = 0
     const tick = () => {
+      if (typeof globalThis.document !== "undefined" && globalThis.document.visibilityState === "hidden") {
+        raf = 0
+        return
+      }
       setLinalgProgress((prev) => {
         const next = prev + 0.015
         if (next >= 1) {
@@ -892,8 +930,21 @@ export function CalculusWorkbench({
       })
       raf = window.requestAnimationFrame(tick)
     }
-    raf = window.requestAnimationFrame(tick)
-    return () => window.cancelAnimationFrame(raf)
+    const onVis = () => {
+      if (globalThis.document.visibilityState === "hidden") {
+        if (raf) { window.cancelAnimationFrame(raf); raf = 0 }
+      } else if (!raf) {
+        raf = window.requestAnimationFrame(tick)
+      }
+    }
+    if (typeof globalThis.document === "undefined" || globalThis.document.visibilityState !== "hidden") {
+      raf = window.requestAnimationFrame(tick)
+    }
+    globalThis.document?.addEventListener("visibilitychange", onVis)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      globalThis.document?.removeEventListener("visibilitychange", onVis)
+    }
   }, [activeModule, linalgPlaying])
 
   const linalgAnalysis = useMemo(
