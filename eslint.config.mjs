@@ -75,7 +75,6 @@ export default tseslint.config(
   {
     files: [
       "apps/web/src/components/calculus/CalculusWorkbench.tsx",
-      "packages/scene-graph/src/actions/index.ts",
       "apps/web/src/agent/modelPlanner.ts",
       "packages/agent-core/src/dsDrawingIntent.ts",
       "apps/web/src/finance/financeAgentEngine.ts",

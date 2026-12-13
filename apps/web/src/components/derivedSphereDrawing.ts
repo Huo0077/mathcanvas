@@ -1,5 +1,5 @@
 import type { GeometryDocument } from "@draw/dsl"
-import { compileAction, createIdAllocator, type DomainOperation, type SolidDerivedStatus } from "@draw/scene-graph"
+import { compileDerivedSphereAction, createIdAllocator, type DomainOperation, type SolidDerivedStatus } from "@draw/scene-graph"
 
 /** Keep geometry and dependency creation in the shared action compiler. */
 export function derivedSphereDrawing(document: GeometryDocument, entry: SolidDerivedStatus) {
@@ -16,7 +16,7 @@ export function derivedSphereDrawing(document: GeometryDocument, entry: SolidDer
       // An obsolete visible sphere may be hidden, but never resurrect an invalid one.
       if (!visible && entry.status !== "exact") return { operations: [], error: entry.message }
       if (existing.length > 0) return { operations: [{ op: "setPrimitivesVisible", ids: existing.map(p => p.id), visible: !visible }] }
-      const result = compileAction({
+      const result = compileDerivedSphereAction({
         actionId: kind === "circumsphere" ? "derived.create_circumsphere" : "derived.create_insphere",
         actionKey: "inspector-derived-sphere", factIds: [],
         inputs: { alias: "inspector-sphere", solidId: { documentId: document.metadata.id, entityId: entry.solidId }, label }
