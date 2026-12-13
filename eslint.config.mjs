@@ -74,7 +74,6 @@ export default tseslint.config(
   },
   {
     files: [
-      "packages/agent-core/src/planCompiler.ts",
       "packages/geometry-kernel/src/witness/constructors.ts",
       "apps/web/src/components/calculus/CalculusWorkbench.tsx",
       "packages/scene-graph/src/actions/index.ts",
