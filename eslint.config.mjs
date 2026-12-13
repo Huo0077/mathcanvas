@@ -62,6 +62,58 @@ export default tseslint.config(
     }
   },
   {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],
+    rules: {
+      /**
+       * 防"屎山"文件体积守卫：非测试源码文件（跳过空行与注释）上限 850 行。
+       * 新增模块一律受此规则约束；下方仅豁免尚未拆分的存量历史大文件（只减不增）。
+       */
+      "max-lines": ["warn", { max: 850, skipBlankLines: true, skipComments: true }]
+    }
+  },
+  {
+    files: [
+      "packages/agent-core/src/planCompiler.ts",
+      "packages/geometry-kernel/src/witness/constructors.ts",
+      "apps/web/src/components/calculus/CalculusWorkbench.tsx",
+      "packages/scene-graph/src/actions/index.ts",
+      "apps/web/src/agent/modelPlanner.ts",
+      "packages/agent-core/src/dsDrawingIntent.ts",
+      "apps/web/src/finance/financeAgentEngine.ts",
+      "apps/web/src/finance/financeEngine.ts",
+      "packages/agent-core/src/solver/witnessSearch.ts",
+      "apps/web/src/components/calculus/CalculusCanvas2D.tsx",
+      "packages/agent-core/src/solver/planarDrawing.ts",
+      "apps/web/src/App.tsx",
+      "apps/web/src/threePrimitives.ts",
+      "apps/web/src/components/finance/FinanceChartsSvg.tsx",
+      "apps/web/src/agent/agentRunner.ts",
+      "packages/geometry-kernel/src/planar-constraints.ts",
+      "apps/web/src/components/digital/CircuitEditorCanvas.tsx",
+      "packages/agent-core/src/actionInputs.ts",
+      "apps/web/src/digital/circuitGraph.ts",
+      "apps/web/src/components/digital/DigitalLogicWorkbench.tsx",
+      "packages/agent-core/src/solver/higherMathPlan.ts",
+      "apps/web/src/finance/financeAdvancedEngine.ts",
+      "apps/web/src/components/PropertiesBar.tsx",
+      "apps/web/src/components/GraphicsView.tsx",
+      "packages/geometry-kernel/src/conic-parameters.ts",
+      "packages/dsl/src/types.ts",
+      "packages/geometry-kernel/src/expression.ts",
+      "packages/geometry-kernel/src/function-evidence.ts",
+      "packages/dsl/src/schema.ts",
+      "packages/agent-core/src/coordinator.ts",
+      "packages/agent-core/src/solver/solidDrawingPlan.ts",
+      "apps/web/src/agent/draftStore.ts",
+      "packages/agent-core/src/proof/lean4Adapter.ts",
+      "apps/web/src/components/finance/FinanceAdvancedChartsSvg.tsx"
+    ],
+    rules: {
+      "max-lines": "off"
+    }
+  },
+  {
     files: ["**/*.test.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off"
