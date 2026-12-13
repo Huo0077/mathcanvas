@@ -428,16 +428,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .graphics { padding: 18px; background: var(--color-canvas); }
 
 /**
- * **纸纹 / 磨砂质感**（用户口径："画布增加一点磨砂质感"）。
+ * **纸纹 / 磨砂质感**（静态 48×48 无缝灰度噪点平铺贴图）。
  *
- * 做法：每个表面叠一层**伪元素**，那层只负责纹理 —— `background: #fff; filter: url(#paper-grain)`。
- * 关键在于**不能**把 `filter` 直接加在画布卡片上：`filter` 会把整棵子树的渲染结果一起处理，
- * 网格与图形也会被糊掉。伪元素是独立的绘制层，噪点只影响自己那一层，图形照旧锐利。
- *
- * 纹理来自 `#paper-grain`（见 `components/PaperTexture.tsx`，`feTurbulence` 程序生成，不占体积）。
- * 强度靠 `--paper-grain-opacity` 控制：纸面稍明显、面板更淡 —— 面板只是"同一种材质"，不该抢内容。
+ * 使用预烘焙 PNG Data URI 替代实时 SVG `<feTurbulence>` + `mix-blend-mode: multiply`，
+ * 在保持同等纸面磨砂观感的同时，彻底消除 WebView2 与 3D WebGL 画布上的全屏滤镜合成开销。
  */
-:root { --paper-grain-opacity: 0.06; }
+:root {
+  --paper-grain-opacity: 0.72;
+  --paper-grain-tile: url("data:image/png;base64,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");
+}
 
 .graphics[data-canvas-surface="graph-paper"] .canvas-card,
 .panel,
@@ -447,13 +446,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .panel::before,
 .status-bar::before {
   content: ""; position: absolute; pointer-events: none; z-index: 0;
-  background: #fff; filter: url(#paper-grain); opacity: var(--paper-grain-opacity);
-  /* 与 `mix-blend-mode: multiply` 配合：噪点是浅灰，乘上去等于"纸面微起伏"，不会把底色漂白。 */
-  mix-blend-mode: multiply;
+  background: var(--paper-grain-tile) repeat; opacity: var(--paper-grain-opacity);
 }
-.graphics[data-canvas-surface="graph-paper"] .canvas-card::before { inset: 10px; border-radius: var(--radius-sm); opacity: 0.7; }
-.panel::before { inset: 0; --paper-grain-opacity: 0.04; }
-.status-bar::before { inset: 0; --paper-grain-opacity: 0.03; }
+.graphics[data-canvas-surface="graph-paper"] .canvas-card::before { inset: 10px; border-radius: var(--radius-sm); opacity: 0.72; }
+.panel::before { inset: 0; --paper-grain-opacity: 0.45; }
+.status-bar::before { inset: 0; --paper-grain-opacity: 0.35; }
 /* 纹理层在下、内容在上：面板的三个直接子元素都要抬起来，否则会被那层盖住。 */
 .panel > * { position: relative; z-index: 1; }
 
@@ -528,8 +525,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .three-canvas-shell[data-canvas-surface="graph-paper"] .three-render-target { background: var(--color-graph-paper); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%), 0 1px 2px rgb(44 62 80 / 6%), 0 24px 48px -30px rgb(44 62 80 / 22%); }
 .three-canvas-shell[data-canvas-surface="graph-paper"]::before {
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: #fff; filter: url(#paper-grain); opacity: var(--paper-grain-opacity);
-  mix-blend-mode: multiply;
+  background: var(--paper-grain-tile) repeat; opacity: var(--paper-grain-opacity);
 }
 .three-canvas-shell[data-canvas-surface="graph-paper"]::after {
   content: "∴"; position: absolute; right: 18px; top: 8px; z-index: 2; pointer-events: none;
@@ -1188,88 +1184,6 @@ button:hover { border-color: var(--color-accent); background: var(--color-accent
 .app-module > .topbar .topbar-leading { display: none; }
 /* 品牌：深色底上的浅色字样，顶栏唯一的焦点；它同时是粒子层的定位父级。 */
 .app-module > .topbar .brand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--color-chrome-ink); font-size: var(--text-lg); font-weight: 650; letter-spacing: 0.02em; }
-/* 粒子层向外扩一圈，让粒子落在**文字两侧的留白**里，而不是压在字母上
-   （用户口径"整体保持干净、不杂乱"对粒子同样成立）。
-   `translateZ(0)` 把这一层提升为独立合成层：整层（含 20 颗子元素）只 raster 一次，
-   动画期间不再触发重绘。 */
-.app-module > .topbar .brand-particles { position: absolute; top: -8px; bottom: -8px; left: -56px; right: -56px; overflow: hidden; pointer-events: none; transform: translateZ(0); }
-/* 粒子本体。按用户反馈"帧率很低"重做，四条硬约定都在这里：
-   1. **不用 `filter`**：`drop-shadow` 每帧都要对每颗粒子重做一次模糊，20 颗就是 20 次滤镜绘制。
-      光晕改用径向渐变里多加一段色标表达（观感接近，代价为 0）；
-   2. **不用 `left` / `top` 动画**：那两个属性逐帧触发**布局**，动画只能跑在主线程。
-      位置改成 `translate3d` 的基准偏移（`--px` / `--py`），关键帧只动 `transform` —— 合成器即可完成；
-   3. **不用 `animation-direction: alternate`**：往返在端点处会"顿一下"，看起来就是抖。
-      改成单调上浮 + 两端淡出（`brand-particle-rise`）；
-   4. 每颗粒子显式分层（`will-change`），避免动画中途才提升图层造成首帧跳变。 */
-.app-module > .topbar .brand-particles i {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 50%;
-  transform: translate3d(var(--px, 0), var(--py, 0), 0);
-  background: radial-gradient(circle, rgb(226 240 252 / 100%) 0%, rgb(170 205 240 / 80%) 28%, rgb(130 175 220 / 26%) 52%, rgb(130 175 220 / 0%) 68%);
-  will-change: transform, opacity;
-  animation-name: brand-particle-rise;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-/* 打字与方块光标。
-   **不能用 `clip-path`**：实测把裁切放在容器右侧时，光标（`left: 9ch` → x846）落在可见边界
-   （784）之外，被整块裁掉 —— `clip-path` 裁掉的部分不可能再显示光标。
-   改成**动画容器宽度**：宽度从 0 逐字增长（`steps(9, jump-none)` 给出 0…9ch 九个档位），
-   `overflow: hidden` 让文字在容器外沿被切断，而光标 `left: 100%` 始终紧贴当前可见末尾、
-   且作为溢出内容照常显示。
-   容器终宽 **11ch 而不是 9ch**：实测当前字体 `1ch = 9.25px`，而 "MathCanvas" 的自然宽度是
-   **96px（≈10.4ch）**，按 9ch 收窄会把尾巴截掉（截图里只剩 "MathCanva"）。留到 11ch 还有余量。 */
-/**
- * 打字机揭示：**揭示用 `clip-path`、光标自己跟着走**，不再 animate `width: 11ch`。
- *
- * 原来的写法是给容器写死 `width: 11ch`，并在 keyframes 里从 `0` 长到 `11ch`。
- * 问题在于 `ch` 是"**当前字体**里数字 0 的宽度"，它随字体变：
- * 本轮把西文字体从 Microsoft YaHei 换成 Segoe UI / 系统 UI 之后，
- * 实测容器只剩 101.23px（11 × 9.203），而 "MathCanvas" 自身要 106.83px ——
- * 顶栏品牌当场被截成 "MathC"，而且动画结束后也回不来（`fill-mode: both` 把它钉在 11ch）。
- *
- * 只把 11ch 改大只是把同一个坑挖浅一点：下次换字体还会再踩。
- * `clip-path` 的百分比是相对**元素自身盒子**算的，与字体宽度完全无关，
- * 所以这里改成"文字元素自己裁剪揭示 + 光标用同一组 steps 从 0 走到 100%"。
- * 代价是要去掉容器的 `overflow: hidden`，否则走在 100% 处的光标会被切掉。
- */
-.app-module > .topbar .brand-type { position: relative; display: inline-block; white-space: nowrap; }
-.app-module > .topbar .brand-text { display: block; color: var(--color-chrome-ink); letter-spacing: 0.01em; animation: brand-reveal 3.4s steps(9, jump-none) 240ms both; }
-/* 光标在深色底上换成浅青（原来用板岩蓝 `--color-accent-strong`，在深底上偏暗、不够清晰）。 */
-.app-module > .topbar .brand-cursor {
-  position: absolute;
-  left: 1px;
-  top: 0;
-  width: 0.5ch;
-  height: 1.05em;
-  background: var(--color-brand-caret);
-  box-shadow: 0 0 8px rgb(160 200 240 / 65%);
-  /* 与 `brand-reveal` 同一组时长与 steps：光标停在"已经打出来的那个字之后"。 */
-  animation: brand-caret 3.4s steps(9, jump-none) 240ms both, brand-blink 1.1s steps(1, end) 3.4s infinite;
-}
-@keyframes brand-reveal {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-@keyframes brand-caret {
-  from { left: 1px; }
-  to { left: calc(100% + 1px); }
-}
-@keyframes brand-blink {
-  0%, 52% { opacity: 1; }
-  53%, 100% { opacity: 0; }
-}
-/* 上浮 + 淡入淡出。**被动画的属性只有 `transform` 与 `opacity`** —— 两者都能在合成器上完成，
-   主线程（布局 / 绘制）不参与，所以 20 颗粒子同时跑也不会挤掉帧。
-   两端各留一段透明的休止区（10% 与 76%），粒子在边界处不会硬闪；
-   幅度由每颗粒子自己的 `--particle-rise` 决定，整组因此不是一个节奏。 */
-@keyframes brand-particle-rise {
-  0% { transform: translate3d(var(--px, 0), var(--py, 0), 0) scale(0.9); opacity: 0; }
-  8%, 84% { opacity: 1; }
-  100% { transform: translate3d(calc(var(--px, 0) + 2px), calc(var(--py, 0) - var(--particle-rise, -8px)), 0) scale(1.08); opacity: 0; }
-}
 .app-module > .topbar .brand-mark { width: 28px; height: 28px; border-radius: var(--radius-sm); font-size: var(--text-md); }
 
 /* ---------- 标签栏右端：命令组（原顶栏那一组，按用户口径下沉到这里） ---------- */
@@ -2102,7 +2016,12 @@ button:hover { border-color: var(--color-accent); background: var(--color-accent
 }
 .brand-mark-spark {
   transform-origin: 16px 6.2px;
-  animation: mc-brand-spark-pulse 3.6s ease-in-out infinite alternate;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.brand:hover .brand-mark-spark,
+.app-rail-mark:hover .brand-mark-spark {
+  transform: scale(1.12);
+  opacity: 1;
 }
 .brand:hover .brand-mark,
 .app-rail-mark:hover {
@@ -2114,16 +2033,6 @@ button:hover { border-color: var(--color-accent); background: var(--color-accent
 .brand:hover .brand-mark-svg,
 .app-rail-mark:hover .brand-mark-svg {
   transform: rotate(-4deg) scale(1.06);
-}
-@keyframes mc-brand-spark-pulse {
-  0% {
-    opacity: 0.86;
-    transform: scale(0.92);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .brand-mark,

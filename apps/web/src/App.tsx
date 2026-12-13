@@ -1,5 +1,5 @@
 import { SettingsWorkspace } from "./components/settings/SettingsWorkspace"
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import { decodeMgeo, type DrawingSheetSpec, type PrimitiveSpec, type Vector3, type Workspace } from "@draw/dsl"
 import { commitPatch, commitTransaction, cascadeDeletionClosure } from "@draw/scene-graph"
@@ -40,7 +40,9 @@ import { createCommandDispatch } from "./commandDispatch"
 import { advanceSpatialCreation, finishSpatialCreation, removeLastSpatialAnchor, type SpatialAnchor, type SpatialCreationSession, type SpatialTool } from "./spatialCreationSession"
 import { commitSpatialCreation } from "./spatialCreationCommands"
 import { PaperTexture } from "./components/PaperTexture"
+import { PointerCoordinateReadout } from "./components/PointerCoordinateReadout"
 import { ModuleRail } from "./components/ModuleRail"
+import { setPointerCoordinate } from "./pointerCoordinateStore"
 import { WorkspaceHeader } from "./components/WorkspaceHeader"
 import { AgentWorkspace } from "./components/agent/AgentWorkspace"
 import { CopilotDrawer } from "./components/agent/CopilotDrawer"
@@ -243,7 +245,9 @@ export function App() {
   const [showProjectionDiagnostics, setShowProjectionDiagnostics] = useState(false)
   const [activeSheetId, setActiveSheetId] = useState<string | null>(null)
   const [activeViewId, setActiveViewId] = useState<string | null>(null)
-  const [pointerCoordinate, setPointerCoordinate] = useState<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (document.workspace !== "conics") setPointerCoordinate(null)
+  }, [document.workspace])
   const [layerNotice, setLayerNotice] = useState<string | null>(null)
   const [sceneControl, setSceneControl] = useState<SceneControlMode | null>(null)
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("data")
@@ -357,10 +361,18 @@ export function App() {
    * 于是切到"投影立体几何"之后，四个视图显示的是立方体，**导出的 SVG/DXF/PDF 里却是本图纸
    * 那份（往往是空的）内容** —— 用户拿到一个和眼前不一样的模型。
    */
-  const projectionSourceDocument = resolveProjectionSource(projectionSource, document, workspaceDocuments.geometry3d ?? null)
-  const engineeringDrawings = useMemo(() => engineeringDrawingViews.map((view) => resolveProjectedDrawing(projectionSourceDocument, view)), [projectionSourceDocument])
+  const projectionSourceDocument = document.workspace === "cad"
+    ? resolveProjectionSource(projectionSource, document, workspaceDocuments.geometry3d ?? null)
+    : null
+  const engineeringDrawings = useMemo(
+    () => (projectionSourceDocument ? engineeringDrawingViews.map((view) => resolveProjectedDrawing(projectionSourceDocument, view)) : []),
+    [projectionSourceDocument]
+  )
   // Hidden sheet views are dropped from exports instead of being replaced with fabricated geometry.
-  const exportableEngineeringDrawings = useMemo(() => selectExportableDrawings(engineeringDrawings, document.drawingViews ?? []), [engineeringDrawings, document.drawingViews])
+  const exportableEngineeringDrawings = useMemo(
+    () => (document.workspace === "cad" ? selectExportableDrawings(engineeringDrawings, document.drawingViews ?? []) : []),
+    [document.workspace, engineeringDrawings, document.drawingViews]
+  )
   const cadDiagnosticCount = engineeringDrawings.reduce((total, drawing) => total + drawing.diagnostics.length, 0)
 
   /**
@@ -371,7 +383,12 @@ export function App() {
    */
   const fileExports = createFileExports({
     getDocument: () => document,
-    getExportableDrawings: () => exportableEngineeringDrawings,
+    getExportableDrawings: () => {
+      if (document.workspace === "cad") return exportableEngineeringDrawings
+      const resolvedSource = resolveProjectionSource(projectionSource, document, workspaceDocuments.geometry3d ?? null)
+      const drawings = engineeringDrawingViews.map((view) => resolveProjectedDrawing(resolvedSource, view))
+      return selectExportableDrawings(drawings, document.drawingViews ?? [])
+    },
     setFileError,
     platform: desktopInfo?.platform,
     onSaved: (message) => setGuidance(message)
@@ -988,6 +1005,7 @@ export function App() {
 
   // Sources referenced by engineering annotations and drawing views; deleted ones stay visible as diagnostics.
   const cadInspectorSources: InspectorSource[] = useMemo(() => {
+    if (!projectionSourceDocument) return []
     const ids = new Set<string>()
     for (const annotation of document.engineeringAnnotations ?? []) for (const id of annotation.sourceIds) ids.add(id)
     for (const view of document.drawingViews ?? []) for (const id of view.sourceIds ?? []) ids.add(id)
@@ -1150,6 +1168,11 @@ export function App() {
     statusBar={<StatusBar commandPrompt={cadStatusPrompt} activeLayerName={activeLayerName} unit="mm" scale={activeSheetScale} diagnosticCount={cadDiagnosticCount} notice={layerNotice} />}
   />
 
+  const handleModuleChange = useCallback((module: AppModuleId) => {
+    setOpenImageReader(false)
+    setActiveModule(module)
+  }, [])
+
   return <div className="app-shell" data-app-module={activeModule} style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
     {/* 纸纹滤镜的定义。放在 App 里（而不是只放在入口）是因为整个界面的 CSS 都引用 `#paper-grain`，
         任何渲染 App 的地方（含测试与嵌入）都必须有这份定义，否则纹理层会渲染成空白。 */}
@@ -1158,7 +1181,7 @@ export function App() {
         所以"现在在哪个大板块、怎么换回去"永远看得见，而不是藏在 Agent 区内部的一个按钮里。 */}
     <ModuleRail
       activeModule={activeModule}
-      onModuleChange={(module) => { setOpenImageReader(false); setActiveModule(module) }}
+      onModuleChange={handleModuleChange}
     />
     {activeModule === "traditional" ? <div className="app-module" data-module="traditional">
       <AppChrome
@@ -1303,7 +1326,7 @@ export function App() {
             onCancel={() => setRenamingState(null)}
           />
         )}
-        <div className="status-bar" role="status" aria-live="polite" aria-label="操作提示"><span className="status-bar-prompt">{spatialPrompt}</span><span className="status-bar-item">{pointerCoordinate ? `坐标 (${pointerCoordinate.x.toFixed(2)}, ${pointerCoordinate.y.toFixed(2)})` : "坐标 —"}</span><span className="status-bar-item">对象 {document.primitives.length}</span><span className="status-bar-item">工作区 {document.workspace}</span><span className="status-bar-spacer" /><div className="status-bar-dock-toggles" role="group" aria-label="工作台侧栏折叠"><button type="button" className="status-bar-dock-btn" data-copilot-toggle="true" aria-expanded={copilotOpen} onClick={() => setCopilotOpen((open) => !open)} title={copilotOpen ? "收起 AI 助手抽屉" : "展开 AI 助手抽屉"}>✨ AI 助手</button><button type="button" className="status-bar-dock-btn" aria-expanded={leftDockOpen} onClick={() => setLeftDockOpen((open) => !open)} title={leftDockOpen ? "收起左侧对象列表（增大画布）" : "展开左侧对象列表"}>{leftDockOpen ? "◀ 左栏" : "▶ 左栏"}</button><button type="button" className="status-bar-dock-btn" aria-expanded={rightDockOpen} onClick={() => setRightDockOpen((open) => !open)} title={rightDockOpen ? "收起右侧属性栏（增大画布）" : "展开右侧属性栏"}>{rightDockOpen ? "右栏 ▶" : "右栏 ◀"}</button></div></div>
+        <div className="status-bar" role="status" aria-live="polite" aria-label="操作提示"><span className="status-bar-prompt">{spatialPrompt}</span><PointerCoordinateReadout /><span className="status-bar-item">对象 {document.primitives.length}</span><span className="status-bar-item">工作区 {document.workspace}</span><span className="status-bar-spacer" /><div className="status-bar-dock-toggles" role="group" aria-label="工作台侧栏折叠"><button type="button" className="status-bar-dock-btn" data-copilot-toggle="true" aria-expanded={copilotOpen} onClick={() => setCopilotOpen((open) => !open)} title={copilotOpen ? "收起 AI 助手抽屉" : "展开 AI 助手抽屉"}>✨ AI 助手</button><button type="button" className="status-bar-dock-btn" aria-expanded={leftDockOpen} onClick={() => setLeftDockOpen((open) => !open)} title={leftDockOpen ? "收起左侧对象列表（增大画布）" : "展开左侧对象列表"}>{leftDockOpen ? "◀ 左栏" : "▶ 左栏"}</button><button type="button" className="status-bar-dock-btn" aria-expanded={rightDockOpen} onClick={() => setRightDockOpen((open) => !open)} title={rightDockOpen ? "收起右侧属性栏（增大画布）" : "展开右侧属性栏"}>{rightDockOpen ? "右栏 ▶" : "右栏 ◀"}</button></div></div>
       </div>
       )}
       {(fileError || operationError) && <div role="alert" className="footer-note">

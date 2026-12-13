@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import { APP_MODULES, type AppModuleId } from "../shellModules"
 import { BrandMarkIcon } from "./BrandMarkIcon"
 
@@ -18,7 +20,7 @@ function RailIcon({ name }: { name: "drafting" | "agent" | "settings" }) {
   return <svg className="rail-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths}</svg>
 }
 
-export function ModuleRail({ activeModule, onModuleChange }: ModuleRailProps) {
+export const ModuleRail = memo(function ModuleRail({ activeModule, onModuleChange }: ModuleRailProps) {
   return <nav className="app-rail" aria-label="全局模块">
     <span className="app-rail-mark" aria-hidden="true"><BrandMarkIcon /></span>
     <ul className="app-rail-modules">
@@ -44,4 +46,4 @@ export function ModuleRail({ activeModule, onModuleChange }: ModuleRailProps) {
       })}
     </ul>
   </nav>
-}
+})

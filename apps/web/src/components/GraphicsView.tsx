@@ -223,6 +223,9 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
   const [spacePressed, setSpacePressed] = useState(false)
   const [hoverCoordinate, setHoverCoordinate] = useState<Coordinate | null>(null)
   const [hoverPrimitiveType, setHoverPrimitiveType] = useState<string | null>(null)
+  useEffect(() => {
+    if (!creationMode) setHoverCoordinate(null)
+  }, [creationMode])
   const suppressClick = useRef(false)
   /**
    * 这一次指针按下已经在 `beginDrag` 里处理过选择了，随后的 `click` 不要**再处理一遍**。
@@ -663,7 +666,7 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
       return
     }
     const coordinate = eventToWorld(event, viewport)
-    setHoverCoordinate(coordinate)
+    if (creationMode) setHoverCoordinate(coordinate)
     onPointerCoordinate?.(coordinate)
     const primitiveGroup = (event.target as Element).closest<SVGGElement>("[data-primitive-type]")
     setHoverPrimitiveType(primitiveGroup?.getAttribute("data-primitive-type") ?? null)
