@@ -19,32 +19,7 @@ import { curveToleranceFor, toleranceBucket } from "./conicSampling"
 import { collectRimCircles, rimChordEdgeIds } from "./rimCircles"
 import { defaultStrokeFor } from "./primitiveStyle"
 
-/**
- * **内容同步**（从 `threeSceneEffect.ts` 里按阶段切出来的第六块，评审方案 2）：按内容签名把文档
- * **增量**地画成场景对象，并把这一轮的读数写成 `data-scene-*`（e2e 与排查都读它）。
- *
- * ## 它为什么能整块搬走
- *
- * 这是本效应里最大的一块（约 500 行），但它**读写的跨阶段共享量全是"稳定容器"**：就地 `clear` /
- * `push` / `copy` 再填，绝不整体重新赋值 —— 于是别处持有的引用永远有效（这条口径是切相机那一块时
- * 定下的，见 `threeSceneEffect` 的头注释）。写出去的只有三类：这些容器、若干 ref、
- * 以及 `sceneShell.dataset` 上的读数。**没有一处跨模块的 `let` 重新赋值**，所以搬动是安全的。
- *
- * ## 两条容易踩的口径
- *
- * 1. `alive` 与 `order` **刻意分开**：顺序只能由"实际构造的顺序"决定，而 `alive` 必须**提前**登记
- *    平面片 / 预览 / 背景坐标系这些"后面才加进来"的 key —— 否则释放过期对象时会把它们当成过期删掉、
- *    这一轮再重建一次（实测：每次同步都重建栅格与坐标轴）。
- * 2. **签名没变就沿用**（`keepContent`）：`build` 是惰性的，沿用的时候**不许**构造，否则省下的只是
- *    内存拷贝、白算的还是白算。展开动画过去每帧重建整场（内容签名里带 `unfoldProgress`），
- *    现在每帧只重建那张展开网。
- *
- * ## 搬动口径
- *
- * 下面这些行在旧位置逐字未改，只整体跟着走（搬走后比对过"新位置的每一行都能在旧位置找到"）；
- * 唯一的例外是 `contentRecords` 那两行：旧位置有一句属于 `syncCounts` 的说明被粘在了上一行行尾，
- * 这里把它放回它该在的那一行（只动注释的换行，未动代码）。
- */
+/** 内容同步：按内容签名把文档增量地画成场景对象，并把这一轮的读数写成 `data-scene-*`（e2e 与排查都读它）。 */
 
 /**
  * 从一个"稳定容器"数组里移除某个值（**移除全部出现的同一个引用**，顺序不变）。
@@ -104,14 +79,7 @@ export interface ThreeSceneContentDeps {
  * 两者共用同一张记录表（`contentRecords`），所以拖完之后的整场同步不会把它当成"没见过的对象"再建一次。
  */
 /**
- * **一条实体的隐藏棱（虚线）画了几段**（Task 16 边界，2026-10-14）。
- *
- * 判据只读**已经建出来的那个 group**：`createSolidGroup` 在开关打开时挂一个
- * `userData.visualRole === "hidden-edges"` 的 `LineSegments`（成对顶点），段数就是
- * 顶点数的一半。**重建那条判据不在这里** —— 哪几条棱该算隐藏由 `createSolidGroup` 一处决定，
- * 这一层只是把它画出来的东西数一遍（少了这一条，DOM 上的数就成了第二份真相）。
- *
- * 开关关着时 group 里根本没有那个子对象 ⇒ 如实数到 0 段（"现在没画"）。
+ * 一条实体的隐藏棱（虚线）画了几段：判据只读已经建出来的那个 group：`createSolidGroup` 在开关打开时挂一个`userData.
  */
 function hiddenEdgeSegmentsOf(group: THREE.Object3D | null): number {
   const child = group?.children.find((entry) => entry.userData.visualRole === "hidden-edges")
@@ -275,8 +243,8 @@ export function createThreeSceneContent({ documentRef, selectedIdsRef, displayFl
       hiddenEdgeSegments += hiddenEdgeSegmentsOf(group)
     })
     /**
-     * **虚实线要能被画布证据读到**（Task 16 的边界，2026-10-14）：3D 的虚线画在 WebGL 里、
-     * DOM 量不到，所以把它**画了几段、现在显不显示**写到场景容器的 data 上 ——
+ * 虚实线要能被画布证据读到：3D 的虚线画在 WebGL 里、
+ * DOM 量不到，所以把它画了几段、现在显不显示写到场景容器的 data 上 ——
      * 与 `dataset.sceneSyncs` 同一个位置、同一条纪律（DOM 上的数由真的建了它的那一层写）。
      */
     if (sceneShell) {

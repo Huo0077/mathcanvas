@@ -35,25 +35,8 @@ import type { WorkerLike } from "./geometryWorkerClient"
 import { createHostBridge, type CandidateRenderEvidencePort, type HostBridge } from "./hostBridge"
 
 /**
- * **把 Agent 的各个部件真正组装起来**（Task 2.4 的宿主接线）。
- *
- * 到这里为止，协调器、草稿存储、宿主桥、工具、观察层、技能目录**各自都有测试**，
- * 但**没有一处把它们连起来** —— 也就是说，"这套东西能不能一起跑"此前从未被验证过。
- * 这个文件就是那处连接，并且它自己也有测试（用真实的部件，不用替身）。
- *
- * ## 一条边界
- *
- * 装配只能在 `apps/web` 做：`@draw/agent-core` 不能依赖 app 包（G0 Gate 第 5 条守的性质）。
- * 所以包里所有端口都是**注入**的，而"谁来注入"的答案就是这个文件。
- *
- * ## 装配时最容易搞错的三件事（都在下面注释里写明）
- *
- * 1. **句柄必须现取**：每次读 store 都重新算 `contentFingerprint`。缓存句柄会让
- *    Compare-and-Swap 永远通过 —— 那等于把整个 CAS 机制静默关掉。
- * 2. **同一个草稿存储实例**：协调器的 `CommitterPort` 与给模型看的 `DraftStorePort`
- *    必须共用**一个** `DraftStore`，否则模型看到的草稿与提交的是两个东西。
- * 3. **`replace` 只由宿主调用**：提交成功后用 store 的 `commitCandidate` 落盘，
- *    而不是让工具自己写。这条在 `HostBridge` 里已经定好，这里只是把真实的 store 接进去。
+ * 把 Agent 的各个部件真正组装起来：到这里为止，协调器、草稿存储、宿主桥、工具、观察层、技能目录各自都有测试，但没有一处把它们连起来 ——
+ * 也就是说，"这套东西能不能一起跑"此前从未被验证过。
  */
 
 export interface AgentRuntimeDependencies {
@@ -87,22 +70,10 @@ export interface AgentRuntimeDependencies {
    * 只把"线程"换成函数调用。不传就按生产路径建。
    */
   geometryWorkerFactory?: () => WorkerLike
-  /**
-   * **下一阶段能力开关的注入点**（N1 的 `obligationIR`；裁决 R6）。
-   *
-   * 缺省取 `agentNextPhaseFlags()`（应用层持有的那一份，五个开关默认全关）。
-   * 与 `geometryWorkerFactory` 同一条理由：**没有注入点就无法在测试里验证接线**，
-   * 而"应用层到底有没有把开关交下去"正是复核点名要证明的那一件事 ——
-   * 一个只在生产路径上生效、测试里永远读不到的开关，与没有开关无法区分。
-   */
+  /** 下一阶段能力开关的注入点：缺省取 `agentNextPhaseFlags`（应用层持有的那一份，五个开关默认全关）。 */
   agentNextPhaseFlags?: AgentNextPhaseFlags
   enableCompleteCertificate?: boolean
-  /**
-   * **这一轮钉住的那条会话**（Fix round 1 / C2；规格 §5.4）。
-   *
-   * 同意要绑定它：确认时如果用户已经切到别条会话，提交必须按 stale 拒绝，
-   * 而不是拿 B 的会话去落一份属于 A 的草稿。
-   */
+  /** 这一轮钉住的那条会话：同意要绑定它：确认时如果用户已经切到别条会话，提交必须按 stale 拒绝，而不是拿 B 的会话去落一份属于 A 的草稿。 */
   conversationId?: string
   /** **当前**会话（用户可能已经切走）；与同意里的会话不一致时提交被拒。 */
   readConversationId?: () => string | null
@@ -135,12 +106,7 @@ export interface AgentRuntimeDependencies {
    * → 默认折叠的开发者详细视图）。这一行是浏览器用例唯一能断言"观察路径真的走过"的地方。
    */
   diagnostics?: (line: string) => void
-  /**
-   * **这一次运行的会话上下文来源**（对话切片 Task 4）。
-   *
-   * 函数而不是快照：协调器**一次运行只调一次**，把"哪条会话、说到哪儿了"钉在运行开始时。
-   * 之后用户切到别的会话，这一轮看到的仍然是它开始时的那一份（规格 §5.4）。
-   */
+  /** 这一次运行的会话上下文来源：函数而不是快照：协调器一次运行只调一次，把"哪条会话、说到哪儿了"钉在运行开始时。 */
   conversation?: () => ConversationContextSource
   /** 界面当前选中的引用。由宿主按需提供，供协调器判断“继续操作选中对象” vs “新建独立图形”。 */
   selectedRefs?: () => SelectedRef[]
@@ -171,15 +137,8 @@ export interface AgentRuntime {
   /** 观察工具，基于注入的场景快照。 */
   scene: ReturnType<typeof createSceneTools>
   /**
-   * **只读工具的唯一入口**（Task 2.4 接线）。
-   *
-   * 为什么是方法而不是把 `scene` 直接递出去：调用方（将来的 provider 适配器 / worker）
-   * 只应该按"工具名 + 参数"用工具，因为那正是**登记过、可校验、可记录**的那一层 ——
-   * `toolDispatch.ts` 拒绝未登记的名字、拒绝畸形参数，并且**不认任何写文档的工具**。
-   * 把 `scene` 递出去等于让调用方绕过这三道检查，直接拿到宿主内部对象。
-   *
-   * 场景是**现取**的：每个工具调用都重新读一次注入的文档快照，
-   * 否则工具看到的会是运行开始那一刻的场景，而"过期检测"就是靠现取才成立的。
+   * 只读工具的唯一入口：为什么是方法而不是把 `scene` 直接递出去：调用方（将来的 provider 适配器 /
+   * worker）只应该按"工具名 + 参数"用工具，因为那正是登记过、可校验、可记录的那一层 ——`toolDispatch.
    */
   callTool(toolId: string, input: Record<string, unknown>): ToolResult<unknown>
   /** 这次运行正在用的草稿 id（没有则为 null）。界面靠它去取预览。 */
@@ -246,12 +205,8 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
    * 它不提交、不铸造凭据。
    */
   /**
-   * **应用层持有的开关取一次**（裁决 R6："由应用层持有并显式传入 flag"）。
-   *
-   * 为什么在这一层取：`agent-core` 是纯函数库、不读应用级 flag（否则同一份输入在不同环境
-   * 给出不同结果、测试也钉不住），所以"开关现在是什么"只能由应用侧回答。这里取一次、
-   * 往下交给 `stage` —— 于是**这一轮运行里**所有编译（Worker 那条路与就地兜底路）
-   * 用的是同一个值，不会出现"同一次运行里两次编译开关不同"。
+   * 应用层持有的开关取一次：为什么在这一层取：`agent-core` 是纯函数库、不读应用级
+   * flag（否则同一份输入在不同环境给出不同结果、测试也钉不住），所以"开关现在是什么"只能由应用侧回答。
    */
   const nextPhase = dependencies.agentNextPhaseFlags ?? agentNextPhaseFlags()
   const drafts = createDraftStore(undefined, createWorkerCompileStrategy(dependencies.runId, dependencies.geometryWorkerFactory))
@@ -332,19 +287,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
       const target = live()
       const facts: { id: string; text: string; origin: "user" | "inferred" | "assumed" }[] = []
       let summary = "no document in scope"
-      /**
-       * **派生立体读数**（规格 §3.4 / §6.2）：内核那三个求解器的四态结论。
-       *
-       * 只有目标文档在观察范围内时才有读数；拿不到（缺文档 / 过期）时**报空**而不是编一个 ——
-       * 与事实那一条同一条纪律：观察层拿不到的东西，模型就不该看到。
-       *
-       * 这里取的是**硬上限**而不是缺省的 12（Fix round 1 / I3）：模型可见的那一份由
-       * `contextBuilder` 按同一组常量夹到缺省值并留下 `truncated_derived` 警告 ——
-       * 观察层先按缺省值砍一刀的话，那两处"按 12 扣费 / 只看 12 条"就永远对得上，
-       * 警告也就永远不会响，等于把截断**静默掉**。取满硬上限之后：
-       * 上下文那一层真的会夹、会警告；而观察层自己这一刀（>24 条时）在下面如实写进
-       * `summary` 与诊断行 —— 模型与排障的人都看得见。
-       */
+      /** 派生立体读数（规格 §3.4 / §6.2）：内核那三个求解器的四态结论。 */
       let derived: readonly ObservedDerivedStatus[] = []
       if (target) {
         const inspected = scene.inspect(target.handle.documentId)
@@ -358,20 +301,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
         if (truncated) summary = `${summary} (derived readings truncated to ${derived.length})`
         dependencies.diagnostics?.(`[observation] ${summary} · derived: ${derived.length === 0 ? "(none)" : derived.map((entry) => `${entry.entityId} ${entry.code}=${entry.status}`).join(", ")}${truncated ? " (truncated)" : ""}`)
       }
-      /**
-       * **`facts` 必须一起交出去**（2026-09-21 补）。
-       *
-       * 上面那个数组从第一版起就在算，但**没有进返回值** —— 于是协调器组装上下文时
-       * `observation.facts` 是 `undefined`，模型看到的事实只剩一串实体 id
-       *（"有一个事实 point-1"），看不到它的文本（"点 A"）。
-       *
-       * 这类缺口很难在代码评审里发现：数组本身写得对、类型也对，只是**没被交出去**，
-       * 而"没有事实文本"在界面上没有任何症状 —— 只有在接上模型之后才会表现为
-       * "它总是问用户这是什么对象"。是给 `Observation.facts` 补形状时顺出来的。
-       *
-       * `derived` 是同一类缺口的第二个实例（2026-09-21 派生诊断）：观察层算出了
-       * "这只多面体有没有外接球"，但**没进返回值**就等于没算 —— 模型只能猜。
-       */
+      /** `facts` 必须一起交出去：上面那个数组从第一版起就在算，但没有进返回值 —— 于是协调器组装上下文时`observation. */
       return { factIds: facts.map((fact) => fact.id), summary, facts, derived: [...derived] }
     }
   }
@@ -380,15 +310,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
     drafts,
     host,
     live,
-    /**
-     * **协调器那条路也必须带上编译期开关**（N2 / 裁决 R11）。
-     *
-     * 这条链才是生产的主路：协调器把计划交给 `CommitterPort.stage` → 适配器 → `DraftStore.stage`。
-     * 开关只接在"草稿工具"那条路上（上面 `draftTools.stage`）是不够的 —— 那会让
-     * `witnessSearch` 在主路上**永远不生效**，而"开关事实上不生效"与"没有开关"在产品上
-     * 无法区分（正是 R6/R11 要消灭的形态）。两个开关都是 `=== true` 才开，全 false 时
-     * 与改动之前逐字相同。
-     */
+    /** 协调器那条路也必须带上编译期开关：这条链才是生产的主路：协调器把计划交给 `CommitterPort. */
     nextPhaseFlags: { obligationIR: nextPhase.obligationIR, witnessSearch: nextPhase.witnessSearch, proofExport: nextPhase.proofExport },
     ...(dependencies.enableCompleteCertificate === undefined ? {} : { enableCompleteCertificate: dependencies.enableCompleteCertificate }),
     runId: dependencies.runId,
@@ -396,16 +318,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
   })
 
   /**
-   * **技能 → 可用动作**（Task 2.2 Step 2/4 的接线）。
-   *
-   * 为什么在运行时这一层做，而不是让调用方给一串 `availableActions`：
-   * 调用方给字符串数组就等于**绕过了清单**（它可以声明任何动作名），而清单正是
-   * "这次允许用哪一小撮"的那份声明。这里改成"调用方说请求哪些技能，运行时去清单里取动作"，
-   * 于是动作集合**只能**来自签入的清单。
-   *
-   * 未登记的技能 id 在这里就被丢掉（不进 `requestedSkillIds`），因此不会在上下文里
-   * 变成一条 `skill_unregistered` 警告 —— 那类警告是给"清单本身有问题"用的，
-   * 不该由调用方打错一个 id 触发。
+   * 技能 → 可用动作：为什么在运行时这一层做，而不是让调用方给一串 `availableActions`：调用方给字符串数组就等于绕过了清单（它可以声明任何动作名），而清单正是"这次允许用哪一小撮"的那份声明。
    */
   const requestedSkillIds = (dependencies.requestedSkillIds ?? []).filter((id) => SKILL_MANIFESTS.some((manifest) => manifest.id === id))
   const availableActions = [...new Set(SKILL_MANIFESTS.filter((manifest) => requestedSkillIds.includes(manifest.id)).flatMap((manifest) => manifest.actionIds))]
@@ -440,7 +353,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
       }
     },
     prepare: dependencies.prepare,
-    // 会话上下文（Task 4）：**一次运行只取一次**，两次尝试共用同一份（规格 §5.3/§5.4）。
+    // 会话上下文：一次运行只取一次，两次尝试共用同一份（规格 §5.3/§5.4）。
     ...(dependencies.conversation === undefined ? {} : { conversation: dependencies.conversation }),
     onPlanParsed: (plan) => {
       declaredAssumptions = plan.assumptions
@@ -468,16 +381,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
      */
     callTool: (toolId, input) => createToolDispatcher({ scene: createSceneTools(createSceneObservation(dependencies.readSceneDocuments())) }).call(toolId, input),
     draftId: () => committer.draftIdFor(),
-    /**
-     * **规划器声明的假设 + 编译期补出来的假设**（Agent DSL 切片 Task 4 的接线）。
-     *
-     * 两处必须合在一起说，因为用户看到的是**一列假设**：
-     * - 规划器声明的（"把直径 6 读作半径 3"）在计划解析那一刻就有；
-     * - 编译期补出来的（"拉伸向量未指定，取高 3 的直棱柱"）只有在 `stage` 之后才存在 ——
-     *   而它同样是"系统替你定了什么"，漏掉它用户就会确认一件自己没看过的事。
-     *
-     * 起草之前（只读运行）没有任何草稿，所以这里要**允许只有前半段**。
-     */
+    /** 规划器声明的假设 + 编译期补出来的假设：两处必须合在一起说，因为用户看到的是一列假设。 */
     assumptions: () => {
       const declared = declaredAssumptions ?? []
       const draftId = committer.draftIdFor()
@@ -496,13 +400,8 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
       }
       const id = committer.draftIdFor()
       /**
-       * **拒绝时说出运行时知道的事实**（2026-09-21）。
-       *
-       * 原先只有一句"没有草稿可确认"，而它在真机上出现时**界面上明明有草稿面板** ——
-       * 一句话同时要解释"面板为什么在"与"运行时为什么说没有"，谁也猜不出来。
-       * 协调者的相位正是那个能区分原因的事实：如果相位是 `awaiting_confirmation` 而没有草稿 id，
-       * 说明被点的那份运行时**不是**跑出草稿的那一份（模块级字段被换过）；如果相位不是它，
-       * 说明这一次运行根本没走到暂存。**把事实说出来，而不是让人猜。**
+       * 拒绝时说出运行时知道的事实：原先只有一句"没有草稿可确认"，而它在真机上出现时界面上明明有草稿面板
+       * ——一句话同时要解释"面板为什么在"与"运行时为什么说没有"，谁也猜不出来。
        */
       if (!id) return { status: "rejected" as const, detail: `there is no staged draft to confirm (coordinator phase: ${coordinator.phase()})` }
       const consent = host.requestConsent(id)

@@ -1,18 +1,7 @@
 import type { VerificationReport } from "@draw/agent-core"
 import type { AgentEvalScorecard } from "./agentEvalRunner"
 
-/**
- * **评测读数怎么呈现给人看**（Phase 6 / Task 6.2）。
- *
- * ## 这份报告最要紧的一件事：不许把 `deterministic_local` 说成模型准确率
- *
- * 计划 Task 6.2 与记分卡都点名了这一条，原话是
- * "Its result mode is `deterministic_local`; it is useful for protocol and geometry regressions
- * but **must not be presented as real-model accuracy**."
- *
- * 所以报告顶部**必须**带模式的横幅，而且真实 provider 那几行一律写 `not measured`，
- * 而不是留空或写 0 —— 空与 0 都会被读成"测过了，是零分"。
- */
+/** 评测读数怎么呈现给人看。 */
 
 /** 报告顶部那行横幅。它的存在本身就是一条判据，所以单独成函数、单独测。 */
 export function evalModeBanner(mode: "deterministic_local" | "real_provider"): string {
@@ -62,17 +51,8 @@ export function formatScorecard(input: ScorecardReportInput): string {
     `tool error rate   ${rate(scorecard.toolErrorRate)}`,
     `tool selection    ${scorecard.toolSelection.matched}/${scorecard.toolSelection.total}`,
     /**
-     * **这一行原来打的是 `semantic verify   ${percent(scorecard.passAt1)}`** —— 也就是把 `pass@1`
-     * **又打印了一遍**（2026-10-05 发现并删除）。它不是第二个指标：`AgentEvalScorecard` 里
-     * **没有**独立的"语义验证"字段，而全仓也没有任何断言钉过那一行。
-     *
-     * 后果不是"少一行"那么轻：读数里会出现两个名字、一个数，读者很容易当成两个数据点；
-     * 而**发布门禁第 2 条**点名的恰恰是"pass@1 **和语义验证率**" —— 那个名义指标因此**看起来存在、实际没有**。
-     *
-     * **真要做它**，判据就在仓里：`packages/agent-core/src/verification/taskVerification.ts` 是任务级语义验证器，
-     * 而记分卡（`docs/acceptance/agent-tool-loop-scorecard.md`）给它的定义是
-     * "已完成且证据完整的 claim 数 ÷ 已完成的 claim 数"。那是**一个要实现的指标**，不是一行 `percent(passAt1)`。
-     * 在实现之前，这一行**不打印** —— 留白比留一个错的数诚实。
+     * 这一行原来打的是 `semantic verify ${percent(scorecard.passAt1)}` —— 也就是把
+     * `pass@1`又打印了一遍。
      */
     `visual verify     ${visual === 0 ? NOT_MEASURED : `not_supported for ${visual} task(s): ${scorecard.unverifiableTaskIds.join(", ")}`}`,
     `average latency   ${scorecard.averageLatencyMs === null ? NOT_MEASURED : `${Math.round(scorecard.averageLatencyMs)} ms (successful runs only)`}`,

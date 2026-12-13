@@ -148,16 +148,8 @@ export interface MissingNamedPoint {
 }
 
 /**
- * **题设点到、而候选图上没有的点名**（2026-10-10）。
- *
- * 现场（用户这台机器上 7 次、逐字相同的失败）：模型只交了一笔四面体，题面里的
- * `O为 BD的中点` 是**系统自己**从原话抽的题设，而 `O` 在图上不存在 ⇒ 那条题设永远无法核验
- * ⇒ 门禁判 `failed`、整轮不提交。这一条查询就是"缺哪些名字"的唯一来源：
- * 编译器拿它去**按题设补建**（只补题设唯一确定了构造的那些，见 `planCompiler`），
- * 核验器拿它把理由**说清缺谁**。
- *
- * **点名表建不出来时（`null`）返回空数组**：那时"缺谁"根本无从谈起，报告给的是另一句理由
- *（"候选图缺少唯一、可靠的顶点名映射"），两边不许混。
+ * 题设点到、而候选图上没有的点名：现场（用户这台机器上 7 次、逐字相同的失败）：模型只交了一笔四面体，题面里的`O为 BD的中点`
+ * 是系统自己从原话抽的题设，而 `O` 在图上不存在 ⇒ 那条题设永远无法核验⇒ 门禁判 `failed`、整轮不提交。
  */
 export function missingNamedPoints(set: DiagramObligationSet, plan: PlanEnvelope, candidate: GeometryDocument, base?: GeometryDocument): MissingNamedPoint[] {
   const mapped = candidatePoints(plan, candidate, base)
@@ -180,14 +172,8 @@ export function missingNamedPoints(set: DiagramObligationSet, plan: PlanEnvelope
 }
 
 /**
- * **这一轮核验的证据范围**（Task 15）—— 报告的三个范围字段只有这一个来源。
- *
- * 为什么写成函数而不是在三处各写一遍字面量：`draftStore` 在"追加操作后旧证据失效"那条路上
- * **自己拼过一份报告**，测试夹具也各自拼过。三处各写一遍，就会出现"面板上写着图形实例、
- * 另一条路上的报告写着别的东西"—— 那时用户看到的范围取决于他从哪条路进来。
- *
- * 规则只有一条：**图上带参数取值就是 `parameter-instance`**（那只是"在这些取值上成立"），
- * 而无论哪种，`universalClaims` 今天都**只能是** `"not-proven"`。
+ * 这一轮核验的证据范围—— 报告的三个范围字段只有这一个来源：为什么写成函数而不是在三处各写一遍字面量：`draftStore`
+ * 在"追加操作后旧证据失效"那条路上自己拼过一份报告，测试夹具也各自拼过。
  */
 export function proofScopeOf(parameters: Readonly<Record<string, { value: number }>>): Pick<DiagramVerificationReport, "proofScope" | "universalClaims" | "proofScopeNote"> {
   const parameterNames = Object.keys(parameters)
@@ -207,21 +193,8 @@ export function proofScopeOf(parameters: Readonly<Record<string, { value: number
 }
 
 /**
- * **`O` 约定为原点**（Task 14 的边界「面积核验要求图上真有那个点名」，2026-10-14）。
- *
- * 解析几何里 `O` **就是原点**（`△OAB` 的面积、`OA` 的长都以它为原点），而一道题里
- * 常常**不会**把 `O` 画出来（图上只有椭圆、直线与 A/B）—— 于是那条面积/长度条件
- * 永远停在"点名缺失：O，未核验"，用户与门禁都没法往前走。
- *
- * 这一档把它按**约定**补上：`O` 取 `(0, 0)`，并在**那条判据自己的理由里**写明这件事
- *（"系统替你做的选择要显形"——`diagramVerification` 的 checks 就是面板上那一列，
- * 所以披露写在 `reason` 里，不需要另开一条通道）。
- *
- * **不认约定的三种情形**（都不猜）：
- * - 图上**已经有** `O` 这个点名 —— 那时它就是图上那个点；
- * - 题面**用坐标定义过** `O`（`pointCoordinate`）—— 那时 O 在哪由题面说了算；
- * - 题面**用构造定义过** `O`（`O为 BD的中点` / 分点那一类）—— 那是"题面点名、系统补建"
- *   那条路的事（见 `planCompiler.namedPoints.test.ts`），拿约定去顶它会把它顶坏。
+ * `O` 约定为原点：解析几何里 `O` 就是原点（`△OAB` 的面积、`OA` 的长都以它为原点），而一道题里常常不会把 `O`
+ * 画出来（图上只有椭圆、直线与 A/B）—— 于是那条面积/长度条件永远停在"点名缺失：O，未核验"，用户与门禁都没法往前走。
  */
 export const ORIGIN_POINT_NAME = "O"
 
@@ -234,11 +207,8 @@ export function statedOriginNames(set: DiagramObligationSet, drawn: { has(name: 
     // 分点那一类：`O` 是不是"被算出来的那个点"由内核那一处判据说了算（不另写一套）。
     if (item.kind === "segmentRatio") return ratioParameterFor(item.targets, ORIGIN_POINT_NAME, item.value).ok
     /**
-     * **纯几何里被"定义"出来的 `O` 不吃这个约定**（2026-10-20，内心那条判据暴露出来的）：
-     * `O 是 △ABC 的内心` / `AD 平分 ∠BOC` 里的 `O` 是**题面自己定义的一个点**，
-     * 不是解析几何里"坐标为原点的那个 O"。按约定把它补成原点会让"图上没有 O"变成
-     * **一个看起来合理、其实是编出来的坐标** —— 那正好是这条约定最不该伸手的地方。
-     * 这几族一律如实报"点名缺失"。
+     * 纯几何里被"定义"出来的 `O` 不吃这个约定：`O 是 △ABC 的内心` / `AD 平分 ∠BOC` 里的 `O` 是题面自己定义的一个点，
+     * 不是解析几何里"坐标为原点的那个 O"。
      */
     if (item.kind === "incenter" || item.kind === "angleBisector" || item.kind === "circumcenter" || item.kind === "centroid" || item.kind === "orthocenter" || item.kind === "excenter") return item.targets.includes(ORIGIN_POINT_NAME)
     return false
@@ -247,18 +217,7 @@ export function statedOriginNames(set: DiagramObligationSet, drawn: { has(name: 
 }
 
 /**
- * **折前状态核验**（A3，2026-10-26）：翻折题里的题设分属两个状态。
- *
- * 折前条件（矩形的边、角、分点）说的是**折起来之前**那张平面图；折后条件（两平面垂直、
- * 折后距离）说的是最终文档。旧核验只有"最终文档 + 单一状态"，于是：
- * - 折前点被改名后（`B ⇒ B′`），`AB=4` 会报"点名缺失：B"；
- * - 即使名字还在，`AB⊥BC` 这类**角**条件在折后已不成立（刚体运动保持长度，不保持夹角）。
- *
- * 这一层从**真实动作**重建折前状态：只认**显式给了 `vertices`** 的 `solid.fold`
- *（折前坐标是计划自己声明的，内核按它算出折后位置）；没给坐标的折（按点名从文档找点）
- * 无法重建折前位置 —— 那时**不猜**，按原口径核验最终文档。
- *
- * 只覆盖**单次折**：多次折叠的中间状态需要逐段重建，今天没有证据，宁可不动。
+ * 折前状态核验：翻折题里的题设分属两个状态：折前条件（矩形的边、角、分点）说的是折起来之前那张平面图；折后条件（两平面垂直、折后距离）说的是最终文档。
  */
 interface PreFoldState {
   points: Map<string, Vector3>
@@ -274,16 +233,7 @@ const PRE_FOLD_KINDS: ReadonlySet<DiagramObligationKind> = new Set<DiagramObliga
 function preFoldStateOf(plan: PlanEnvelope, drawn: Map<string, Vector3>): PreFoldState | null {
   if (plan.kind !== "plan") return null
   const folds = plan.actions.filter((action) => action.actionId === "solid.fold")
-  /**
-   * **连续折起时，折前状态由第一笔重建**（2026-10-27，§9 第 4 条后半）。
-   *
-   * 以前这里要求**恰好一笔**（`folds.length !== 1` 就返回 `null`），于是两笔折起的题面
-   * 拿不到折前点表 ⇒ `矩形 ABCD` / `AB=4` / `BC=2` 这些**折前条件**全部找不到 `B`
-   *（折后它叫 `B′`）⇒ 三条全落 `not_supported`（实测：链式计划编得出图，核验报 not_supported）。
-   *
-   * 为什么只用第一笔：第一笔的 `vertices` 就是**初始**坐标（第二笔的 `vertices` 已经是
-   * 第一笔折后坐标），再并上最终文档里没被折走的点（固定片），正好还原初始矩形。
-   */
+  /** 连续折起时，折前状态由第一笔重建：以前这里要求恰好一笔（`folds. */
   if (folds.length === 0) return null
   const fold = folds[0]!
   const vertices = fold.inputs.vertices
@@ -445,10 +395,8 @@ export function verifyDiagramObligations(set: DiagramObligationSet, plan: PlanEn
     const result = calculate(item, statePoints, itemFigures)
     if (result === null) {
       /**
-       * **先说清缺谁**（2026-10-10）：原先只有一句把三种成因混起来的
-       * "点名缺失、图形退化或角度无法计算"，用户与模型都读不出下一步。
-       * 点名表在手上时，"缺谁"是**算得出来的**，所以这一段把它写出来；
-       * 退化 / 算不出角度仍然落回原句（那时缺的不是名字）。
+       * 先说清缺谁：原先只有一句把三种成因混起来的"点名缺失、图形退化或角度无法计算"，用户与模型都读不出下一步。点名表在手上时，"缺谁"是算得出来的，
+       * 所以这一段把它写出来；退化 / 算不出角度仍然落回原句（那时缺的不是名字）。
        */
       const missing = pointBased && points !== null ? [...new Set(item.targets.filter((name) => !statePoints.has(name)))] : []
       const activeEllipseMissing =
@@ -578,13 +526,7 @@ export function verifyDiagramObligations(set: DiagramObligationSet, plan: PlanEn
   }
   if (checks.length === 0) checks.push({ kind: "unparsed", sourceText: "题设", status: "unverified", reason: "没有可靠识别到可核验的题设，不能用空报告宣布全部通过。" })
   const status = checks.some((entry) => entry.status === "failed") ? "failed" : checks.some((entry) => entry.status === "unverified") ? "unverified" : "passed"
-  /**
-   * **证据范围写在报告自己身上**（Task 15）。
-   *
-   * 为什么不是"让调用方自己判断"：`passed` 这个词太容易被下游读成"这道题对了"。
-   * 几何作图给出的是**数值/图形证据**：图上带参数取值时更弱 —— 那只是"在这些取值上成立"。
-   * 范围由 `proofScopeOf` 唯一地推出来（`draftStore` 拼旧证据那条路用的是同一个函数）。
-   */
+  /** 证据范围写在报告自己身上：为什么不是"让调用方自己判断"：`passed` 这个词太容易被下游读成"这道题对了"。 */
   return {
     status,
     checks,

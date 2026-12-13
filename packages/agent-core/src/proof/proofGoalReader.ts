@@ -4,23 +4,8 @@ import { recognizeObligationText } from "../obligationIR"
 import type { PremiseBridgeGoal } from "./proofPremiseBridge"
 
 /**
- * **题面的目标句 → 结构化的证明目标**（V2 GREEN 缺口③ 的最后一块拼图）。
- *
- * ## 为什么需要它
- *
- * 没有它，"产品自动调用"就不知道**要证什么**：题面里那句话是自然语言
- *（"求证 PA ⊥ 平面 ABC"），而适配器要的是 `{ goalKind, line, planeLines }` 这种形状。
- *
- * ## 这里**不新写解析器**（这一条是本仓反复强调的纪律）
- *
- * `obligationIR.ts` 早就把"求证"那一句送进**题设那张句型表**（`recognizeObligationText`）——
- * 一张表认题设与目标两处，本来就有的性质。这一层只做那之后的四件事：
- *
- * 1. 用**按点名形状**的消解（`declaredProofGoalForObligation`，与题设那侧同一口径）判这目标属于哪一类；
- * 2. 把这一类需要的字段**从这句话与题设里读出来**（哪条线、哪个平面、函数叫什么）；
- * 3. **把系统替用户做的选择列出来**（`choices`，R51 的纪律：系统替你选了哪些值，用户确认前要看得见）；
- * 4. 读不出结构 ⇒ `ok:false` + 一句人能读的理由。**绝不允许"猜一个最近的类"** ——
- *    那会让系统去证一条**别的**命题（这正是本项目最危险的失效方式）。
+ * 题面的目标句 → 结构化的证明目标：没有它，"产品自动调用"就不知道要证什么：题面里那句话是自然语言（"求证 PA ⊥ 平面 ABC"），
+ * 而适配器要的是 `{ goalKind, line, planeLines }` 这种形状。
  */
 
 export interface ProofGoalReading {

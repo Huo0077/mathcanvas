@@ -8,43 +8,12 @@ import { ProblemImageComposer } from "./ProblemImageComposer"
 import { AgentConversationSidebar } from "./AgentConversationSidebar"
 import { AgentMessageList } from "./AgentMessageList"
 
-/**
- * 模块 B：**Agent 工作区**（参考 DSH / Codex 的干净版式）。
- *
- * 骨架自左到右三段：会话侧栏 → 对话结果与代码展示区 → 底部居中的多行输入框。
- * 布局本身交给 `styles/agent.css`（这里只负责结构与状态），因为它要按容器宽度做响应式。
- *
- * ## 这里**不再自己造回复**
- *
- * 早先这个组件挂一个 `setTimeout` 调 `composeDemoReply(prompt)` 给一条本地占位回复。
- * 那与真实运行是**两套东西**：真实运行产出事件流与草稿状态，而占位回复是一段常量文本。
- * 计划 G2 Gate 明确要求生产路径上不再有演示回复，所以现在改成：
- *
- * - 组件只负责**发起**（调 `onRun(prompt, promptMessageId)`）与**显示**（读 store 里的运行状态）；
- * - 谁去跑、跑出什么，全由注入的 `onRun` 决定 —— App 注入真实的协调器运行时，
- *   测试注入脚本化的运行时。组件这一层**没有任何"如果没有模型就自己编一段"的分支**，
- *   因为那种分支正是把假成功带回生产路径的方式。
- */
+/** 模块 B：Agent 工作区（参考 DSH / Codex 的干净版式）。 */
 interface AgentWorkspaceProps {
   onBackToWorkspace: () => void
-  /**
-   * 跑一轮真实运行。
-   *
-   * `promptMessageId` 是这一轮**用户消息的 id**：运行账本与界面消息靠它对应
-   *（计划 Step 2 的 "route `sendPrompt` to Coordinator with promptMessageId"）。
-   * 返回的 promise 在运行结束时 settle；组件**不**等它（事件是通过 store 回流到界面的）。
-   */
+  /** 跑一轮真实运行：`promptMessageId` 是这一轮用户消息的 id：运行账本与界面消息靠它对应。 */
   onRun?: (prompt: string, promptMessageId: string) => void | Promise<void>
-  /**
-   * 用户在草稿预览上点了"确认并提交"。
-   *
-   * 组件**不**自己提交：它只把这个意图转给上层（`agentRunner.confirm`）。
-   * 提交要经过 `HostBridge` 的一次性同意与 Compare-and-Swap，而那两样都不在这一层手里 ——
-   * 界面拿得到的最多是"用户点了这个按钮"这个事实。
-   *
-   * 参数是**用户点的那块面板所属的那一轮**（消息上的 `runId`；Fix round 1 / C2）：
-   * 少了它，上层只能猜"最近那一轮"，而在两条会话都暂存过草稿时会提交错的那一份。
-   */
+  /** 用户在草稿预览上点了"确认并提交"：组件不自己提交：它只把这个意图转给上层（`agentRunner. */
   onConfirm?: (runId?: string) => void
   onDiscard?: (runId?: string) => void
   onStop?: (runId?: string) => void

@@ -35,7 +35,7 @@ export function evaluateFigureObligation(
 ): ObligationCalcResult | null | undefined {
   if (item.kind === "solidCenter") {
     /**
-     * **球心是独立判据**（2026-11-01）：`球心 (1,2,3)` 与半径对错分开说。
+ * 球心是独立判据：`球心 (1,2,3)` 与半径对错分开说。
      * 只比半径的话，“半径对、球心在原点”会通过 —— 那是另一只球。
      */
     const stated = item.coordinate
@@ -55,7 +55,7 @@ export function evaluateFigureObligation(
   }
   if (item.kind === "solidPrismShape") {
     /**
-     * **形状语义也是题设**（2026-11-01）：直 / 斜 / 正、底面边数。
+ * 形状语义也是题设：直 / 斜 / 正、底面边数。
      * 只看底边与高会放过“直变斜”“三变四”“正六变四”和“菱形冒充正方形”。
      */
     const stated = item.prismShape
@@ -85,16 +85,12 @@ export function evaluateFigureObligation(
   }
   if (item.kind === "solidDimension") {
     /**
-     * **实体尺寸**（2026-10-20）：题面写的是"这条圆锥的底面半径是 2"，判据量的是
-     * 候选图里那条新画的圆锥自己的 `radius` / `height` 算出来的那个量。
-     *
-     * 形状对不上（题面说的圆柱、图上画的是圆锥）**不硬量** —— 返回 `null` 落未核验，
-     * 因为那时"量的是哪条实体"本身就不成立。
+     * 实体尺寸：题面写的是"这条圆锥的底面半径是 2"，判据量的是候选图里那条新画的圆锥自己的 `radius` / `height` 算出来的那个量。
      */
     const stated = item.solid
     const drawn = (stated ? figures.solids?.find((s) => s.shape === stated.shape) : undefined) ?? figures.solid
     /**
-     * **一般多面体的外接球要一起判两件事**（2026-10-20）：① 顶点**是不是真的在同一个球面上**
+ * 一般多面体的外接球要一起判两件事：① 顶点是不是真的在同一个球面上
      * （最小二乘的残差）；② 这个球的半径与题面写的数差多少。两个都是长度量，残余取较大者。
      * 少了①的话，"顶点根本不共球"的图会被最小二乘凑出一个像模像样的半径混过去。
      */
@@ -108,7 +104,7 @@ export function evaluateFigureObligation(
       }
     }
     /**
-     * **内切球同构**（2026-10-20）：① 各面到球心的偏差（是不是真的与每个面**相切**）；
+ * 内切球同构：① 各面到球心的偏差（是不是真的与每个面相切）；
      * ② 这个半径与题面的差。两个都是长度量，残余取较大者 —— 只比②的话，"四个面根本不共切一球"
      * 的图会被最小二乘凑出一个半径混过去。
      */
@@ -197,22 +193,7 @@ export function evaluateFigureObligation(
     }
     return null
   }
-  /**
-   * **直线与圆锥曲线的交点**（Task 14）。
-   *
-   * 判据分两层，两层缺一不可：
-   *
-   * ① **定性**：把题面那条直线与**最终落盘的**那条曲线交给内核的**代数**求解器
-   *   （`intersectLineWithConic`，判别式给重数），档位必须与题面声称的**同名**
-   *   —— `相交于 A、B 两点` ⇒ `secant`、`相切` ⇒ `tangent`、`只有一点` ⇒ `single`、`没有交点` ⇒ `none`。
-   *   **不用采样**：采样法区分不开"相切"与"两个极近的交点"，而"相切"恰恰是题面会明说的东西。
-   * ② **定量**：代数算出来的**每一个**交点，最终图上都得有个点名落在那儿（容差内）。
-   *   **少一个就是失败** —— 这正是计划点名的"丢一交点必须真红"：图看起来很像、数少一个，
-   *   在旧实现里只会走 `null` ⇒ **未核验**，永远不会红。
-   *
-   * 题面点了名（`相交于 A、B 两点`）时还要核对那两个名字都落在算出来的交点上：
-   * 位置对而名字错，对用户来说仍然是错的图。
-   */
+  /** 直线与圆锥曲线的交点：判据分两层，两层缺一不可。 */
   if (item.kind === "conicChord") {
     const stated = item.line
     const expectation = item.expectation
@@ -261,21 +242,7 @@ export function evaluateFigureObligation(
     }
     return { actual: 0, expected: 0, tolerance, detail: `已按候选图坐标核验：这条直线与曲线${describeChordExpectation(expectation)}，交点个数与位置都对得上。` }
   }
-  /**
-   * **点在圆锥曲线上**（施工单①，2026-10-15）：`P 是椭圆上任意一点`。
-   *
-   * 判据三层，每一层都问**候选图自己**：
-   * ① 图上有没有**恰好一条**新画的圆锥曲线（`candidateConic`，与 `conicAxes` 同一处判据）；
-   * ② 它是不是**题面说的那一种** —— 题面说椭圆而图上画的是抛物线时，这不是"残差大小"能表达的错，
-   *   所以与 `conicAxes` 的"轴反了"同一档：直接判失败并说清两种曲线（**不拿抛物线替椭圆判 P**）；
-   * ③ 那一点离这条曲线多远 —— 交给内核 `conicResidualAt`（复用 `conic-line.ts` 的局部隐式形式，
-   *   **这里不写第二份方程**）。点在不在图上由点名表决定：图上没有 `P` 时返回 `null`，
-   *   由调用方如实报"点名缺失：P"，**不硬凑一个点**。
-   *
-   * **"任意一点"那层普遍性不属于这一条**：这里核的是图上这一点（实例）。
-   * 题面自己写了"任意"时，理由里另有一句**指回报告证明范围**的披露 ——
-   * 少了它，一个绿字很容易被读成"对任意点都成立"。
-   */
+  /** 点在圆锥曲线上：`P 是椭圆上任意一点`：判据三层，每一层都问候选图自己。 */
   if (item.kind === "pointOnConic") {
     const name = item.targets[0]
     const figure = figures.conic
@@ -367,9 +334,9 @@ export function evaluateFigureObligation(
     if (stated === undefined || tangent === null || tangent.source === null) return null
     const abscissaGap = Math.abs(tangent.x - stated)
     /**
-     * **先问"这一点有没有切线"**（Task 15）。中心差分在 `|x|` 的尖点处给出 `0`，
+ * 先问"这一点有没有切线"。中心差分在 `|x|` 的尖点处给出 `0`，
      * 于是"斜率 = 0"成立、判据通过 —— 一条水平线被当成尖点处的切线。
-     * 可导性由**单侧差商**判，左侧 −1、右侧 +1 会把这件事直接说穿。
+ * 可导性由单侧差商判，左侧 −1、右侧 +1 会把这件事直接说穿。
      */
     const differentiability = differentiabilityAt(tangent.source.expression, stated, tangent.source.domain)
     if (!differentiability.differentiable) {
@@ -403,13 +370,7 @@ export function evaluateFigureObligation(
         detail: `切线斜率实测 ${formatNumber(tangent.slope)}；由函数算得 f′(${formatNumber(stated)}) = ${formatNumber(expectedSlope)}。`
       }
     }
-    /**
-     * **斜率对了，还要问"这条直线本身是不是切线"**（Task 15）。
-     *
-     * 截距由图元**自报的切点纵坐标**决定，而那个数是内核填的。只比斜率的话，
-     * "切点落在曲线外"（例如 `(1, 5)` 配斜率 0 ⇒ 直线 `y = 5`）会被判通过 ——
-     * 那不可能是切线，它压根不碰这条曲线。所以这里把整条直线交给内核独立验一遍。
-     */
+    /** 斜率对了，还要问"这条直线本身是不是切线"：截距由图元自报的切点纵坐标决定，而那个数是内核填的。 */
     const intercept = tangent.pointY - tangent.slope * tangent.x
     const verdict = verifyTangentLine(tangent.source.expression, tangent.source.domain, { slope: tangent.slope, intercept })
     if (!verdict.tangent) {
@@ -434,7 +395,7 @@ export function evaluateFigureObligation(
     if (stated === undefined || figures.curve === null) return null
     const drawn = figures.curve
     /**
-     * **断点必须一一对上**（Task 15）。这是"断点被连线"的判据：
+ * 断点必须一一对上。这是"断点被连线"的判据：
      * 题面 `(x²−1)/(x−1)` 在 `x = 1` 没有定义，图上画成连续的 `x + 1` ——
      * 两侧的函数值处处相等，可它把一个断点画没了，那是另一条曲线。
      */

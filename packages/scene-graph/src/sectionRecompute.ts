@@ -2,18 +2,7 @@ import type { PrimitiveSpec, Vector3 } from "@draw/dsl"
 import { conic3PointAt, intersectConvexPolyhedra3, intersectFaceSets, mergeIntersectionSurfaces3, orderSectionPoints3, quadric3FromPrimitive, sectionConvexPolyhedron, sectionPolyhedron3, sectionQuadric3, spherePlaneSection3, type Conic3, type Conic3Kind, type IntersectionSurfaceRegion, type CurvePiece3 } from "@draw/geometry-kernel"
 import { classifySectionPoints, polyhedronSectionTopology, solidSectionGeometry, templateTopology } from "./solidGeometry"
 
-/**
- * **截面与交的重算**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 三件事：截面（含**解析边界**：源是圆柱 / 圆锥时给出精确的圆锥曲线片段环，写进 `section.exact`）、
- * 交线 / 交体、以及交面图元（布尔交集的**一个区域**，按支撑曲面分组后的一块）。
- *
- * 两条用户口径随代码搬走：
- * 1. **"我需要的交面只是一个表面，而不是所有相交的表面"** —— 分组之前布尔交集把圆柱侧面切成 48 个
- *    细条，"点一块建一块"点出来的永远是一个小片；分组之后一块区域就是**一个表面**；
- * 2. **平面 / 棱锥这类多边形来源不需要解析层**：它们的边界本来就是多边形，精确的，
- *    解析边界只对二次曲面来源有意义。
- */
+/** 截面与交的重算：三件事：截面（含解析边界：源是圆柱 / 圆锥时给出精确的圆锥曲线片段环，写进 `section. */
 
 /**
  * 解析截面边界：源是圆柱 / 圆锥 / **球**时给出**精确**圆锥曲线片段环（写进 `section.exact`）。

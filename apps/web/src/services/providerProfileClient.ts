@@ -1,13 +1,4 @@
-/**
- * **Provider 配置客户端**（Task 1.3 Step 3/4 的前端那一半）。
- *
- * 与 `secretClient.ts` 同一套口径：
- * - **在浏览器里跑是正常状态**（`no_desktop_shell`），不是错误；
- * - **IPC 失败要给原因**（`ipc_failed`），与"没有桌面外壳"分开；
- * - **密钥字段一个都不许过**：这里在发 IPC **之前**就把带密钥形状的对象拦下来 ——
- *   Rust 侧也会拦（`prepare_profile`），但那时候用户已经看到一次失败，
- *   而界面本可以先说"这个字段不该出现在配置里"。
- */
+/** Provider 配置客户端：与 `secretClient. */
 
 import { invokeDesktop, NoDesktopShellError } from "./desktopRuntime"
 import { isCapabilityVerified } from "@draw/agent-core"
@@ -162,11 +153,8 @@ export function readFailureContract(error: unknown): { failure: string; message:
 }
 
 /**
- * **切换当前使用的模型服务**（Task 1.3 Step 5）。
- *
- * 只动一个字段，不改任何 profile —— 这一点值得写在这里，因为"切换模型"听起来
- * 像是要改配置，而它不该：能力证据挂在修订号上，切换顺带推高修订号会让四个
- * 徽章在每次切换后全部变回"未验证"。
+ * 切换当前使用的模型服务：只动一个字段，不改任何 profile —— 这一点值得写在这里，因为"切换模型"听起来像是要改配置，
+ * 而它不该：能力证据挂在修订号上，切换顺带推高修订号会让四个徽章在每次切换后全部变回"未验证"。
  */
 export async function selectProviderProfile(profileId: string): Promise<ProviderResult<string>> {
   try {
@@ -187,19 +175,7 @@ export async function readActiveProviderProfile(): Promise<ProviderResult<string
   }
 }
 
-/**
- * **跑一次能力探测**（Task 1.4 Step 5）。
- *
- * ## 它会真的花掉四发请求
- *
- * 文本、JSON、一张印有验证码的 PNG、一次带工具表的请求。所以它**只能由用户按下去**，
- * 不能在打开设置时自动跑 —— 那会悄悄花掉别人的额度。界面上的按钮要写明这一点。
- *
- * ## 与 `readProviderHealth` 的分工
- *
- * 这一个**发请求并改状态**；那一个只读已经存下来的结论。分开是因为两者的代价差得远：
- * 读是零成本、随时可以做；探测要花钱、要等。
- */
+/** 跑一次能力探测：文本、JSON、一张印有验证码的 PNG、一次带工具表的请求。 */
 export async function checkProviderCapabilities(profileId: string, profileRevision: number): Promise<ProviderResult<ProviderHealth>> {
   try {
     const raw = await invokeDesktop<ProviderHealth>("provider_check", { profileId, profileRevision })
@@ -232,11 +208,8 @@ export async function fetchProviderModels(input: {
 }
 
 /**
- * **能不能采信某个能力**（Task 1.4 Step 5）。
- *
- * 两条判据，缺一不可：`verified` 才作数（`declared` 是"文档里说支持"），
- * 且证据必须属于**当前修订号**（配置改过之后旧证据可能已经无效）。
- * 前端的这份与 `agent-core` 的同名函数是同一条规则 —— 界面要靠它显示"未验证"徽章。
+ * 能不能采信某个能力：两条判据，缺一不可：`verified` 才作数（`declared` 是"文档里说支持"），
+ * 且证据必须属于当前修订号（配置改过之后旧证据可能已经无效）。
  */
 export function isVerified(profile: ProviderProfile, feature: string, health: ProviderHealth | null): boolean {
   return isCapabilityVerified(profile.capabilities, feature, profile.revision, health ?? undefined)

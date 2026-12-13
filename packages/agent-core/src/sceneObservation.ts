@@ -4,25 +4,7 @@ import { contentFingerprint, solidStatusReport } from "@draw/scene-graph"
 import type { DocumentHandle, ToolResult } from "./contracts"
 import { isDerivedPrimitive, isTessellationPrimitive } from "./derivedPrimitives"
 
-/**
- * **场景观察**（Task 2.2 Step 3）。
- *
- * 这是模型看场景的**唯一**窗口，所以三条纪律必须落在这一层，而不是靠提示词提醒：
- *
- * 1. **按文档解析**（计划 Step 1 的 "document scoping"）：实体引用必须带 `documentId`，
- *    绝不允许"在合并列表里按 id 撞运气"。两份文档有同名 id 时（这正是 `SourceContext` 存在的理由），
- *    猜错会让模型对着一份文档说另一份的事。
- * 2. **标签重名如实报告**（"duplicate labels"）：两个对象都叫「点 A」时，工具必须说出来。
- *    模型只看到 `label: "点 A"` 就会随手挑一个，用户拿到的是他不想动的那个对象。
- * 3. **不暴露内部近似细节**（"hidden tessellation omission"）：圆类实体的多边形近似顶点与母线
- *    （`tessellation: true`）**不进观察结果**。它们留在文档里是内核需要，但列给模型会让它
- *    以为"这个圆柱有 88 个用户点"，进而做出荒唐的动作。
- *
- * 另外两层结构性保证：
- * - **结果有界**：`limit` 上限强制夹紧，绝不返回整份文档。上下文预算是有限资源，
- *   一个 5000 对象的图纸若整份塞进提示词，运行必然失败且原因难查。
- * - **手柄校验**：观察入口收句柄，文档内容与句柄不符时报 `stale_source`，**不静默回退**。
- */
+/** 场景观察：这是模型看场景的唯一窗口，所以三条纪律必须落在这一层，而不是靠提示词提醒。 */
 
 export interface SceneEntitySummary {
   documentId: string
@@ -69,17 +51,9 @@ export const MAX_DERIVED_STATUS_LIMIT = 24
 export const DEFAULT_DERIVED_STATUS_LIMIT = 12
 
 /**
- * **一条派生读数**：内核求解器对某只实体给出的状态与理由。
- *
- * 形状刻意与 `@draw/scene-graph` 的 `SolidDerivedStatus` 对齐（`entityId` 由它的 `solidId` 来、
- * `sourceId` 由它的 `sourceId` 来），因为**结论只能有一个来源**：这里是搬运，不是重新求解。
- * 状态原样保留 —— `exact`（确定的结论：闭式解或已核验的解）/ `approximate`（数值解，
- * 带残差）/ `undefined`（解不存在）/ `degenerate`（输入本身退化）折叠任何一个，
- * 模型就没有办法如实转述（规格 §10）。
- *
- * **第五个词 `stale`**（2026-10-10 裁决）：派生球还在文档里，但"它是这只实体的球"这条主张
- * 已经不成立（`derived.sphere_stale`）。它与 `undefined`（**根本没有**这种球）是两件事 ——
- * 少了这个词，模型只能借"不存在"去说它，而那对着一只画面上看得见的球说是假话。
+ * 一条派生读数：内核求解器对某只实体给出的状态与理由：形状刻意与 `@draw/scene-graph` 的
+ * `SolidDerivedStatus` 对齐（`entityId` 由它的 `solidId` 来、`sourceId` 由它的
+ * `sourceId` 来），因为结论只能有一个来源：这里是搬运，不是重新求解。
  */
 export interface ObservedDerivedStatus {
   /**

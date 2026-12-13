@@ -2,39 +2,7 @@ import type { GeometryDocument, PrimitiveSpec, Vector3 } from "@draw/dsl"
 import { isPlanarOnlyConstraint3, projectPoint3Constraints, type Point3ProjectionResult } from "@draw/geometry-kernel"
 import { patchPoint3, type DomainOperation } from "@draw/scene-graph"
 
-/**
- * **拖动一个空间点时保持已声明的约束**（N3 的接线层；实施计划 `Phase N3` 的 GREEN）。
- *
- * ## 这一层做什么、不做什么
- *
- * 做：把"抬手时那一次整体平移"翻译成一次**受约束的求解**，并把结果装成**一个事务**。
- * 不拥有任何几何判据 —— 判定只有 `projectPoint3Constraints` 一处（内核），
- * 本文件连一次点积都不算。
- *
- * ## 三条语义（都必须写清楚，否则接线处会读错）
- *
- * 1. **被拖点是"暖启动"，不是硬锚。** 先把被拖点放到 `原位置 + delta`，再让投影去满足约束 ——
- *    所以它可能**贴回约束上、不在指针正下方**。这正是"拖动保持约束"的意思（设计 §B 的原文是
- *    "拖动点**接近**指针"）。若把它当硬锚，那么"拖一个被约束在平面上的点"会 100% 被拒，
- *    因为这个点自己就违反了它自己的约束 —— 那条路等于把功能做死。
- * 2. **不许动的是锁定点与绑定点**（`anchoredPointIds`）。绑定点（`onHost` / `onFace` /
- *    `onSurface` / `inSolid` / `derived`）的坐标由重算从宿主参数算出，投影改它只会让文档
- *    "坐标对不上绑定"；锁定点是被用户显式钉住的。两者都交给锚点集，而不是在这里另判一遍。
- * 3. **只有 `satisfied` 才提交，而且提交是原子的。** 内核的判据是 fail-closed 的
- *    （跳过任何一条约束都不算满足），投影没跑完（`exhausted`）也不算。提交走
- *    `applyBatch` → `commitTransaction`，所以**一步撤销是白拿的**。
- *
- * ## 开关关着的时候
- *
- * `enabled === false` 时**只**返回 `passthrough`，调用方照旧走那一次
- * `apply({ op: "translatePrimitive3", id, delta })` —— 这就是"关闭 flag 时旧路径逐字回归"
- * 的实现方式，不是靠"看起来没变"。
- *
- * ## 这一批如实不支持的（一律 `passthrough`，交给旧路径）
- *
- * 非 `point3` 的被拖对象（面 / 线 / 模板实体的跟随者另有语义）、绑定点、锁定对象、
- * 以及**没有任何空间约束**的文档（没东西要保，旧路径就是对的）。
- */
+/** 拖动一个空间点时保持已声明的约束：做：把"抬手时那一次整体平移"翻译成一次受约束的求解，并把结果装成一个事务。 */
 
 export interface ConstrainedDragRequest {
   document: GeometryDocument

@@ -164,15 +164,12 @@ setDocumentGenerationReader(() => useSceneStore.getState().document.revision)
 export function App() {
   const document = useSceneStore((state) => state.document)
   /**
-   * **会话绑定跟着当前文档走**（对话切片 Fix round 1 / C1；规格 §5.1）。
-   *
-   * 一个会话绑定一个 project/document/workspace，而这个应用里换工作区就是换文档 ——
-   * 少了这一步，所有会话都写在占位绑定上，而在立体几何里确认的事实会被注入平面几何那一轮。
-   * 有未结束的一轮时它会**推迟**（Agent 自己切工作区时不能让草稿面板被换走），见那个 hook。
+   * 会话绑定跟着当前文档走：一个会话绑定一个 project/document/workspace，而这个应用里换工作区就是换文档 ——少了这一步，
+   * 所有会话都写在占位绑定上，而在立体几何里确认的事实会被注入平面几何那一轮。
    */
   useAgentDocumentBinding(document)
   const apply = useSceneStore((state) => state.apply)
-  // 整批提交（Task 0.4）：批量删除走它，整批只占一步撤销。
+  // 整批提交：批量删除走它，整批只占一步撤销。
   const applyBatch = useSceneStore((state) => state.applyBatch)
   const undo = useSceneStore((state) => state.undo)
   const redo = useSceneStore((state) => state.redo)
@@ -199,12 +196,7 @@ export function App() {
    * 但把调用点放在前面才不必依赖"这个函数一定不会在渲染期被调到"。
    */
   const { reset: resetPersistence, recovery: draftRecovery } = useDraftPersistence({ document, replace, switchWorkspace, setFileError })
-  /**
-   * 项目包面板是否打开（Task 1.6 Step 4/5 的界面入口）。
-   *
-   * 它是**按需渲染**的：面板一打开就会去问 IPC（读 head），而"没打开却一直在问"
-   * 会在浏览器里刷出一串没人看的失败。
-   */
+  /** 项目包面板是否打开：它是按需渲染的：面板一打开就会去问 IPC（读 head），而"没打开却一直在问"会在浏览器里刷出一串没人看的失败。 */
   const [packagePanelOpen, setPackagePanelOpen] = useState(false)
   /**
    * 左下角的一次性操作指引：只在点击功能键时写入，由用户关闭、Esc、切换工作区或「创建动作完成」
@@ -341,13 +333,7 @@ export function App() {
    */
   const [activeModule, setActiveModule] = useState<AppModuleId>(DEFAULT_APP_MODULE)
   const [openImageReader, setOpenImageReader] = useState(false)
-  /**
-   * 桌面自述（G1 Task 1.1/1.2）。
-   *
-   * 在浏览器里读回来的是 `desktop: false` —— 那**不是错误**，而是"这个功能需要桌面版"的
-   * 事实依据。模型服务界面据此如实说明，而不是让用户填完才发现存不下。
-   * 读不到（IPC 失败）时同样留 `null`，界面会说"没问到"，不会编一份。
-   */
+  /** 桌面自述：在浏览器里读回来的是 `desktop: false` —— 那不是错误，而是"这个功能需要桌面版"的事实依据。 */
   const [desktopInfo, setDesktopInfo] = useState<DesktopRuntimeInfo | null>(null)
   useEffect(() => {
     let alive = true
@@ -360,13 +346,8 @@ export function App() {
   const slope = document.parameters.slope
   // Projection geometry is derived once per revision and shared by the four viewports and every exporter.
   /**
-   * **显示与导出必须解析同一个来源**（Task 0.6 Step 3，计划点名的"display and export use the
-   * same scoped source context"）。
-   *
-   * 实测到的真实缺陷：`EngineeringDrawingView` 按 `projectionSource` 选文档
-   *（`geometry3d` → 空间文档，否则本图纸），而这里过去**永远**用 `document`。
-   * 于是切到"投影立体几何"之后，四个视图显示的是立方体，**导出的 SVG/DXF/PDF 里却是本图纸
-   * 那份（往往是空的）内容** —— 用户拿到一个和眼前不一样的模型。
+   * 显示与导出必须解析同一个来源：实测到的真实缺陷：`EngineeringDrawingView` 按 `projectionSource`
+   * 选文档（`geometry3d` → 空间文档，否则本图纸），而这里过去永远用 `document`。
    */
   const projectionSourceDocument = document.workspace === "cad"
     ? resolveProjectionSource(projectionSource, document, workspaceDocuments.geometry3d ?? null)
@@ -410,10 +391,8 @@ export function App() {
       const opened = migrateLegacySolids(decodeMgeo(serialized))
       replace(opened)
       /**
-       * **打开文件是"换一世"**（Task 1.6）：留在仓储里的是新文档的 epoch，
-       * 于是上一次编辑那次**可能还在途**的自动保存会立刻 CAS 失败 ——
-       * 否则用户刚打开的文档会被旧内容覆盖，而那条路径在界面上表现为
-       * "打开的文件又变回去了"，几乎无法复现。
+       * 打开文件是"换一世"：留在仓储里的是新文档的 epoch，于是上一次编辑那次可能还在途的自动保存会立刻 CAS 失败
+       * ——否则用户刚打开的文档会被旧内容覆盖，而那条路径在界面上表现为"打开的文件又变回去了"，几乎无法复现。
        */
       void resetPersistence(opened)
       /**
@@ -490,13 +469,7 @@ export function App() {
   /** New 2D objects join the active CAD layer so the layer tree can hide or lock them. */
   const cadLayerFields = (): { layerId?: string } => document.workspace === "cad" && document.activeLayerId ? { layerId: document.activeLayerId } : {}
 
-  /**
-   * **跑一轮真实运行**（Task 2.5 Step 2）。
-   *
-   * 逻辑全在 `agentRunner` 里（它持有运行时，因为"确认并提交"发生在运行之后，
-   * 那时必须还能拿到同一份草稿）。这里只做转发 —— App 不该再有一份自己的运行实现，
-   * 否则界面行为与 `agentRunner` 的测试会慢慢分叉。
-   */
+  /** 跑一轮真实运行：逻辑全在 `agentRunner` 里（它持有运行时，因为"确认并提交"发生在运行之后，那时必须还能拿到同一份草稿）。 */
   const runAgentPrompt = async (prompt: string, promptMessageId: string) => {
     await runAgentPromptViaBridge(prompt, promptMessageId, { selectedIds })
   }
@@ -1000,9 +973,9 @@ export function App() {
   const activeLayerName = cadActiveLayer?.name ?? "几何"
   const activeSheetScale = currentSheet?.scale ?? 1
   /**
-   * 来源标签与检查器的"投影来源"解析**必须在两份文档里找**（Task 0.6 Step 3 后半）。
+ * 来源标签与检查器的"投影来源"解析必须在两份文档里找。
    * 过去两者都只查布局文档，于是切到"投影立体几何"之后，看得见的空间对象会被标成"来源已删除"。
-   * 同 id 同时存在于两份文档时，以**当前显示的那一份**（`projectionSourceDocument`）为准。
+ * 同 id 同时存在于两份文档时，以当前显示的那一份（`projectionSourceDocument`）为准。
    */
   /** 引用稳定：它是 `cadInspectorSources` 的依赖，每次渲染新建对象会让那个 memo 白做。 */
   const sourceDocuments = useMemo(
@@ -1349,7 +1322,7 @@ export function App() {
             onBackToWorkspace={() => { setOpenImageReader(false); setActiveModule(DEFAULT_APP_MODULE) }}
             initialImageReaderOpen={IMAGE_READER_UI_ENABLED && openImageReader}
             onRun={runAgentPrompt}
-            // 点的是哪块面板就确认哪一轮（`runId` 来自那条消息；Fix round 1 / C2）。
+            // 点的是哪块面板就确认哪一轮。
             onConfirm={(runId) => { confirmAgentDraft(runId) }}
             onDiscard={(runId) => { discardAgentDraft(runId) }}
             onStop={(runId) => { stopAgentRun(runId) }}

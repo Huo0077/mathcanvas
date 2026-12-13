@@ -227,13 +227,7 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
     if (!creationMode) setHoverCoordinate(null)
   }, [creationMode])
   const suppressClick = useRef(false)
-  /**
-   * 这一次指针按下已经在 `beginDrag` 里处理过选择了，随后的 `click` 不要**再处理一遍**。
-   *
-   * 用户反馈："选中一个点 → Shift 选中一个圆或椭圆 → 点「绕定点旋转」无法实现"。
-   * 探针读代数区的选中行发现：`pointerDown` 按加选把圆加进去，紧接着 `click` 又按加选处理一次，
-   * 而"加选"的语义是**切换** —— 同一个对象被加了又删，选择最终变成空集，命令一直禁用。
-   */
+  /** 这一次指针按下已经在 `beginDrag` 里处理过选择了，随后的 `click` 不要再处理一遍。 */
   const selectionHandled = useRef(false)
   const touchPointersRef = useRef(new Map<number, { clientX: number; clientY: number }>())
   const pinchStateRef = useRef<{ centroid: Coordinate; distance: number } | null>(null)
@@ -243,15 +237,9 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
   /** 最近一次交点评算的读数：重算了几对、沿用了几个（e2e 与排查都读它）。 */
   const previewStatsRef = useRef({ recomputedPairs: 0, reusedPreviews: 0 })
   /**
-   * **Reactive DAG 的文档视图**（Reactive DAG 切片 Task 4）。
-   *
-   * 按**文档对象**缓存（`WeakMap`），因为一次拖动里会同时存在两份文档：提交态 `document`
-   * （拖动 effect 用它，整次拖动稳定不变 ⇒ 整次拖动共用一张图、只重算下游闭包）与预览态
-   * `previewDocument`（每帧新建，轨迹渲染在渲染期用它采样）。
-   *
-   * 单个槽位是不够的（评审 I4）：两份文档轮流覆盖同一个槽，每帧都要全量重建两次，`signatures`
-   * 永远是空的，于是"只重算下游"在含轨迹的文档里退化成整图求值。`WeakMap` 让两份文档各留一张图，
-   * 拖动那条路径的图在整个手势期间保持不变。
+   * Reactive DAG 的文档视图：按文档对象缓存（`WeakMap`），因为一次拖动里会同时存在两份文档：提交态 `document`（拖动
+   * effect 用它，整次拖动稳定不变 ⇒ 整次拖动共用一张图、只重算下游闭包）与预览态`previewDocument`（每帧新建，
+   * 轨迹渲染在渲染期用它采样）。
    */
   const documentGraphsRef = useRef(new WeakMap<GeometryDocument, DocumentGraph>())
   const documentGraphFor = (source: GeometryDocument): DocumentGraph => {
@@ -723,14 +711,7 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
     setDragCurrent(null)
   }
   /**
-   * **真实画布证据**（Task 16）：每一次渲染之后，从**已经画出来的 SVG** 上量一遍，
-   * 把内容哈希、盒子/标签个数、布局诊断码、以及"文档里有名字而画布没画出来"的点名
-   * 挂到根元素上。
-   *
-   * 为什么要读 DOM 而不是读 `document`：计划原话是**"仅查内存文档不算视觉通过"** ——
-   * 一个"文档里有 5 个点"的断言在画布什么都没画出来时同样成立。这里量的是渲染结果。
-   *
-   * 状态用"签名没变就不 setState"挡住重渲染循环（属性一样时返回同一个对象，React 会跳过）。
+   * 真实画布证据：每一次渲染之后，从已经画出来的 SVG 上量一遍，把内容哈希、盒子/标签个数、布局诊断码、以及"文档里有名字而画布没画出来"的点名挂到根元素上。
    */
   const [canvasEvidence, setCanvasEvidence] = useState<CanvasEvidence | null>(null)
   useEffect(() => {
@@ -838,12 +819,8 @@ export function GraphicsView({ document, ghostCandidate = null, selectedIds, cre
   const zoomFactor = viewport.scale / DEFAULT_VIEWPORT.scale
   const zoomPercentage = `${Math.round(zoomFactor * 100)}%`
   /**
-   * 两种画布表面现在**共用同一组冷色格线令牌**（2026-09-18 视觉重构）：
-   * 平面几何从"淡黄草稿纸"改成冷白纸，立体几何 / 工程制图本来就是冷色工作台，
-   * 于是 `gridStroke` 不再需要分叉 —— 分叉留着只会让两边慢慢漂开。
-   *
-   * 用 `data-canvas-surface` 把"纸 vs 工作台"交给 CSS：SVG 内部的底与格线用行内属性（它们是 SVG），
-   * 纸张底纹、卡片边框、控制条那层用 CSS。两处都读同一组 `--color-graph-*` 令牌。
+   * 两种画布表面现在共用同一组冷色格线令牌：平面几何从"淡黄草稿纸"改成冷白纸，立体几何 / 工程制图本来就是冷色工作台，于是
+   * `gridStroke` 不再需要分叉 —— 分叉留着只会让两边慢慢漂开。
    */
   const graphPaper = workspace === "conics" || workspace === "calculus"
   /** 常驻的测量数字：纯函数算位置与文本（`pointer-events: none`，不参与拾取）。 */

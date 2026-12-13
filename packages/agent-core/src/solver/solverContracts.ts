@@ -4,38 +4,14 @@ import type { ClaimEvidence } from "../claimEvidence"
 import type { ObligationIR } from "../obligationIR"
 import type { Relation } from "../relations"
 
-/**
- * **见证搜索的契约**（N2 子任务 2b；计划 N2 的 `Interfaces`）。
- *
- * 这里只放**形状**，不放任何判定：搜索怎么排候选、怎么验、怎么分类都在
- * `solver/witnessSearch.ts`；纯几何构造与残差在内核 `witness/`；证据词表在 N1 的
- * `claimEvidence.ts`。三者的分工是这一层唯一要守住的纪律 ——
- * 一旦契约里出现了"什么算通过"的判据，第二个判据就会从这里长出来。
- *
- * ## 为什么 `PolyhedronWitness` 定义在这里，而不是留在 `underdetermined.ts`
- *
- * 它的**唯一**消费者是搜索器（`candidate: PolyhedronWitness`）与 `selectWitness` 的
- * polyhedron 分支。定义留在 facade 里会让 solver 反过来依赖 facade ——
- * 而裁决 R13 定的方向恰好相反：**筛选与排序逻辑搬进 solver，facade 只是入口**。
- * `underdetermined.ts` 因此改成 re-export（那里的 `WitnessValue` 仍然引用它），
- * 对外名字一个字节都没变。
- *
- * `names` 与 `vertices` 按下标对应，关系表用**下标名**（`v0`、`v1`…）引用顶点
- * （设计 2026-10-03 §2 决定 7：第一批关系目标只支持顶点）。
- */
+/** 见证搜索的契约：这里只放形状，不放任何判定：搜索怎么排候选、怎么验、怎么分类都在`solver/witnessSearch. */
 export interface PolyhedronWitness {
   vertices: Vector3[]
   /** 顶点名，与题面一致；关系表按下标约定引用（`v0`、`v1`…）。 */
   names: string[]
   /** 面环，元素是 `vertices` 的下标。 */
   faces: number[][]
-  /**
-   * **辅助点**（T4，2026-11-05）：不在多面体拓扑里、但题面点名了的点（对角线交点 `O`）。
-   *
-   * 它们**不在** `vertices` / `names` / `faces` 里 —— 那三列共用同一套下标空间，塞进去会让
-   * `buildFromPoints` 报 `unused-vertex`。物化时按 `hostEdge` + `parameter` 落成
-   * `dynamic.create_bound_point`（**绑定点**，不是"位置碰巧正确的自由点"）。
-   */
+  /** 辅助点：不在多面体拓扑里、但题面点名了的点（对角线交点 `O`）。 */
   auxiliaryPoints?: readonly WitnessAuxiliaryPoint[]
 }
 
@@ -49,33 +25,11 @@ export interface WitnessAuxiliaryPoint {
   source: string
 }
 
-/**
- * 首批图形族。`polyhedron` 表示"任意多面体"，它的坐标只能由调用方给出（见下）。
- *
- * `planar-figure`（2026-10-11，乙案 Task 1）是**裸的平面图形**：只有环与度量条件，
- * 没有立体家族 —— 用户那句「平面四边形ABCD中…」原先在这个词表里**没有位置**，
- * 于是 `specForPrompt` 只能返回"问路"，构造从未发生。
- */
+/** 首批图形族。`polyhedron` 表示"任意多面体"，它的坐标只能由调用方给出（见下）。 */
 export type WitnessShapeKind = "polyhedron" | "prism" | "pyramid" | "frustum" | "planar-figure"
 
 export interface WitnessSearchInput {
-  /**
-   * **题设：N1 的统一 IR，而不是裸的 `GeometryObligation[]`**（复核裁决 R32）。
-   *
-   * 字段名沿用计划里的 `obligations`，但类型是 `ObligationIR`：它同时带着 `obligations` 与
-   * **解析残留** `unverified`。理由是"喂给核验器的题设必须与产品路径同一份" ——
-   * 解析器**故意**把读不出的子句留成 residue（`diagramObligations.ts`："必须显形为 unverified，
-   * 不能把非空题面静默变成空通过"），核验器再把 residue 变成**强制的 unverified check**，
-   * 而只要有 unverified 就不可能 `passed`。
-   *
-   * 早先这里收裸数组、并在内部写死 `unverified: []`，等于**精确地关掉那道守卫**：
-   * 搜索器能对一个产品路径会判 `unverified` 的题面报 `verified_instance`。
-   *
-   * 换成 IR 之后，"同一份输入"是可证的：调用方传 `parseObligationWithLegacy(prompt).ir`，
-   * 而 `toLegacyObligationSet(ir)` 与 `parseDiagramObligations(prompt)` **逐字段相等**
-   * （N1 的 `obligationIR.test.ts` 钉着这条），也就是产品喂给核验器的那一份。
-   * 残留字段是必填的，所以"忘记带"不是一个能默认发生的错误。
-   */
+  /** 题设：N1 的统一 IR，而不是裸的 `GeometryObligation[]`。 */
   obligations: ObligationIR
   shape: WitnessShapeKind
   /**
@@ -154,11 +108,8 @@ export const WITNESS_SEARCH_CODES = {
 export type WitnessSearchCode = (typeof WITNESS_SEARCH_CODES)[keyof typeof WITNESS_SEARCH_CODES]
 
 /**
- * **既有 polyhedron 候选的筛选与排序**（R13：这段逻辑的**唯一**实现）。
- *
- * `selectWitness` 只把它包成自己的老形状（`considered` / `assumption` / 诊断），
- * 不再自己抄一份筛选 —— 生产调用方 `parameterAudit.ts:125` 只请求 triangle / prism，
- * 所以这条路径的行为必须逐字不变，而"逐字不变"最可靠的保证就是只有一份实现。
+ * 既有 polyhedron 候选的筛选与排序：`selectWitness` 只把它包成自己的老形状（`considered` /
+ * `assumption` / 诊断），不再自己抄一份筛选 —— 生产调用方 `parameterAudit.
  */
 export interface PolyhedronWitnessSelectionInput {
   candidates: readonly PolyhedronWitness[]

@@ -1,11 +1,4 @@
-/**
- * **PA⊥底面 + AD=CD + ∠ABC + 平面 PAC⊥平面 PBD** 的解析坐标
- * （2026-10-19，P1-1，solid-9）。
- *
- * A 在原点、B 在 x 轴、P 在 z 轴；C 由 `BC` 与 `∠ABC` 定出。D 要同时满足
- * `AD=CD` 与 `平面 PAC⊥平面 PBD`；这两条在题设数据下给出同一条垂直平分线，
- * 所以 D 在垂直平分线上任取一个不共线的位置。纯数学层，最后回代条件。
- */
+/** PA⊥底面 + AD=CD + ∠ABC + 平面 PAC⊥平面 PBD 的解析坐标。 */
 
 export interface Point3 {
   x: number

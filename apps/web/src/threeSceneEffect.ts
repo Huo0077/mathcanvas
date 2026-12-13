@@ -8,60 +8,8 @@ import { createThreeSceneCamera } from "./threeSceneCamera"
 import { createThreeSceneDragVisuals } from "./threeSceneDragVisuals"
 import { createThreeSceneContent } from "./threeSceneContent"
 /**
- * **三维场景的运行时**（从 `threeScene.tsx` 拆出，评审方案 2 —— 那个文件原本 1807 行）。
- *
- * 这里装的是**挂载期只建一次**的那一个效应：建渲染器与场景、按内容签名增量同步场景对象、
- * 指针 / 滚轮 / 键盘交互、取景动画、以及卸载时的清理。搬动是**逐行原样**的：效应体一行没改，
- * 只是把"它从组件作用域读的那些名字"改成经 `deps` 传入（并给两处规则提示写了说明）。
- *
- * ## 为什么第一步搬的是"整块"，而不是先按阶段拆成三块
- *
- * 这个效应内部有约 30 个**互相共享的可变局部量**：`sceneBounds` 由内容同步写、被取景与指针读；
- * `previewGroups` / `previewByKey` / `objectIndex` / `viewportHeight` 同理。按阶段拆成多个 hook
- * 就得先把它们收进一个 runtime 对象，而那意味着在 1400 行里逐处改写引用 —— 其中还埋着
- * `const document = documentRef.current` 这类**与 DOM 全局同名**的局部（盲改会静默改错，
- * 类型检查未必拦得住）。所以第一步搬"整块"：接口只有"组件作用域里被读到的名字"这一层，
- * 是**可逐行核对**的，风险与收益都在明处。
- *
- * ## 已经切出去的六块（按阶段）
- *
- * 手法统一是"**依赖对象 + 原文搬**"：跨阶段的可变值先变成**稳定容器**（`copy` / `clear` / 就地 push），
- * 搬动的行一行不改，接口是一个 deps 对象。每切一块都跑 `geometry3d-*` 那一组 e2e —— 它们就是
- * 这一块的验收面：
- *
- * | 模块 | 职责 |
- * | --- | --- |
- * | `./threeSceneCamera` | 相机状态、复位 / 取景与约 250ms 的过渡 |
- * | `./threeSceneRender` | 一帧的绘制 + 两层标签覆盖层 + 手柄缩放与容差档位 |
- * | `./threeSceneGrid` | 网格与坐标轴落位 |
- * | `./threeSceneContent` | 内容同步（本文件里曾是最长的一块） |
- * | `./threeScenePreviewHover` | 预览的悬停判定与高亮 |
- * | `./threeSceneInteraction` | 指针按下 / 移动 / 抬起、拖拽会话、拾取判定 |
- *
- * 本文件剩下的是**装配与编排**：建场景 / 相机 / 渲染器、注册与注销监听、尺寸变化、拖拽画面用的
- * 一次性辅助（轨道半径预览、旋转手柄落位）与键盘处理。
- *
- * 下面两节保留当初的记录 —— 它们是"为什么按这个顺序切"的由来。
- *
- * ## 已经切出去的第一块（相机取景与动画）
- *
- * `./threeSceneCamera`：`setCameraState` / 复位 / 取景 / 约 250ms 的过渡，以及"只在换文档时取景"
- * 那一段。用的手法就是上面说的"**依赖对象 + 原文搬**"：移动过去的 52 行**一行没改**
- *（只整体缩进两格），接口是一个 deps 对象。
- *
- * 其中有一个值得记住的**前置改动**：`sceneBounds` 原来是 `let`、每次内容同步**重新赋值**，
- * 那样它没法作为"稳定身份"的依赖传出去。改成 `const` + `sceneBounds.copy(...)`（同一只盒子就地更新）
- * 之后，读它的人（相机、指针夹取、越界判断）永远看到最新边界，而引用始终是同一只对象。
- * **后面每切一块，遇到"跨阶段的 `let`"就照这个办法处理。**
- *
- * ## 第二块（3D 预览的悬停判定与高亮）
- *
- * `./threeScenePreviewHover`：射线求交、挑"更具体的一份"、就地改材质高亮、把"悬停在哪一份"告诉状态栏。
- * 同样 72 行原文搬。这里的两个 Map（`previewGroups` / `previewByKey`）原来也是每次同步**重新赋值**，
- * 按上面那条办法改成 `.clear()` 就地清空再填 —— **同一只 Map，语义不变**。
- *
- * **注册与注销监听仍留在本函数**（`addEventListener` / `removeEventListener` 成对出现才算清楚谁负责），
- * 切出去的是监听器本身。
+ * 三维场景的运行时：这里装的是挂载期只建一次的那一个效应：建渲染器与场景、按内容签名增量同步场景对象、指针 / 滚轮 /
+ * 键盘交互、取景动画、以及卸载时的清理。
  */
 
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from "react"
@@ -128,7 +76,7 @@ export interface DragSessionState {
   hostDependents?: string[]
   hostParameter?: Host3Parameter
   /**
-   * 绑定点的坐标由 **Reactive DAG** 求出（Reactive DAG 切片 Task 4）：宿主是来源节点、
+ * 绑定点的坐标由 Reactive DAG 求出：宿主是来源节点、
    * 宿主参数（u/v/w）是三个参数节点、点本身是约束节点。每帧只写参数、求一次闭包，
    * 坐标来自 evaluator —— 与 2D 的动点是同一条"参数是唯一真值"的路子。
    */
@@ -446,14 +394,7 @@ export function useThreeSceneEffect(deps: ThreeSceneEffectDeps) {
       const picked = pickRaycastHit3(scene, camera, point, { tolerance: pickTolerance() })
       const primitive = picked ? documentRef.current.primitives.find((item) => item.id === picked.primitiveId) : null
       const hit = primitive?.visible === false || primitive?.locked || (primitive?.type === "point3" && primitive.tessellation) ? null : picked
-      /**
-       * **吸附到已有点时，落点取那个点自己的坐标**（2026-09-29 修）。
-       *
-       * 射线命中的是点手柄**球面**上的一点，与点中心差一个手柄半径（默认相机下实测 `(0.04, 0.04, 0.04)`）。
-       * 预览标记与悬停读数都按这个落点走，于是读数会显示一个**不是那个点坐标**的数字，而创建出来的图元
-       * 引用的又是那个点本身 —— 说一套、做一套。这里直接换成点的坐标：预览更准，读数也不再骗人。
-       * （`resolveSpatialAnchor` 那一层保持不变：它只按命中物回答，不认识文档。）
-       */
+      /** 吸附到已有点时，落点取那个点自己的坐标：射线命中的是点手柄球面上的一点，与点中心差一个手柄半径（默认相机下实测 `(0. */
       if (hit?.kind === "point" && primitive?.type === "point3") return { position: { ...primitive.position }, pointId: primitive.id, source: "point" }
       const surfaceHit = hit && (hit.kind === "solid" || hit.kind === "plane") ? { ...hit, kind: "face" as const } : hit
       const anchor = resolveSpatialAnchor(surfaceHit, raycasterAt(point).ray, workPlane)
@@ -554,14 +495,9 @@ cameraStateRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, select
     }
     globalThis.addEventListener("keydown", handleKeyDown)
     /**
-     * **用户一动手，进行中的自动取景立刻停**（2026-10-02 修）。
-     *
-     * 现场：`cancelFitAnimation()` 过去只在副作用清理（卸载）里被调用，于是"换文档触发取景"之后
-     * **在 250 ms 窗口内开始拖**，拖动结束后剩下的帧会把用户刚拖出来的视角覆盖回去 ——
-     * 用户看到的是"我明明拖了，它自己又转回去了"。
-     *
-     * 为什么挂在 `pointerdown` 而不是拖动开始之后：取景动画的帧**不等**任何判定，
-     * 只要还在跑就会在下一帧写 `cameraStateRef`；所以必须在"用户动作的第一步"就掐掉。
+     * 用户一动手，进行中的自动取景立刻停：现场：`cancelFitAnimation` 过去只在副作用清理（卸载）里被调用，
+     * 于是"换文档触发取景"之后在 250 ms 窗口内开始拖，拖动结束后剩下的帧会把用户刚拖出来的视角覆盖回去 ——用户看到的是"我明明拖了，
+     * 它自己又转回去了"。
      */
     const handlePointerDownForCamera = (event: PointerEvent) => {
       cancelFitAnimation()

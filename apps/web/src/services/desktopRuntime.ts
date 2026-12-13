@@ -1,19 +1,5 @@
 /**
- * **桌面运行时自述**（Task 1.1 Step 4 的前端那一半）。
- *
- * Rust 侧的 `get_runtime_info` 回答"我跑在什么上面、哪些部件是好的"；这里负责把它取回来，
- * 并明确区分三件事：
- *
- * 1. **这不是桌面外壳**（在浏览器里跑）：`invoke` 不存在 → 如实回 `null`，
- *    **不抛异常、不假装**。同一个 web 产物既要能当网页打开、也要能在 Tauri 里跑，
- *    所以"没有原生侧"必须是**正常状态**而不是错误。
- * 2. **自述取不回来**（IPC 失败）：回 `unavailable` 并带上原因码，让界面能说"没问到"
- *    而不是显示一份编出来的信息。
- * 3. **某个部件还没实现**：自述里那三个健康字段会说 `not_implemented`，
- *    界面据此**不能**把"没有"显示成"有"（G1 的后续任务完成之前它们就是这个值）。
- *
- * 为什么"是不是桌面外壳"不去读 `navigator.userAgent` 之类：那是**猜**。
- * Tauri 注入的是 `window.__TAURI_INTERNALS__.invoke`，有就是有、没有就是没有。
+ * 桌面运行时自述：Rust 侧的 `get_runtime_info` 回答"我跑在什么上面、哪些部件是好的"；这里负责把它取回来，并明确区分三件事。
  */
 
 export type DesktopComponentHealth = "ready" | "missing" | "not_implemented"

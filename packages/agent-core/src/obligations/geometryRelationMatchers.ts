@@ -31,14 +31,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`矩形 ABCD 中` / `四边形 ABCD 是矩形`**（A3，2026-10-26）。
-     *
-     * 卷面最常见的矩形写法是**前置形状名**（`矩形 ABCD 中，AB=4…`），而此前只有
-     * `面 ABCD 是矩形` 那一种语序 ⇒ 整句落进"未核验"，折前条件永远过不了门禁。
-     *
-     * 落成**一条** `rectangle` 义务（四个点），而不是拆成三条 `perpendicular`：
-     * 三维里三个直角不足以定出矩形，判据必须一起看非退化/闭合/共面（见 `diagramVerification`）。
-     * `rectangleFold` 那条折前状态核验会按折片折前坐标量它。
+     * `矩形 ABCD 中` / `四边形 ABCD 是矩形`：卷面最常见的矩形写法是前置形状名（`矩形 ABCD 中，AB=4…`），而此前只有`面
+     * ABCD 是矩形` 那一种语序 ⇒ 整句落进"未核验"，折前条件永远过不了门禁。
      */
     pattern: new RegExp(`(?:矩形|长方形)\\s*(${POINT_NAME}${POINT_NAME}${POINT_NAME}${POINT_NAME})|四边形\\s*(${POINT_NAME}${POINT_NAME}${POINT_NAME}${POINT_NAME})\\s*(?:是|为)\\s*(?:矩形|长方形)`, "g"),
     read: (m) => {
@@ -51,17 +45,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`侧面 AA₁B₁B 为正方形`**（2026-10-15 用户现场，直三棱柱那道题）。
-     *
-     * 现场：这句**读得出、验不了**（`relation_not_checkable`），于是整轮停在"题设还没核验，
-     * 本次不会提交" —— 图其实已经建好了。根因是没有任何读取器认"…为正方形"，
-     * 它被"面 XX"那条通用模式吞掉，落成一个核验不了的关系。
-     *
-     * 判据**复用**已有的两种，不新造 `square` 义务（新造就意味着核验器里再写一套，
-     * 同一件事两个真源）：四边形 `ABCD` 是正方形 ⟺ **四条边等长** + **相邻两边垂直**。
-     * 一句话读出**四条**题设（读取器契约本来就允许返回数组）。
-     *
-     * **必须排在那条"面 XX"通用模式之前**：先具体的、再笼统的。
+     * `侧面 AA₁B₁B 为正方形`：现场：这句读得出、验不了（`relation_not_checkable`），于是整轮停在"题设还没核验，
+     * 本次不会提交" —— 图其实已经建好了。
      */
     pattern: new RegExp(`(?:侧面|底面|面|四边形)\\s*((?:${POINT_NAME}){4})\\s*(?:为|是)\\s*(?:边长为\\s*${RADICAL_NUMBER_SOURCE}\\s*的)?\\s*(正方形|矩形|长方形|菱形|平行四边形)`, "g"),
     read: (m) => buildQuadObligations(m[1]!, m[3]!, m[2])
@@ -196,14 +181,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **对角线的交点**（T4，2026-11-05）：`AC 与 BD 相交于点 O`。
-     *
-     * 读成**两条** `pointOnSegment`（`O` 在 `AC` 上、`O` 在 `BD` 上）—— 不新增判据种类：
-     * 两条都成立时，"这两条线段相交于 O"就是它们的合取（菱形/矩形的对角线本来就相交）。
-     * 构造侧另有一支（`derivedBasePoints`）用它解出 `O` 的坐标。
-     *
-     * 顺序是刻意的：先 `AC`、再 `BD`，于是 `O` 的宿主边稳定是第一条线（`A→C`），
-     * 参数就是 `|AO| / |AC|` —— 落盘成绑定点时不需要再猜方向。
+     * 对角线的交点：`AC 与 BD 相交于点 O`：读成两条 `pointOnSegment`（`O` 在 `AC` 上、`O` 在 `BD`
+     * 上）—— 不新增判据种类：两条都成立时，"这两条线段相交于 O"就是它们的合取（菱形/矩形的对角线本来就相交）。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*与\\s*(${SEGMENT_NAME})\\s*(?:相交|交)\\s*于点\\s*(${POINT_NAME})`, "g"),
     read: (m) => {
@@ -267,19 +246,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`AE:AD=2:5`：冒号写法的线段比**（2026-10-11 用户现场）。
-     *
-     * 残留扫描器（`UNREAD_CONDITION`）**早就把 `AE:AD=2` 这种形状当条件看** ——
-     * 也就是说"这是一条条件"这件事一直是知道的，缺的只是接它的读取器，于是它必然变成
-     * 一条"未核验的条件"，门禁因此不放行。
-     *
-     * 判据沿用已有的 `segmentRatio`：四个点名 = 两条线段，值 = **前比后**
-     *（与 `AD=2AB` 判 `|AD|/|AB|` 同一条约定，见 `diagramVerification` 那一支）。
-     *
-     * **必须排在下一条"倍数"句型之前**：两者都以 `SEGMENT` 开头，先长的、再短的。
-     *
-     * 末尾的负向断言**还要挡一个 `:`**：`AB:AD=1:2:3` 这种三段比不许被半吃成 `1:2` 再留一截
-     * `:3` —— 那截残留里没有 `=`，残留扫描器看不见它，就成了"静默丢掉一个条件"。
+     * `AE:AD=2:5`：冒号写法的线段比：残留扫描器（`UNREAD_CONDITION`）早就把 `AE:AD=2` 这种形状当条件看
+     * ——也就是说"这是一条条件"这件事一直是知道的，缺的只是接它的读取器，于是它必然变成一条"未核验的条件"，门禁因此不放行。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*[:：]\\s*(${SEGMENT_NAME})\\s*=\\s*(\\d+(?:\\.\\d+)?)\\s*[:：]\\s*(\\d+(?:\\.\\d+)?)(?![\\d.:：])`, "g"),
     read: (m) => {
@@ -290,13 +258,7 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     }
   },
   {
-    /**
-     * **面积**（Task 11，2026-10-12）：`△ABC的面积为6` / `三角形ABC的面积是6`。
-     *
-     * 只收**中文"面积"**那两种写法（`△` 与 `三角形` 前缀可省）。
-     * **不收**代数式 `S△ABC=6` —— 那是另一种记号，硬塞进同一个正则会把
-     * "读不懂"变成"读错"，而读错比读不懂更贵（用户看不到自己被误解了）。
-     */
+    /** 面积：`△ABC的面积为6` / `三角形ABC的面积是6`。 */
     pattern: new RegExp(`(?:△\\s*)?(?:三角形\\s*)?([A-Z]{3})\\s*的面积\\s*(?:为|是|=|：|:)\\s*${RADICAL_NUMBER_SOURCE}`, "g"),
     read: (m) => {
       const value = radicalValue(m[2])
@@ -306,14 +268,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **链式等号**（2026-10-19 联考 `joint-04` / `joint-05`：`∥FE`、`=AA₁` 那种碎片）。
-     *
-     * 此前只读第一对（`AB=AC`），剩下的 `=AA₁` 在残留里变成一条"未核验的条件"；
-     * 带尾巴时更糟 —— `AB=AC=AA₁=2` 会先被**单段长度读取器**吃掉 `AA₁=2`，留一个孤立的 `=`。
-     * 所以这一条必须排在单段读取器**之前**（与"先长的、再短的"同一条纪律）。
-     *
-     * 语义：相邻两段各一条 `equalLength`；链上带数值时，**每一段**都记一条 `fixedLength`
-     * —— `AB=AC=AA₁=2` 说的是三段都等于 2，不是只有最后一段。
+     * 链式等号：此前只读第一对（`AB=AC`），剩下的 `=AA₁` 在残留里变成一条"未核验的条件"；带尾巴时更糟 ——
+     * `AB=AC=AA₁=2` 会先被单段长度读取器吃掉 `AA₁=2`，留一个孤立的 `=`。
      */
     pattern: new RegExp(`(${SEGMENT_NAME}(?:\\s*=\\s*${SEGMENT_NAME})+)(?:\\s*=\\s*${RADICAL_NUMBER_SOURCE})?`, "g"),
     read: (m) => {
@@ -332,11 +288,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`AD=2AB=2`：倍数 + 后置长度，一次给两条判据**（2026-10-10 用户现场）。
-     *
-     * 用户把同一件事写全时会带上长度（`设 AD=2AB=2（即 AB=BC=1, AD=2）`）。原先只认前半截的
-     * 倍数，剩下的 `=2` 在残留里变成一条"未核验的条件" ⇒ 门禁不放行。这里把它读成**AD 的长度**。
-     * 必须排在下一条"纯倍数"句型**之前**：先长的、再短的，否则 `=2` 永远吃不到。
+     * `AD=2AB=2`：倍数 + 后置长度，一次给两条判据：用户把同一件事写全时会带上长度（`设 AD=2AB=2（即 AB=BC=1,
+     * AD=2）`）。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*=\\s*(\\d+(?:\\.\\d+)?)\\s*(${SEGMENT_NAME})\\s*=\\s*(\\d+(?:\\.\\d+)?)(?![\\d.A-Z])`, "g"),
     read: (m) => {
@@ -355,16 +308,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`AE=2/5 AD`：分数写法的定比分点**（2026-10-15 用户现场，翻折那道题）。
-     *
-     * 卷面上这是最常见的写法之一，而原先只认 `AE:AD=2:5`（冒号）与 `AD=2AB`（倍数）两种 ⇒
-     * 整句落进"尚未被可靠解析" ⇒ E、F 两条题设**谁也没被核**（现场读账就是那两条）。
-     *
-     * 判据与冒号那条是**同一个** `segmentRatio`：值 = **前比后**（`|AE| / |AD|`）。
-     *
-     * **必须排在长度读取器之前**：`AE=2/5 AD` 会被长度那条半吃成 `AE=2`
-     *（`2` 后面是 `/`，不在它的负向断言集合里）⇒ 留下 ` /5 AD` 那半截**没有 `=`**、
-     * 残留扫描器也看不见它 —— 那又成了"静默丢掉一个条件"。
+     * `AE=2/5 AD`：分数写法的定比分点：卷面上这是最常见的写法之一，而原先只认 `AE:AD=2:5`（冒号）与
+     * `AD=2AB`（倍数）两种 ⇒整句落进"尚未被可靠解析" ⇒ E、F 两条题设谁也没被核（现场读账就是那两条）。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*=\\s*(\\d+(?:\\.\\d+)?)\\s*\\/\\s*(\\d+(?:\\.\\d+)?)\\s*(${SEGMENT_NAME})(?![A-Z])`, "g"),
     read: (m) => {
@@ -376,79 +321,48 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`线段 AB 的长度为 3` / `AB 的长为 3`**（2026-10-20 第三批，探针照出的静默丢失）。
-     *
-     * 此前只有**带「弦」字**的那种写法能读（`弦 AB 的长为 3`），而"某条线段的长度为 n"是
-     * 卷面上最常见的长度说法之一 —— 它既不影响图怎么画、也不落未核验，属于最难发现的一类：
-     * **条件没被读完，报告却是干净的**。
-     *
-     * **两个守卫**：
-     * - `(?<!弧)`：`弧 AB 的长为 3` 说的是**弧长**，不是弦长 AB —— 差一个字就是另一件事；
-     * - 数值后面的负向断言多带 `|`：`|AB|=2|AC|` 右边还跟着东西，那不是"AB 的长度"。
+     * `线段 AB 的长度为 3` / `AB 的长为 3`：此前只有带「弦」字的那种写法能读（`弦 AB 的长为 3`），而"某条线段的长度为
+     * n"是卷面上最常见的长度说法之一 —— 它既不影响图怎么画、也不落未核验，属于最难发现的一类：条件没被读完，报告却是干净的。
      */
     pattern: new RegExp(`(?<!弧)(${SEGMENT_NAME})\\s*的\\s*长(?:度)?\\s*(?:为|是|等于)\\s*${RADICAL_NUMBER_SOURCE}(?![\\d.A-Z√|])`, "g"),
     read: (m) => { const value = radicalValue(m[2]); return value === null ? null : { kind: "fixedLength", targets: names(m[1]), value } }
   },
   {
     /**
-     * **中线到哪条边 ⇒ 那个点就是该边的中点**（2026-10-20 第三批）。
-     *
-     * `AD 是 BC 边上的中线` 把 `D` **唯一确定**成 `BC` 的中点（中线定义：顶点与对边中点的连线），
-     * 所以直接落 `midpoint` —— 判据早就有，缺的是这一个读取器。
-     *
-     * **只收带边名的写法**：`AD 是 △ABC 的中线` 没说哪条边，`D` 可能是 BC、CA、AB 的中点，
-     * 猜一个就是替题面改题 ⇒ 那种落未核验并说清（见 `UNSUPPORTED_FAMILIES` 的「中线」那条）。
+     * 中线到哪条边 ⇒ 那个点就是该边的中点：`AD 是 BC 边上的中线` 把 `D` 唯一确定成 `BC`
+     * 的中点（中线定义：顶点与对边中点的连线），所以直接落 `midpoint` —— 判据早就有，缺的是这一个读取器。
      */
     pattern: /([A-Z])([A-Z])\s*(?:是|为)\s*([A-Z])([A-Z])\s*边上的\s*中线/g,
     read: (m) => ({ kind: "midpoint", targets: [m[2]!, m[3]!, m[4]!] })
   },
   {
     /**
-     * **长度**：`AB=8`、`AD=5√3`、`AD=√3`（根号写法 2026-10-11 用户现场）。
-     *
-     * 末尾的负向断言比原来多带一个 `√`：`AD=5√3√2` 这种畸形写法**不许被半吃掉** ——
-     * 吃成 `5√3` 再留一截 `√2`，会让残留扫描器看不见它，那就成了"静默丢掉一个条件"。
+     * 长度：`AB=8`、`AD=5√3`、`AD=√3`：末尾的负向断言比原来多带一个 `√`：`AD=5√3√2` 这种畸形写法不许被半吃掉
+     * ——吃成 `5√3` 再留一截 `√2`，会让残留扫描器看不见它，那就成了"静默丢掉一个条件"。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*=\\s*${RADICAL_NUMBER_SOURCE}(?![\\d.A-Z√|])`, "g"),
     read: (m) => { const value = radicalValue(m[2]); return value === null ? null : { kind: "fixedLength", targets: names(m[1]), value } }
   },
   {
     /**
-     * **弦长**（Task 14 的边界「弦长/面积未接」，2026-10-14 实测后补）：`弦 AB 的长为 3`。
-     *
-     * ## 为什么这条比"读不出来"更值得修
-     *
-     * 卷面上这句**没有 `=`**，所以两条既有读取器（`AB=3` 与面积）都不认它，
-     * 而残留扫描器的触发词也够不到它 ⇒ 结果是**静默丢掉一条题设**：
-     * 它既不进 `givens`、也不进 `unverified`，用户与判据都看不见它存在过。
-     * 本仓把"静默丢掉一个条件"当最贵的一类错 —— 所以这一档补的是**读取器**，
-     * 判据照旧复用 `fixedLength`（两个点名之间的距离，核验器那一侧已经有判据，不新造）。
-     *
-     * **`长度` 也要收**（2026-10-15，由 `examClauseCoverage.test.ts` 的审计照出来）：
-     * 「弦 AB 的**长度**是 3」与「的长为 3」是同一件事的两种写法，而前者同样**没有 `=`**
-     * ⇒ 只收"长为"时它照样**静默消失**（审计那一条就是因此才存在的）。
+     * 弦长：`弦 AB 的长为 3`：卷面上这句没有 `=`，所以两条既有读取器（`AB=3` 与面积）都不认它，而残留扫描器的触发词也够不到它 ⇒
+     * 结果是静默丢掉一条题设：它既不进 `givens`、也不进 `unverified`，用户与判据都看不见它存在过。
      */
     pattern: new RegExp(`弦\\s*(${SEGMENT_NAME})\\s*的?长(?:度)?\\s*(?:为|是|＝|=|：|:)\\s*${RADICAL_NUMBER_SOURCE}`, "g"),
     read: (m) => { const value = radicalValue(m[2]); return value === null ? null : { kind: "fixedLength", targets: names(m[1]), value } }
   },
   {
     /**
-     * **`|AB|=3`**：线段长的另一种常见记法（绝对值号）。与上面那条同一条理由 ——
-     * 判据复用 `fixedLength`，不新造；根号写法（`|AB|=3√2`）照收。
-     *
-     * **反向判据（2026-10-20）**：`|AB|=2|AC|` 说的是"AB 是 AC 的两倍"，**不是**"AB 长 2"。
-     * 尾部负向断言因此多带一个 `|`：右边还跟着东西就不算一个长度 —— 读成后者会为一句题面里
-     * 没有的条件报"不满足"，那比读不出更糟。
+     * `|AB|=3`：线段长的另一种常见记法（绝对值号）。与上面那条同一条理由 ——判据复用 `fixedLength`，不新造；
+     * 根号写法（`|AB|=3√2`）照收。
      */
     pattern: new RegExp(`\\|\\s*(${SEGMENT_NAME})\\s*\\|\\s*(?:＝|=)\\s*${RADICAL_NUMBER_SOURCE}(?![\\d.A-Z√|])`, "g"),
     read: (m) => { const value = radicalValue(m[2]); return value === null ? null : { kind: "fixedLength", targets: names(m[1]), value } }
   },
   {
     /**
-     * **弦心距**（2026-10-20）：`弦 AB 的弦心距为 2`。
-     *
-     * 判据问**图上那个圆**（圆心到弦 `AB` 那条直线的距离），所以 `targets` 只要两个端点 ——
-     * 带上圆心名就等于要求模型把 `⊙O` 的 `O` 也建成点名，而题面并没有这样要求。
+     * 弦心距：`弦 AB 的弦心距为 2`：判据问图上那个圆（圆心到弦 `AB` 那条直线的距离），所以 `targets` 只要两个端点
+     * ——带上圆心名就等于要求模型把 `⊙O` 的 `O` 也建成点名，而题面并没有这样要求。
      */
     pattern: new RegExp(String.raw`弦\s*(${SEGMENT_NAME})\s*的?\s*弦心距\s*(?:为|是|=)?\s*${NUMERIC_MEASURE_LITERAL}`, "g"),
     read: (m) => { const value = measureValue(m[2]!); return value === null ? null : { kind: "chordCenterDistance", targets: names(m[1]), value } }
@@ -462,25 +376,12 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     read: (m) => { const value = measureValue(m[2]!); return value === null ? null : { kind: "chordCenterDistance", targets: names(m[1]), value } }
   },
   {
-    /**
-     * **弧长**（2026-10-20）：`弧 AB 的长为 π`。
-     *
-     * `(?<!优)` 是**必须的**：`优弧 AB 的长` 说的是**另一条弧**，而判据只按劣弧算 ——
-     * 默认取劣弧就是替题面选了一条。劣弧那种写法与不带前缀的说法是一回事，照读。
-     */
+    /** 弧长：`弧 AB 的长为 π`。 */
     pattern: new RegExp(`(?<!优)弧\\s*(${SEGMENT_NAME})\\s*的?\\s*长\\s*(?:为|是|＝|=)\\s*${NUMERIC_MEASURE_LITERAL}`, "g"),
     read: (m) => { const value = measureValue(m[2]!); return value === null ? null : { kind: "arcLength", targets: names(m[1]), value } }
   },
   {
-    /**
-     * **长方体的外接球 / 内切球半径**（2026-10-20）：`正方体的外接球半径为 3`。
-     *
-     * 这两个是**派生对象**的度量，但判据不必去找那个球 —— 两条都是长方体三条棱的函数
-     * （外接球 = 体对角线的一半 `√(a²+b²+c²)/2`；内切球 = 最短棱的一半 `a/2`）。
-     *
-     * **必须带形状名**（可以带 `该 / 其`）：没有形状名的 `外接球半径为 3` 不知道该问哪个实体，
-     * 不猜（留给未核验）。
-     */
+    /** 长方体的外接球 / 内切球半径：`正方体的外接球半径为 3`。 */
     pattern: new RegExp(`(?:该|其)?\\s*(正方体|长方体|正([三四五六七八九十]|\\d+)\\s*棱锥)\\s*的?\\s*(外接球|内切球)\\s*的?\\s*半径\\s*(?:为|是|=)?\\s*${NUMERIC_MEASURE_LITERAL}`, "g"),
     read: (m) => {
       const value = measureValue(m[4]!)
@@ -491,13 +392,7 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     }
   },
   {
-    /**
-     * **一般多面体的派生球半径**（2026-10-20）：`三棱锥的内切球半径为 1`、`四面体的外接球半径为 2`。
-     *
-     * 与上面那条（正方体 / 长方体 / 正 N 棱锥）分开写，是因为**`正`N 棱锥要走闭式子**那条
-     * （`pyramid`）、而这里收的是**没有正规形状的**多面体（`polyhedron3`，判据从网格算）。
-     * `(?<!正)` 就是那条分界线：`正三棱锥` 归 `pyramid`，`三棱锥` 归 `polyhedron`。
-     */
+    /** 一般多面体的派生球半径：`三棱锥的内切球半径为 1`、`四面体的外接球半径为 2`。 */
     pattern: new RegExp(`(?:该|其)?\\s*(?:(?<!正)[三四五六七八九十\\d]+\\s*棱锥|四面体|多面体)\\s*的?\\s*(外接球|内切球)\\s*的?\\s*半径\\s*(?:为|是|=)?\\s*${NUMERIC_MEASURE_LITERAL}`, "g"),
     read: (m) => {
       const value = measureValue(m[2]!)
@@ -506,14 +401,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **球的三个度量**（2026-10-20）：半径 / 表面积 / 体积。
-     *
-     * **它们走自带锚点的专用句型，不进"就近归属"那套**：`球` 这个字会出现在 `内切球` / `外接球`
-     * 里，而那两个是**挂在别的实体上的派生对象**（不是图上单独画的那条球）。`(?<![切接])`
-     * 把它们挡在外面 —— `正方体的外接球半径为 3` 说的是那个正方体的外接球。
-     *
-     * 球心可以带点名（`球O的半径`），也可以不带（`球的半径`）：点名是**画图用的**，
-     * 不参与这条义务的判据（判据只问半径）。
+     * 球的三个度量：半径 / 表面积 / 体积：它们走自带锚点的专用句型，不进"就近归属"那套：`球` 这个字会出现在 `内切球` / `外接球`里，
+     * 而那两个是挂在别的实体上的派生对象（不是图上单独画的那条球）。
      */
     pattern: new RegExp(`(?<![切接])球\\s*(?:O|[A-Z])?\\s*的?\\s*半径\\s*(?:为|是|=)?\\s*${NUMERIC_MEASURE_LITERAL}`, "g"),
     read: (m) => { const value = measureValue(m[1]!); return value === null ? null : { kind: "solidDimension", targets: [], value, solid: { shape: "sphere", metric: "radius" } } }
@@ -528,32 +417,19 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **中位线**（2026-10-20）：`DE 是 △ABC 的中位线`。
-     *
-     * 句型要求"两个点名 + 三角形三顶点"，所以 `EF 是梯形 ABCD 的中位线` **不归这一族**
-     * （那是另一条定理：长度是上下底之和的一半），读不出就如实落未核验。
+     * 中位线：`DE 是 △ABC 的中位线`：句型要求"两个点名 + 三角形三顶点"，所以 `EF 是梯形 ABCD 的中位线`
+     * 不归这一族（那是另一条定理：长度是上下底之和的一半），读不出就如实落未核验。
      */
     pattern: new RegExp(`(${POINT_NAME})(${POINT_NAME})\\s*(?:是|为)\\s*△?\\s*(${POINT_NAME})(${POINT_NAME})(${POINT_NAME})\\s*的\\s*中位线`, "g"),
     read: (m) => ({ kind: "midline", targets: [m[1]!, m[2]!, m[3]!, m[4]!, m[5]!].map(canonicalPointName) })
   },
   {
-    /**
-     * **内心**（2026-10-20）：`O 是 / 为 △ABC 的内心`。
-     *
-     * 与角平分线同一个"到边的距离"家族：内心 ⇔ 到**三条边等距**。这条义务与 `angleBisector`
-     * 一起把"三角形的心"这一类里最常用的两个接上了；`旁心` / `重心` / `垂心` 仍然没有判据
-     * （旁心在三角形外面，是**另一个**判定 —— 见 `UNSUPPORTED_FAMILIES` 里的那句理由）。
-     */
+    /** 内心：`O 是 / 为 △ABC 的内心`：与角平分线同一个"到边的距离"家族：内心 ⇔ 到三条边等距。 */
     pattern: new RegExp(`(?:点\\s*)?(${POINT_NAME})\\s*(?:是|为)\\s*△?\\s*(${POINT_NAME})(${POINT_NAME})(${POINT_NAME})\\s*的\\s*内心`, "g"),
     read: (m) => ({ kind: "incenter", targets: [m[1]!, m[2]!, m[3]!, m[4]!].map(canonicalPointName) })
   },
   {
-    /**
-     * **重心 / 垂心 / 旁心**（2026-10-20）：`O 是 △ABC 的重心` 等三种写法。
-     *
-     * 三种心共用一个句型，`read` 里按词分流 —— 它们的**判据各不相同**（顶点平均 / 三条高线 /
-     * 三个旁心之一），但"这句话长什么样"是同一件事，拆成三条正则只会让某天它们漂开。
-     */
+    /** 重心 / 垂心 / 旁心：`O 是 △ABC 的重心` 等三种写法。 */
     pattern: new RegExp(`(?:点\\s*)?(${POINT_NAME})\\s*(?:是|为)\\s*△?\\s*(${POINT_NAME})(${POINT_NAME})(${POINT_NAME})\\s*的\\s*(重心|垂心|旁心)`, "g"),
     read: (m) => ({
       kind: m[5] === "重心" ? "centroid" : m[5] === "垂心" ? "orthocenter" : "excenter",
@@ -561,13 +437,7 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     })
   },
   {
-    /**
-     * **外心**（2026-10-20）：`O 是 / 为 △ABC 的外心` ⇔ 到三个顶点等距。
-     *
-     * **只认"明写点名"的这一种语序**：`则点O为该三角形的外心` 那种**指代**写法不读 ——
-     * 那是外心救援自己的题面，读它会把救援的复核从 `passed` 打成 `unverified`
-     *（第十三批记下的同一条教训：触发词 / 读取器都不要伸手到救援路径里）。
-     */
+    /** 外心：`O 是 / 为 △ABC 的外心` ⇔ 到三个顶点等距。 */
     pattern: new RegExp(`(?:点\\s*)?(${POINT_NAME})\\s*(?:是|为)\\s*△?\\s*(${POINT_NAME})(${POINT_NAME})(${POINT_NAME})\\s*的\\s*外心`, "g"),
     read: (m) => ({ kind: "circumcenter", targets: [m[1]!, m[2]!, m[3]!, m[4]!].map(canonicalPointName) })
   },
@@ -671,8 +541,8 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
   },
   {
     /**
-     * **`AC 与 BC 垂直` / `AB 与 CD 平行`**（2026-10-20 探针，联考 `joint-19` 那一类）：
-     * 文字写法把"与"放在两个线段之间、判断词放在最后。与 `AC⊥BC` 是**同一条判据**，
+ * `AC 与 BC 垂直` / `AB 与 CD 平行`：
+ * 文字写法把"与"放在两个线段之间、判断词放在最后。与 `AC⊥BC` 是同一条判据，
      * 只是词序不同 —— 不另造判据，只补读取器。
      */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*(?:与|和)\\s*(${SEGMENT_NAME})\\s*(?:互相)?(垂直|平行)`, "g"),

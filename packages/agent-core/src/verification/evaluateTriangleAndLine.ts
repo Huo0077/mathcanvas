@@ -39,7 +39,7 @@ export function evaluateTriangleAndLineObligation(
   const numeric = item.value
   if (item.kind === "circumcenter") {
     /**
-     * **外心**（2026-10-20）：到**三个顶点**等距。残余取"最远减最近" ——
+ * 外心：到三个顶点等距。残余取"最远减最近" ——
      * 一个数就说清了，失败文案也自然（`|OA|`、`|OB|`、`|OC|` 三个数摆出来）。
      */
     if (item.targets.length !== 4) return null
@@ -54,13 +54,7 @@ export function evaluateTriangleAndLineObligation(
     }
   }
   if (item.kind === "centroid" || item.kind === "orthocenter" || item.kind === "excenter") {
-    /**
-     * **重心 / 垂心 / 旁心**（2026-10-20）：`targets = [O, A, B, C]`，三个心的判据各不相同。
-     *
-     * 三个都要"从最终坐标自己算"，而且**必须与另外两个分得开**（用例里每个心都拿别的心的位置
-     * 试过）：直角三角形里 `(2,2)` 是内心、`(12,12)` 是 `A`-旁心、`(2, 2)` 还可能落在重心附近 ——
-     * 判据混起来就等于没判。
-     */
+    /** 重心 / 垂心 / 旁心：`targets = [O, A, B, C]`，三个心的判据各不相同。 */
     if (item.targets.length !== 4) return null
     const [o, a, b, c] = [at(0), at(1), at(2), at(3)]
     if (item.kind === "centroid") {
@@ -122,7 +116,7 @@ export function evaluateTriangleAndLineObligation(
   }
   if (item.kind === "incenter") {
     /**
-     * **内心**（2026-10-20）：在三角形所在平面内且到**三条边**（线段）等距。
+ * 内心：在三角形所在平面内且到三条边（线段）等距。
      */
     if (item.targets.length !== 4) return null
     const [center, a, b, c] = [at(0), at(1), at(2), at(3)]
@@ -141,17 +135,7 @@ export function evaluateTriangleAndLineObligation(
     }
   }
   if (item.kind === "angleBisector") {
-    /**
-     * **角平分线**（2026-10-20）：`targets = [D, A, B, C]`，`A` 是顶点、`AD` 是那条平分线。
-     *
-     * 判两件事，**必须一起判**：
-     * 1. `∠BAD = ∠DAC` —— 两个角相等；
-     * 2. `∠BAD + ∠DAC = ∠BAC` —— `D` 在角**内部**。
-     *
-     * 只判第 1 条的话，`D` 落在平分线的**反方向**上时两个角同样相等（`A(0,0)、B(4,0)、
-     * C(0,4)、D(-2,-2)` ⇒ 两个 135°，而 `∠BAC` 只有 90°），可那条射线根本不在角里 ——
-     * 那就把一句"平分这个角"读成了"在这条直线上"。残余取两者较大者。
-     */
+    /** 角平分线：`targets = [D, A, B, C]`，`A` 是顶点、`AD` 是那条平分线。 */
     if (item.targets.length !== 4) return null
     const point = at(0)
     const vertex = at(1)
@@ -191,13 +175,7 @@ export function evaluateTriangleAndLineObligation(
     if (firstDegrees === null || secondDegrees === null) return null
     return { actual: secondDegrees, expected: firstDegrees, tolerance: ANGLE_TOLERANCE_DEGREES }
   }
-  /**
-   * **面积**（Task 11，2026-10-12）：三个点名 ⇒ 三角形面积 = ½·|AB × AC|，**从最终坐标自己算**。
-   *
-   * 与角那一条同一条纪律：不读构造过程留下的量 —— 否则"造出来的面积"与"量出来的面积"
-   * 是同一份数据，"只满足正弦定理而不核面积的图是错误图"（调研 §2.1）就永远抓不到。
-   * 三点共线时面积是 0：那是**合法读数**（不是"算不出"），所以照实返回。
-   */
+  /** 面积：三个点名 ⇒ 三角形面积 = ½·|AB × AC|，从最终坐标自己算。 */
   if (item.kind === "collinear") {
     if (item.coordinate !== undefined) {
       if (vertices.length !== 2) return null
@@ -295,13 +273,8 @@ export function evaluateTriangleAndLineObligation(
     return { actual: area, expected: numeric, tolerance }
   }
   /**
-   * **线面角**（Task 13 边界：斜棱柱的明说倾角，2026-10-14）。
-   *
-   * 判据**自己从最终坐标算**：线方向 `v` 与平面法向 `n` 满足 `sin(线面角) = |v·n| / (|v||n|)` ——
-   * 不读构造过程留下的量（那是"读得懂但没人核"的反面：这条角的判据只有这一处）。
-   *
-   * `targets` 的前两个是线段、其余是平面（与 `planePerpendicular` 同一条约定，`planeLengths` 同义）。
-   * 线段退化为一点、平面三点共线（法向为 0）时返回 `null`：如实"未核验"，而不是把 0/0 报成一个角。
+   * 线面角：判据自己从最终坐标算：线方向 `v` 与平面法向 `n` 满足 `sin(线面角) = |v·n| / (|v||n|)`
+   * ——不读构造过程留下的量（那是"读得懂但没人核"的反面：这条角的判据只有这一处）。
    */
   if (item.kind === "linePlaneAngle") {
     if (numeric === undefined) return null
@@ -317,13 +290,8 @@ export function evaluateTriangleAndLineObligation(
     return { actual: degrees, expected: numeric, tolerance: ANGLE_TOLERANCE_DEGREES }
   }
   /**
-   * **函数与直线的交点个数**（Task 15 的边界，2026-10-14）。
-   *
-   * 判据数的是**图上那条曲线**与题面那条直线的交点（`functionLineRoots`：代数路径给精确根、
-   * 数值路径带 `complete`），不读构造过程留下的量 —— 与函数值、切线那两条同一条纪律。
-   *
-   * **`complete === false` ⇒ 未核验，不是 failed**：数值路径自己说"这个个数不能当个数用"
-   * （分辨不出的近重根）时，报"个数不对"就是拿一个算不准的量去指责用户。
+   * 函数与直线的交点个数：判据数的是图上那条曲线与题面那条直线的交点（`functionLineRoots`：代数路径给精确根、数值路径带
+   * `complete`），不读构造过程留下的量 —— 与函数值、切线那两条同一条纪律。
    */
   if (item.kind === "lineEquation") {
     const stated = item.line

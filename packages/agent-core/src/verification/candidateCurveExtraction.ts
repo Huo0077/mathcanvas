@@ -13,17 +13,7 @@ import {
   type FigureCircle
 } from "./verificationTypes"
 
-/**
- * **候选图里那条唯一的、新画出来的圆锥曲线**（V0c）。
- *
- * 与多面体那条同一条纪律：**恰好一个**才谈得上"题面说的就是它"。多一条就说不清
- * 判的是哪一条，宁可返回 `null`（报告里表现为"未核验"，而不是"通过"）。
- *
- * ⚠️ **这段注释原先写着"只认 `ellipse`：`hyperbola` / `parabola` 的题面写法与判据都还没做"** ——
- * 那句话早就过期了：解析器（`diagramObligations.ts:218-224`、`:231-237`）读得出三类，
- * 下面三个分支与 `calculate` 里的 `conicAxes`（本文件 `:389`、`:400`）也都按类判。
- * 留着它会让下一个人以为"双曲线只是没做"，而实际上它**判得比注释说的多**（2026-10-12 更正）。
- */
+/** 候选图里那条唯一的、新画出来的圆锥曲线（V0c）：与多面体那条同一条纪律：恰好一个才谈得上"题面说的就是它"。 */
 export interface CandidateConicEntry {
   id: string
   label?: string
@@ -333,28 +323,7 @@ export function selectStatedCurve(item: DiagramObligation, curves: readonly Figu
 /** 采样点数。判的是**函数值**，不是字符串。 */
 export const CURVE_SAMPLES = 9
 
-/**
- * **两条曲线在"共同有定义"的采样点上的最大函数值差**。
- *
- * ## 为什么是采样，而不是字符串比较、也不是我自己化简
- *
- * 题面写 `x³ − 3x`、图元里存 `x^3-3*x` —— **同一条曲线、两种写法**。字符串比会把它们判成
- * "不是这条函数"；而"先化简再比"要我另写一套化简，判据就变成"我的化简对不对"了。
- *
- * ## 边界的第二条：有一侧没定义就**跳过**（Task 15）
- *
- * 原先这里遇到非有限值就整条返 `null`（⇒ 落"未核验"），于是 `1/x` 这种题面永远只能得到
- * 一句"尚未被可靠解析"。可是"断点在哪、有几段"是**另一个问题**，由 `functionGraphEvidence`
- * 的断点集合单独判（`calculate` 的 `functionGraph` 分支）。两件事混在一起时，
- * 用户既不知道曲线对不对，也不知道断点对不对。
- *
- * ## 边界（如实写在这里，不含糊）
- *
- * 采样等价**不是**符号证明 —— 两个不同的表达式恰好在 9 个点上取值相同是可能的。
- * 对高中阶段的有理 / 三角曲线，9 个点足以把"少一项""系数写错"这类错分开；
- * 但它证明的是"**在这 9 个点上没发现差异**"，不是"处处相同" —— 所以这条判据的证据等级
- * 只能是 `plot-only`，它不许被读成"这条函数已经被证明了"。
- */
+/** 两条曲线在"共同有定义"的采样点上的最大函数值差：题面写 `x³ − 3x`、图元里存 `x^3-3*x` —— 同一条曲线、两种写法。 */
 export function curveGapAcrossBreaks(stated: string, drawn: FigureFunction): { worst: number; maxAbsY: number } | null {
   try {
     const expected = compileExpression(stated)
@@ -390,18 +359,7 @@ export function curveGapAcrossBreaks(stated: string, drawn: FigureFunction): { w
   }
 }
 
-/**
- * **核验器自己算的导数**（中心差分）。
- *
- * ## 为什么不用内核那个
- *
- * 内核重算切线时会把 `slope` **写进图元**。若判据去读那个数，就是在拿系统自证：
- * 无论切点画在哪、斜率算成什么，图元里的数都会"符合"它自己。所以这里独立地
- * 从**表达式**出发数值求导 —— 与内核那条符号路径是两套实现，能互相证伪。
- *
- * 步长取 `1e-5 · max(1, |x|)`：对三次函数，中心差分的截断误差在这个步长下约 `1e-10`，
- * 远小于判据容差；而太小会让浮点相消吃掉全部有效位。
- */
+/** 核验器自己算的导数（中心差分）：内核重算切线时会把 `slope` 写进图元。 */
 export function derivativeAt(source: { expression: string }, x: number): number | null {
   const sym = evaluateSymbolicDerivative(source.expression, x)
   return sym.ok ? sym.value : null

@@ -15,33 +15,7 @@ import {
   type RectangleSpec
 } from "./rectangleFold"
 
-/**
- * **矩形对角线折叠题：从题面到计划 / 澄清**（A3 接线第一步，2026-10-26）。
- *
- * 这一层把 `readRectangleFold` 读到的题设变成**真实的动作计划**：
- *
- * 1. `solid.create_face` 建**不动的那一片**（折痕 + 另一个环上点）；
- * 2. `solid.fold` 建**折片**并把它折起来 —— 折前坐标**显式给出**（不依赖文档里先有那个点），
- *    折角来自题面明确的角或"两平面垂直"这条确定的 90°。
- *
- * ## 为什么计划里没有"折前 B"
- *
- * 折前 B 只在这道题的定义里存在一次：折片坐标由 `vertices` 给出，文档里不需要先建一个 B 点。
- * 折后点用 `uniqueFoldDisplayName` 生成一个**题面没有占用**的名字（用户案例是 `B′`）——
- * 内部状态仍由 `namedFold` 的 `B@s0`/`B@s1` 区分。
- *
- * ## 什么时候**不**出计划
- *
- * - 折角未知（既没给角、也没给"两平面垂直"）⇒ `clarification`，问折角；
- * - **目标被确定性否定**（用户案例 `BD⊥AC` 的残差是 12）⇒ `answer`，
- *   按子问交付结论、理由和距离；未核验目标单独披露，**不产出证明草稿**。
- *
- * ## 这一层**不**做什么
- *
- * 不把题设条件回代到候选文档 —— 折前条件（矩形、边长）要在**折前状态**核验，
- * 而现有的 `verifyDiagramObligations` 是"最终文档 + 单一状态"的。那一步（状态感知核验）
- * 尚未接线；`verifyRectangleFold` 已能对两份点表逐条核验，见 `rectangleFold.ts`。
- */
+/** 矩形对角线折叠题：从题面到计划 / 澄清：这一层把 `readRectangleFold` 读到的题设变成真实的动作计划。 */
 
 export interface PerpendicularGoalFinding {
   kind: "perpendicular"
@@ -291,22 +265,8 @@ function foldPlanOf(spec: RectangleSpec, geometry: RectangleFoldGeometry, disclo
  * 5. 其余 ⇒ `plan`（动作链可交给 `compilePlan`）。
  */
 /**
- * **折角没写、但题面给了一条"折后某段长度"**（2026-10-27，§9 第 4 条的前半）。
- *
- * 卷面上这一族很常见：`沿对角线 AC 把 △ABC 折起，使 BD=3，求折角` —— 折角没给，
- * 但折后那个点的位置随折角连续变化，一条长度条件把它**唯一确定**。
- * 旧实现一律回"请补充折角"（探针实测），等于把一道有唯一解的题判成条件不足。
- *
- * ## 只认"使 …=n"
- *
- * 条件是**折后**的，`使` 这个词是它区别于题设区条件的标记。`使 BD=3` 与 `使 B′D=3` 都收：
- * 折起句之后写的 `BD` 指折后的那条（折前 `|BD|` 由边长唯一确定，与题面矛盾时求解会如实报"解不出"）。
- *
- * ## 数值求解与失败方式
- *
- * 折角 `θ ∈ [0°, 180°]` 扫一遍（0.1° 步长）+ 二分收敛；**只接受恰好一个解**：
- * 没有解就说清"解不出 + 能到达的范围"，有两个以上的解就说清"不止一个"并列出候选
- * —— 挑一个等于替题面改题。
+ * 折角没写、但题面给了一条"折后某段长度"：卷面上这一族很常见：`沿对角线 AC 把 △ABC 折起，使 BD=3，求折角` —— 折角没给，
+ * 但折后那个点的位置随折角连续变化，一条长度条件把它唯一确定。
  */
 interface FoldDistanceConstraint {
   segment: [string, string]
@@ -433,19 +393,8 @@ export function solveRectangleFoldAngle(prompt: string, spec: RectangleSpec): Fo
 }
 
 /**
- * **连续两次折起**（2026-10-27，§9 第 4 条后半）。
- *
- * 题面：`矩形 ABCD 中，AB=4，BC=2，先沿对角线 AC 把 △ABC 折起 90° 至 △AB′C，
- * 再沿 B′C 把 △AB′C 折起 30° 至 △A′B′C。`
- *
- * 与单折的差别**只有状态**：第二笔折的是**第一笔折后的那张面**，所以它的点名可以是折后名（`B′`）。
- * 其余口径与单折一致：两笔都要明确的折角、逐步自检（折痕不动 / 刚体 / 角度）、
- * 目标按折前 / 最终状态回代（带改名表）。
- *
- * ## 为什么不去"只画一笔"
- *
- * 少画一笔的图看起来完全正常，核验还可能是 `passed`（探针实测）。所以这里一旦某一步读不全，
- * 就**不出计划**：第二笔读不出、缺折角、点名在第一步之后的点表里不存在 —— 三族各自说清。
+ * 连续两次折起：题面：`矩形 ABCD 中，AB=4，BC=2，先沿对角线 AC 把 △ABC 折起 90° 至 △AB′C，再沿 B′C 把
+ * △AB′C 折起 30° 至 △A′B′C。
  */
 export function solveRectangleFoldChain(prompt: string, options: { branch?: 1 | -1 } = {}): RectangleFoldSolution {
   const read = readRectangleFoldCore(prompt)
@@ -652,28 +601,14 @@ function chainPlanOf(
 }
 
 export function solveRectangleFold(prompt: string, options: { branch?: 1 | -1; apexAs?: string } = {}): RectangleFoldSolution {
-  /**
-   * **题面里有第二笔折起 ⇒ 走链式这条路**（2026-10-27，§9 第 4 条后半）。
-   *
-   * 单折入口（`readRectangleFold`）对多笔题面是**明确拒绝**的（它以前会静默只折第一笔）。
-   * 这里先把"两笔"这种情形分流出去，链式入口会把两笔都画出来；第二笔读不出、缺折角、
-   * 点名不存在时，链式入口自己会给出澄清或拒绝 —— 都不会退化成"只画一笔"。
-   */
+  /** 题面里有第二笔折起 ⇒ 走链式这条路：单折入口（`readRectangleFold`）对多笔题面是明确拒绝的（它以前会静默只折第一笔）。 */
   if (readNamedFolds(prompt).length > 1) return solveRectangleFoldChain(prompt, options)
   const read = readRectangleFold(prompt)
   if (read.status === "none") return { status: "none" }
   if (read.status === "unsupported") return read
   const spec = read.spec
   const built = buildRectangleFold(spec, options.branch === undefined ? {} : { branch: options.branch })
-  /**
-   * **折角未知 ⇒ 先试着从"折后某段长度"解出来**（2026-10-27）。
-   *
-   * 三种结局分开处理（fail-closed）：
-   * - 恰好一个解 ⇒ 用解出的角重建几何，并把这个角**写进计划的目标句**（"由「使 BD=3」解出"）；
-   * - 一个解都没有 / 有多个解 ⇒ 沿用 `needs_fold_angle` 这条终态，但问题正文换成
-   *   求解给出的具体理由（能到达的范围 / 候选角）；
-   * - 题面里根本没有这条条件 ⇒ 与以前一字不变（问折角）。
-   */
+  /** 折角未知 ⇒ 先试着从"折后某段长度"解出来：三种结局分开处理（fail-closed）。 */
   const solvedAngle: { geometry: RectangleFoldGeometry; disclosure?: string; apexName?: string } | { questions: string[] } | null = (() => {
     if (built.status !== "needs_angle") return null
     const solved = solveRectangleFoldAngle(prompt, spec)

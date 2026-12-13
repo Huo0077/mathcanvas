@@ -2,19 +2,10 @@ import type { DocumentHandle, RunId, ToolResult, VerificationReport } from "./co
 import type { RepairScopeDirective } from "./repairProgress"
 
 /**
- * **运行账本**（Task 2.1，设计规格 §9.1）。
- *
- * 计划原文："`RunLedger` transitions exactly through
- * `created → preflight → observing → planning → compiling → validating → awaiting_confirmation → committing → completed`,
- * or an explicit waiting/failed/cancelled/interrupted terminal path."
- *
- * 为什么要有这张显式的表，而不是散在各处的 `if`：
- * - 每条合法边都有单测，非法边**返回允许的下一步**而不是抛异常 —— 出错时能直接告诉调用方"你现在只能走这些"，
- *   而不是让它在别处炸；
- * - `waiting` 是**显式**状态：等用户补充信息（澄清）与等用户确认草稿是两件不同的事
- *   （`awaiting_confirmation` 专指后者），把它们混起来会让"用户还没确认"与"用户还没回答"分不开；
- * - 事件**只在活跃状态下累积**：已结束的运行再来一条事件，说明有迟到的模型响应或 worker 结果想写进来 ——
- *   这正是计划 Step 5 要挡的东西（"discard late events unless commit status is queried by idempotency key"）。
+ * 运行账本：计划原文："`RunLedger` transitions exactly through`created → preflight →
+ * observing → planning → compiling → validating → awaiting_confirmation →
+ * committing → completed`,or an explicit
+ * waiting/failed/cancelled/interrupted terminal path.
  */
 
 export type RunPhase =
@@ -67,17 +58,7 @@ const TRANSITIONS: Record<RunPhase, readonly RunPhase[]> = {
    * 用户看到一条空的助手消息且**无处可答**。是 `agentRunner` 的用例抓出来的。
    */
   answering: ["completed", "waiting", "failed", "cancelled", "interrupted"],
-  /**
-   * `compiling → planning` 是**编译阶段那次一次性修复的返程边**（Agent DSL 切片 Task 4）。
-   *
-   * 六层编译拒绝一份计划时，编译器会给出修复请求（只带 `code`/`path`/`allowedChanges`）。
-   * 把请求交回模型就是**重新规划一次**：这一次尝试既不是编译也不是失败，
-   * 所以账本必须能说出"这是同一份运行里的第二次规划"。没有这条边，那次修复只能
-   * 落在 `compiling` 里（一个说不清正在发生什么的相位）或者干脆不发生。
-   *
-   * 它**不削弱**任何既有拒绝：`compiling → validating` 仍不可跳过，
-   * 而"只修一次"由协调器的 `MAX_REPAIR_ATTEMPTS` 计数守住 —— 状态机只管"这一步是什么"。
-   */
+  /** `compiling → planning` 是编译阶段那次一次性修复的返程边。 */
   compiling: ["validating", "planning", "failed", "cancelled", "interrupted"],
   validating: ["awaiting_confirmation", "compiling", "planning", "failed", "cancelled", "interrupted"],
   awaiting_confirmation: ["committing", "compiling", "cancelled", "failed", "interrupted"],
@@ -93,13 +74,7 @@ export function nextPhases(phase: RunPhase): readonly RunPhase[] {
   return TRANSITIONS[phase]
 }
 
-/**
- * 每条事件都必须携带的标识。计划 Step 4 逐字列出：
- * "Store `runId`, `promptMessageId`, `requestId`, `attemptId`, `toolCallId`, `draftVersion`, and current document handle on every event."
- *
- * 全部**必填**（`string | null` 而不是可选）：可选字段在实现里会被忘填，
- * 而"这条事件属于哪次尝试"正是排障时唯一能用的线索。
- */
+/** 每条事件都必须携带的标识。 */
 export interface RunEventIds {
   runId: RunId
   promptMessageId: string
@@ -119,30 +94,15 @@ export interface RunEvent extends RunEventIds {
   from: RunPhase
   detail: string
   /**
-   * **这次运行是在哪几个版本下跑的**（Phase 6 / Task 6.1）。
-   *
-   * 计划原话："每次运行记录 prompt version、tool registry revision、action schema revision、
-   * provider capability revision."
-   *
-   * 为什么挂在**每一条**事件上、而不是只在第一条：事件会被单独导出、单独贴进缺陷报告，
-   * 而"这条读数是在哪版提示词/哪版工具目录下产生的"正是判断"能不能复现"的第一个问题。
-   * 只在首条记录，等于要求读者先去翻第一条。
+   * 这次运行是在哪几个版本下跑的：计划原话："每次运行记录 prompt version、tool registry revision、action
+   * schema revision、provider capability revision.
    */
   revisions: RunRevisions
 }
 
 /**
- * **一次工具调用的痕迹**（Phase 6 / Task 6.1 第二条）。
- *
- * 计划原话："每个 tool call 记录输入摘要、结果摘要、diff、verification、draft version 和耗时."
- *
- * 三条纪律：
- * 1. **全部有界**：摘要有长度上限（见 `boundTrace`）。无界的日志会在真实运行里把内存和
- *    界面一起拖垮，而"日志太长"通常会以"把日志关掉"收场。
- * 2. **绝不写密钥、推理过程与完整候选文档**：这里只有摘要、状态与计数；
- *    `verification` 只带**状态与检查条数**，不带整份报告正文。
- * 3. **失败也要有痕迹**：`status` 是 `ToolResult["status"]`，
- *    所以"工具报错了"与"工具成功了"在同一列里可区分，而不是只能靠"没有记录"推断。
+ * 一次工具调用的痕迹：计划原话："每个 tool call 记录输入摘要、结果摘要、diff、verification、draft version
+ * 和耗时.
  */
 export interface ToolCallTrace {
   toolCallId: string
@@ -165,33 +125,15 @@ export interface ToolCallTrace {
 export const MAX_TRACE_SUMMARY = 240
 export const MAX_TRACE_IDS = 8
 
-/**
- * **这次运行是在哪几个版本下跑的**（Phase 6 / Task 6.1 第一条）。
- *
- * 四个字段对应计划点名的四样东西，取值都来自**已经存在的**常量，
- * 而不是在这里新造一份版本号（新造一份就是第二处真源）：
- * - `promptVersion` ← `apps/web/src/agent/systemPrompt.ts` 的 `SYSTEM_PROMPT_VERSION`（由 app 侧传入）；
- * - `toolRegistryRevision` ← `toolRegistry.ts` 的 `TOOL_REGISTRY_REVISION`；
- * - `actionSchemaRevision` ← `contracts.ts` 的 `PLAN_SCHEMA_VERSION`（动作信封的 schema 版本）；
- * - `providerCapabilityRevision` ← `RunContext.capabilityRevision`（调用方已经带着它）。
- *
- * `undefined` 表示**调用方没有接线**：那时如实留空，而不是编一个版本号 ——
- * 一个假版本号会让"这份读数能不能复现"变成一句无法回答的话。
- */
+/** 这次运行是在哪几个版本下跑的：四个字段对应计划点名的四样东西，取值都来自已经存在的常量，而不是在这里新造一份版本号（新造一份就是第二处真源）。 */
 export interface RunRevisions {
   promptVersion: string
   toolRegistryRevision: string
   actionSchemaRevision: string
   providerCapabilityRevision: string
   /**
-   * **这一轮运行是在哪组 feature flag 下跑的**（计划 N4：「flag 状态进入 trace/benchmark 记录」）。
-   *
-   * 为什么它属于 `RunRevisions` 而不是别处：这一节回答的就是"这次运行是在什么条件下发生的" ——
-   * 而**开关状态与版本号是同一种事后对账信息**。少了它，"这份 trace / 读数是在哪组开关下取的"
-   * 就**答不出来**，同一个 runId 在开关前后会有两种截然不同的含义。
-   *
-   * `undefined` = **调用方没有接线**，如实留空 —— 与本节其余字段同一条纪律：
-   * 编一个"全关"上去，就等于把"没接线"说成"确认过是关的"。
+   * 这一轮运行是在哪组 feature flag 下跑的：为什么它属于 `RunRevisions`
+   * 而不是别处：这一节回答的就是"这次运行是在什么条件下发生的" ——而开关状态与版本号是同一种事后对账信息。
    */
   nextPhaseFlags?: RunNextPhaseFlags
 }
@@ -229,13 +171,8 @@ export interface RunLedger {
   /** 只记录不换状态（例如"工具返回了一条诊断"）。终态之后返回 null 并丢弃。 */
   record(detail: string, ids?: Partial<RunEventIds>): RunEvent | null
   /**
-   * **记一次工具调用的痕迹**（Phase 6 / Task 6.1 第二条）。
-   *
-   * 与 `record` 分开，是因为两者的**消费者不同**：`record` 是人读的一句话，
-   * 而这条是"事后能重放这次运行"的结构化记录。塞进 `detail` 字符串里会立刻丢掉结构，
-   * 而结构化正是它存在的理由（评测与缺陷报告要按 `toolId` / `status` 聚合）。
-   *
-   * 与 `record` 同一条纪律：**终态之后不再追加** —— 迟到的工具结果不许写进一份已结束的账本。
+   * 记一次工具调用的痕迹：与 `record` 分开，是因为两者的消费者不同：`record` 是人读的一句话，
+   * 而这条是"事后能重放这次运行"的结构化记录。
    */
   recordToolTrace(trace: ToolCallTrace): ToolCallTrace | null
   /** 这次运行已经记下的工具痕迹（按记录顺序）。 */

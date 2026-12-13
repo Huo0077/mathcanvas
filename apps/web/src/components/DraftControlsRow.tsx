@@ -5,10 +5,7 @@ import type { GeometryEditRequest } from "../draftEditing"
 
 /**
  * 2D 绘图命令区的状态契约。状态与落点逻辑留在 `DrawingViewport`（它需要 SVG 的实时矩形来解析指针），
- * 但渲染位置由外层决定——目前渲染在**图纸之外**的工具栏上。
- *
- * 为什么不能在图纸里：图纸外层带 CSS `zoom`（适应窗口 / 用户缩放），控件一起缩放会变大并与画布内容重叠，
- * 这正是 2026-09-16 用户反馈的"画布内容十分混乱"。
+ * 但渲染位置由外层决定——目前渲染在图纸之外的工具栏上。
  */
 export interface DraftControls {
   constraint: DraftConstraint

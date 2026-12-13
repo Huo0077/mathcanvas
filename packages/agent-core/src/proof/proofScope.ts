@@ -5,43 +5,7 @@ import { buildObligationIR } from "../obligationIR"
 import type { ReadProofGoalResult } from "./proofGoalReader"
 import type { PremiseBridgeResult } from "./proofPremiseBridge"
 
-/**
- * **这一次到底证了什么**（计划 `Task 17｜Lean 原题前提与受限引理分级`）。
- *
- * ## 为什么必须有这一层
- *
- * 适配器里那四条模板证的都是**受限引理**：一个结论 + 它自己那两条前提。而一道题还有
- * 别的必要条件（底面形状、点在边上、`P` 在面外、给定的角与长度…），那些条件**一个字都没进命题**。
- * 于是"后端验过了"只说明**模板定理成立** —— 它离"这道题证完了"还差一整段。
- * 只靠文案自觉是挡不住的（写文案的人会顺手写一句"已验证"），所以这里把它变成**结构化字段**。
- *
- * ## 四档分类（每一条原题条件都要落在其中一档）
- *
- * - `formalized`：它是**命题的假设**（模板真的用了它）；
- * - `dischargedByNamedDerivation`：命题不用它当假设，因为一条**点名定理**从它一步推了出来
- *  （例如由「线 ⊥ 面」用性质定理推出「线 ⊥ 面内那条线」）—— 那一步的名字必须写出来，
- *   与 `pythagorean` 同一条纪律：推断要看得见，不许别名掉；
- * - `figureAssumption`：它**不是**命题的一部分，只是**图上这一个实例**恰好满足
- *  （核验器能在候选图上量它）。**实例成立不等于普遍成立** —— 它属于"这一版的图"，
- *   不属于"这道题的命题"；
- * - `notRepresented`：连题设都没读出来（句型表没有它 / 落进了 `unverified`）⇒ 它对命题零贡献。
- *
- * ## 结局只有三个，而且**默认是受限引理**
- *
- * `whole_problem` 需要调用方**显式交出一份"这就是整道题"的命题产物声明**
- *（`wholeProblemProposition`）**并且**逐条条件都进了命题、没有未解析的题面、没有凭空前提、
- * 后端**真的验过**。今天**没有任何产品调用方给得出这份声明** —— 本仓还没有一份完整原题的
- * Lean 命题产物，所以产品路径上这一档不可达（这正是计划那句"没有新的完整原题 Lean 命题产物，
- * 不勾 whole_problem"的代码形态）。
- *
- * `unsupported` 给两种情形：**这一类没有模板**（读目标时就拒绝）与**前提指不出出处**
- *（前提桥说 `invented` 非空）。两种都**不跑**后端。
- *
- * ## 不把函数采样、实例图或 `sorry` 当证明
- *
- * 判据只看 `backendVerified`（它由适配器的判据给出：`sorryAx`、表外公理、缺报告都会被拒）。
- * 这一层**不自己判**证明成没成，也不接受任何"看起来像"的证据。
- */
+/** 这一次到底证了什么：适配器里那四条模板证的都是受限引理：一个结论 + 它自己那两条前提。 */
 
 export type OriginalConditionScope = "formalized" | "dischargedByNamedDerivation" | "figureAssumption" | "notRepresented"
 

@@ -6,35 +6,14 @@ import type { DiagramVerificationReport } from "./diagramVerification"
 import type { CertificateBinding, DrawingCertificateResult } from "./verification/drawingCertificate"
 import { runAcceptance, type AcceptanceDocument } from "./verification/taskAcceptance"
 
-/**
- * **把协调器的 `CommitterPort` 接到 G0.5 的 `DraftStore` + `HostBridge`**（Task 2.4 的接线）。
- *
- * 这是整条链上**唯一**能写文档的地方，所以它必须满足三条：
- *
- * 1. **暂存只产生隔离草稿**：`stage` 走 `DraftStore.create` + `DraftStore.stage`，
- *    真文档一个字节都不动。
- * 2. **提交必须带用户同意**：`commit` 委托给 `HostBridge.commit`，而 `HostBridge` 会检查
- *    同意记录（一次性、绑定预览哈希、会过期、绑定 runId）并做 Compare-and-Swap。
- *    **这里不复制那套判断** —— 复制就是把安全边界摊成两份，必然分叉。
- * 3. **失败如实上报**：`stage` 的原因码原样映射（`stale_draft_version` 与手工编辑后的
- *    `stale_source` 是两回事，不能合并），`commit` 的拒绝原因也原样带出。
- *
- * ## 为什么适配器要有记忆（`draftForRun`）
- *
- * 协调器按"运行"工作（`stage` 一次、`commit` 一次），而 `HostBridge.commit` 要的是
- * **草稿 id**。两者的对应关系只有这里知道，所以适配器记住"这次运行用的是哪个草稿"。
- * 记不住的话第二次阶段调用会新建一个草稿，`commit` 就会提交一个用户没看过的预览。
- */
+/** 把协调器的 `CommitterPort` 接到 G0.5 的 `DraftStore` + `HostBridge`。 */
 
 /** 适配器需要的草稿存储面（与 G0.5 的 `DraftStore` 一致，用结构类型避免跨包依赖）。 */
 export interface DraftStoreLike {
   create(base: unknown, baseHandle?: DocumentHandle): { draftId: string; draftVersion: number }
   /**
-   * 第四个参数是**用户原话**（Fix round 1 / C3）：暂存就是编译，而参数审计要看用户说了什么
-   *（普遍证明要保留符号参数、静态示意图可选见证，没说全的尺寸要从原话里读）。可选，因为不是每个调用方都有原话。
-   *
-   * **返回 `Promise`**（方案 3）：编译可以被交给几何 Worker，而 Worker 是异步的。
-   * 这一层本来就是 `async`（`CommitterPort.stage` 返回 `Promise`），所以只是把 `await` 加到调用点。
+   * 第四个参数是用户原话：暂存就是编译，而参数审计要看用户说了什么（普遍证明要保留符号参数、静态示意图可选见证，没说全的尺寸要从原话里读）。可选，
+   * 因为不是每个调用方都有原话。
    */
   stage(draftId: string, actions: readonly unknown[], expectedDraftVersion: number, userMessage?: string, relations?: PlanRelations, obligationIR?: boolean, witnessSearch?: boolean, proofExport?: boolean, normalisations?: PromptNormalisations, options?: { enableCompleteCertificate?: boolean; runId?: string; conversationId?: string; replaceExistingScene?: boolean }): Promise<
     | {
@@ -83,18 +62,7 @@ export interface CommitterAdapterDependencies {
   host: HostBridgeLike
   /** 取**当前**活跃文档的句柄 + 本体。每次调用现取，不用快照（快照会让 CAS 永远通过）。 */
   live(): { handle: DocumentHandle; document: unknown } | null
-  /**
-   * **应用层持有的下一阶段能力开关**（N1 的 `obligationIR` / N2 的 `witnessSearch`；
-   * 裁决 R6 / R11）。
-   *
-   * 为什么必须在这一层注入：协调器那条链（`CommitterPort.stage` → 适配器 →
-   * `DraftStore.stage`）才是**生产的主路**，而编译期开关只有 `DraftStore.stage` 这个入口
-   * 能把它交给编译管线。少了这一项，开关就只对"模型自己调草稿工具"那条路生效 ——
-   * 生产运行里它**永远不生效**，那与"没有开关"在产品上无法区分。
-   *
-   * 类型只取这三个布尔（不是应用层的 `AgentNextPhaseFlags`）：agent-core 不依赖 `apps/web`，
-   * 而这一层真正要的也只是"把开关原样传下去"。可选；不给 = 都不传 = 全关。
-   */
+  /** 应用层持有的下一阶段能力开关：为什么必须在这一层注入：协调器那条链（`CommitterPort. */
   nextPhaseFlags?: { obligationIR?: boolean; witnessSearch?: boolean; proofExport?: boolean }
   enableCompleteCertificate?: boolean
   runId?: string
@@ -125,31 +93,7 @@ export function createCommitterAdapter(dependencies: CommitterAdapterDependencie
       const live = dependencies.live()
       if (!live) return { ok: false, reason: "unsupported" as const, detail: "there is no active document to draft against" }
 
-      /**
-       * 第一次阶段调用建草稿；之后复用同一个 —— 否则 `commit` 会提交一个用户没看过的预览。
-       *
-       * **唯一的例外：这一轮自己换了工作区**（2026-10-11 用户现场）。
-       *
-       * 切工作区在这个应用里**就是换文档**（`switchWorkspace` 换掉 `document`，
-       * 第一次访问某个工作区还会铸一个新的 `metadata.id`），而草稿是**绑定在文档上的**
-       *（`baseHandle`）。于是有一条真实可达的路径：协调器在**每一次**暂存前都会按计划的
-       * 动作族重算目标工作区（`prepareWorkspaceFor`），而**修复轮会换动作族** ——
-       * 于是工作区在两次暂存之间被切走，已经建好的草稿立刻过期，整轮以
-       * `stale_draft: the document was replaced since the draft was created` 收场
-       *（用户现场：1 个动作 → 8 个动作，两次计划要的工作区不同）。
-       *
-       * 这里放宽的判据**只有两条同时成立**才重建：
-       * ①换的是"这一世"（`kind === "epoch"`，即**换了一份文档**，而不是同一份被改过）；
-       * ②**这一轮自己**换的（协调器带来 `runSwitchedWorkspace`）—— 用户导入 / 打开文件
-       *   换的也是"这一世"，但那不是这一轮干的，照旧拒绝。
-       *
-       * 为什么重建在这里是安全的（而"不静默重建"那条纪律仍然成立）：**能走到第二次
-       * `stage`，就说明第一次没有成功** —— 协调器只在暂存失败并拿到修复请求后才会再问一次，
-       * 而预览只有在暂存成功之后才会摆到确认面板上。也就是说这份被丢弃的草稿**从来没有
-       * 给用户看过**，"重建等于把用户看过的预览换掉"那条理由在这里不成立。
-       * 一旦暂存成功、预览进了确认面板，就不会再有 `stage` 调用 —— 那条路走的是 `commit`，
-       * 而它有 `HostBridge` 自己的同意校验与 CAS。
-       */
+      /** 第一次阶段调用建草稿；之后复用同一个 —— 否则 `commit` 会提交一个用户没看过的预览。 */
       if (draftId === null || request.replaceDraft === true) {
         draftId = dependencies.drafts.create(live.document, live.handle).draftId
       }
@@ -170,16 +114,8 @@ export function createCommitterAdapter(dependencies: CommitterAdapterDependencie
       const expectedVersion = preview.ok ? preview.artifact.draftVersion : 1
 
       /**
-       * **编译期开关随暂存一起下去**（R6 / R11 / §3-D）：`DraftStore.stage` 是编译管线唯一的入口，
-       * 而"编译期要不要产出 IR / 要不要在模型坐标不成立时自己搜一组坐标 / 跑完作图要不要顺手证一次"
-       * 都是它那一侧的事。
-       *
-       * 三个都是"缺省 = 关"，所以应用层没注入时这里传 `undefined`（不是 `false`）——
-       * 让 `stage` 那条"没给就不带"的既有语义继续成立（它也决定 Worker 信封上有没有这个字段）。
-       *
-       * **`proofExport` 这一格原先写的是 `undefined`**，注释还写着"由草稿层按它自己的开关做" ——
-       * **那句话是错的**：草稿层没有自己的开关，它收的就是调用方传进来的这个布尔。
-       * 于是"设置里打开形式证明导出"在主路上什么也不会发生（2026-10-10 §3-D 查实）。
+       * 编译期开关随暂存一起下去：`DraftStore.stage` 是编译管线唯一的入口，而"编译期要不要产出 IR /
+       * 要不要在模型坐标不成立时自己搜一组坐标 / 跑完作图要不要顺手证一次"都是它那一侧的事。
        */
       const stageOptions = (dependencies.enableCompleteCertificate === undefined && dependencies.runId === undefined && dependencies.conversationId === undefined && request.selectedScopeId === undefined && request.replaceExistingScene !== true)
         ? undefined
@@ -207,10 +143,8 @@ export function createCommitterAdapter(dependencies: CommitterAdapterDependencie
         // 原因码原样映射：`stale_draft_version`（版本对不上）与 `stale_draft`（基础文档变了）是两回事。
         if (staged.reason === "stale_draft_version") return { ok: false, reason: "stale_draft_version" as const, detail }
         /**
-         * `compile_failed` 带**编译器的那一份**（Agent DSL 切片 Task 4 的接线）：
-         * `repair` 是"允许改哪几处"的唯一真源，`planDiagnostics` 说清卡在哪一层，
-         * `assumptions` 是编译到一半已经替用户定下来的东西。三者都原样转交，
-         * 适配器**不解释、不改写**它们（改写等于在这里造第二份判据）。
+         * `compile_failed` 带编译器的那一份：`repair` 是"允许改哪几处"的唯一真源，`planDiagnostics`
+         * 说清卡在哪一层，`assumptions` 是编译到一半已经替用户定下来的东西。
          */
         if (staged.reason === "compile_failed") {
           return {

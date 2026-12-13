@@ -4,37 +4,7 @@ import { parseDiagramObligations } from "./diagramObligations"
 import { foldPointAboutHinge } from "./foldChain"
 import { readNamedFold, namedFoldSpans, type NamedFoldTransition, type SourceSpan } from "./namedFold"
 
-/**
- * **矩形沿对角线折起**（A3，2026-10-26）。
- *
- * 这一层回答三个问题，**不猜**任何一个：
- *
- * 1. 题面里的矩形是哪四个点、哪两条边给定了长度？
- * 2. 折的是哪条对角线、哪一片跟着动、折角是多少（或**未知**）？
- * 3. 折前 / 折后各自要满足什么？
- *
- * ## 为什么折角不许默认 90°
- *
- * 「沿对角线 AC 把 △ABC 折起」**没有**给出折角。此时折后点在一个圆上（绕折痕旋转），
- * 题目若还要求 `BD` 的长，答案随折角变化 —— 那是**信息不足**，必须问用户
- *（`needs_angle`），而不是挑一个好看的角度算下去。
- *
- * 只有题面**明确**写出「平面 ABC ⊥ 平面 ACD」且这两个平面正好是折痕两侧的平面时，
- * 才采用 90°（`explicit-perpendicular-planes`）；垂直关系说的若不是这两张面，
- * 一律 `unsupported` —— 那说明我们对题面的理解还缺一块。
- *
- * ## 数学（用户案例，2026-10-26）
- *
- * 矩形 ABCD，AB=4，BC=2，沿 AC 折起使平面 ABC ⊥ 平面 ACD：
- *
- * - 折前 A=(0,0,0)、B=(4,0,0)、C=(4,2,0)、D=(0,2,0)；
- * - 折后 B₁=(16/5, 8/5, ±4/√5)；
- * - (B₁−D)·(C−A)=12（所以 **BD⊥AC 不成立**）；
- * - BD²=68/5，BD=2√85/5≈3.68781778291715。
- *
- * 第（1）问因此**不能**被证明：这一层返回的是"在该题设下该命题不成立"的确定性结论，
- * 而不是"再找一组坐标碰运气"。
- */
+/** 矩形沿对角线折起：这一层回答三个问题，不猜任何一个。 */
 
 export interface Vec3 {
   x: number
@@ -204,17 +174,7 @@ export function readRectangleFoldCore(prompt: string): RectangleFoldRead {
     }
     return null
   }
-  /**
-   * **"比例 + 一条边"也要定得出矩形**（2026-10-27，探针 §11.5 缺口②）。
-   *
-   * 卷面上 `AB:BC=2:1，AB=4` 这种写法很常见：比例 + 一条边把另一条边**唯一确定**。
-   * 旧实现只认"逐条给长度"，于是整句被判"缺少边 BC"⇒ 题做不了。
-   *
-   * **只认相邻的一对边**：`segmentRatio` 的两段必须分别落在"a 边"（`ring[0]→ring[1]` 或它的对边）
-   * 与"b 边"（`ring[1]→ring[2]` 或它的对边）上。`AB:CD` 这种写的是**两条对边**之比 ——
-   * 矩形的对边本来相等，那条比例定不出 `BC`，所以仍然说缺失（有反例用例钉住）。
-   * 值的方向按 `segmentRatio` 的约定：`value = |前一段| / |后一段|`。
-   */
+  /** "比例 + 一条边"也要定得出矩形：卷面上 `AB:BC=2:1，AB=4` 这种写法很常见：比例 + 一条边把另一条边唯一确定。 */
   const sideOf = (pair: readonly string[]): 0 | 1 | null => {
     if (pair.length !== 2) return null
     const [first, second] = [canonicalPointName(pair[0]!), canonicalPointName(pair[1]!)]
@@ -326,13 +286,8 @@ export function readRectangleFoldCore(prompt: string): RectangleFoldRead {
 }
 
 /**
- * **单折入口**：读矩形 + 第一笔折起，且要求题面里**只有一笔**折起。
- *
- * 多次折起的题面以前会**静默只折第一笔**（`readNamedFold` 的单折语义），产物少一笔
- * 而核验照旧 `passed`（2026-10-27 探针实测）。现在：
- * - 单折这条路 ⇒ 说清"连续折叠不支持"（宁可不出计划，不出少一笔的图）；
- * - 连续折叠那条路（`solveRectangleFoldChain`）⇒ 直接读 `readRectangleFoldCore` 拿第一笔，
- *   再把第二笔接上去 —— 两笔都画出来，不是少画一笔。
+ * 单折入口：读矩形 + 第一笔折起，且要求题面里只有一笔折起：多次折起的题面以前会静默只折第一笔（`readNamedFold` 的单折语义），
+ * 产物少一笔而核验照旧 `passed`。
  */
 export function readRectangleFold(prompt: string): RectangleFoldRead {
   const rectangle = RECTANGLE_PATTERN.exec(prompt)

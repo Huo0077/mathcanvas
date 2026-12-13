@@ -18,14 +18,8 @@ const isSolidLike = (primitive: PrimitiveSpec) => SOLID_LIKE.includes(primitive.
 const everyIs = (selection: PrimitiveSpec[], predicate: (primitive: PrimitiveSpec) => boolean) => selection.length > 0 && selection.every(predicate)
 
 /**
- * 平面（2D）测量选项。只提供内核 `evaluatePlanarMeasurement` 真能算出来的组合 ——
- * 这里给出的每一个按钮都必须有对应的求值路径，否则就是一个点了没反应的死按钮。
- *
- * 角的顶点约定：`sourceIds` 的第 2 个（下标 1）是顶点，所以提示里写明"按 Shift 选择时先点边上一点"。
- * 距离取"第 3 个点到前两点确定的直线"的垂距。
- *
- * 线类与圆类（含切线 / 动圆）的来源是 2026-09-18 补的：用户口径"由动点引申出来的图元
- * 也需要具有正常图元的基本功能"，而当时平面测量只认点。
+ * 平面（2D）测量选项。只提供内核 `evaluatePlanarMeasurement` 真能算出来的组合
+ * ——这里给出的每一个按钮都必须有对应的求值路径，否则就是一个点了没反应的死按钮。
  */
 function isLineLike2d(primitive: PrimitiveSpec): boolean {
   return ["line", "segment", "ray", "tangent", "normal", "secant"].includes(primitive.type)

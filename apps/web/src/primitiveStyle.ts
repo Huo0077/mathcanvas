@@ -11,7 +11,7 @@ import type { PrimitiveSpec } from "@draw/dsl"
 export const DRAWING_INK = "#2c3e50"
 
 const defaultStrokes: Record<PrimitiveSpec["type"], string> = {
-  // 平面几何的"基本图形"按用户口径定色（2026-09-18 视觉重构）：
+  // 平面几何的"基本图形"按用户口径定色：
   // **直线用深红褐色，圆用板岩蓝**，点用更重的板岩蓝以便在三者里最跳。
   // 其余圆锥曲线 / 函数 / 派生曲线保持各自的冷色族（免得"克制的色彩"变成一片灰）。
   point: "#2f4a68",

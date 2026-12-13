@@ -8,33 +8,8 @@ import {
 } from "./expression"
 
 /**
- * **函数与导数的证据分级**（计划 `Task 15｜函数与导数真题纵向交付`）。
- *
- * ## 这个模块存在的唯一理由
- *
- * 计划原文两句话：**"可由代数或经独立验算的数值根构造切线/交点时才称已核验，
- * '数值图像'与'全区间根数/单调性已证明'分开状态"**，以及
- * **"同一题的数值画图成功不得升级为形式证明"**。
- *
- * 所以每条读数都带两个**互相独立**的字段：
- *
- * - `grade`：这条读数**是怎么来的** ——
- *   `algebraic`（判别式给出的重数结构，不依赖采样分辨率）、
- *   `verified-numeric`（采样定界 + 每个根/切点自己回代）、
- *   `plot-only`（只有采样折线，**不足以**声称任何个数）；
- * - `complete`：**个数能不能当个数用**。为假时 `roots.length` / `tangents.length`
- *   只是"找到的个数"，不是"恰好这么多"。
- *
- * ## 记录的边界（如实写在这里，不含糊）
- *
- * ① `algebraic` 只覆盖**多项式且次数 ≤ 2**：判别式的符号在双精度下判定，
- *    这不是符号计算；次数 ≥ 3 的多项式走数值路径（`verified-numeric`），
- *    因为本仓没有三次及以上的代数根式/重数求解器。
- * ② `complete` 是**数值完备性**，不是形式证明：它由"两个采样分辨率给出的零点个数一致"
- *    与"没有残差降到零附近却不变号的格子"两条合成。它能挡住漏近重根，
- *    但推不出"全区间根数已证明"——后者要有单调性/介值定理的证明，本任务不做。
- * ③ 超出一元显式函数（隐式、分段手写、抽象函数）一律 `unsupported`，
- *    不许拿采样图冒充。
+ * 函数与导数的证据分级：计划原文两句话："可由代数或经独立验算的数值根构造切线/交点时才称已核验，
+ * '数值图像'与'全区间根数/单调性已证明'分开状态"，以及"同一题的数值画图成功不得升级为形式证明"。
  */
 
 export type EvidenceGrade = "algebraic" | "verified-numeric" | "plot-only"
@@ -100,7 +75,7 @@ export interface TangentSet<T> {
   status: "solved" | "none" | "unsupported"
   tangents: T[]
   grade: EvidenceGrade
-  /** 切线**条数**是否被复核过（见文件头边界②）。 */
+  /** 切线条数是否被复核过（见文件头边界②）。*/
   complete: boolean
   /** The finite interval over which roots/tangents were searched. */
   searchInterval?: [number, number]
@@ -477,11 +452,8 @@ function criticalPoints(residual: (x: number) => number, domain: [number, number
 }
 
 /**
- * **牛顿抛光**：二分把根定到约 1e-8 就停了，而回代判据是 1e-9 —— 直接拿二分结果
- * 回代，残差会被 `|r′|·δt` 顶到 1e-8 量级，于是**每一条真切线都被自己的判据丢掉**
- * （2026-10-12 实测：`(0, 0.5)` 向 `eˣ` 的两条切线只活下来一条）。
- *
- * 抛光保留"过程中绝对值最小的那个点"，重根处牛顿步会发散，那时退回二分结果。
+ * 牛顿抛光：二分把根定到约 1e-8 就停了，而回代判据是 1e-9 —— 直接拿二分结果回代，残差会被 `|r′|·δt` 顶到 1e-8 量级，
+ * 于是每一条真切线都被自己的判据丢掉（2026-10-12 实测：`(0, 0.
  */
 function polish(g: (x: number) => number, start: number, iterations = 24): number {
   let best = start
@@ -856,9 +828,9 @@ export function verifyTangentLine(source: string, domain: [number, number], line
   const gap = (x: number) => evaluate(x) - (line.slope * x + line.intercept)
   const derivativeGap = (x: number) => numericalDerivative(evaluate, x) - line.slope
   /**
-   * 相切的候选点是**导数差的零点**（`f′(x) = m`），所以这里要的是 `derivativeGap` 的零点。
-   * 写成"`derivativeGap` 的临界点"就变成 `f″(x) = 0` —— 那会把**割线交点**当成切点
-   * （2026-10-12 实测：`y = 9x` 与 `x³ − 3x` 的割线交点 `x = 0` 混进来了）。
+ * 相切的候选点是导数差的零点（`f′(x) = m`），所以这里要的是 `derivativeGap` 的零点。
+ * 写成"`derivativeGap` 的临界点"就变成 `f″(x) = 0` —— 那会把割线交点当成切点
+ * 。
    */
   const derivZeros = zerosOf(derivativeGap, domain, normalizedSteps(options.steps), normalizedTolerance(options.tolerance))
   const valueZeros = zerosOf(gap, domain, normalizedSteps(options.steps), normalizedTolerance(options.tolerance))

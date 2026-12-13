@@ -3,26 +3,7 @@ import { isSampledPrimitiveType, type GeometryDocument, type PrimitiveSpec } fro
 import { point3ToolAvailability } from "./spatialTools"
 import { solidTypes } from "./solidCommands"
 
-/**
- * **App 的派生视图状态**（从 `App.tsx` 拆出来的纯计算，评审方案 2）。
- *
- * 这里全是"从文档 + 选中算出来的东西"：选中了谁、能不能建某一类对象、活动图层能不能画、
- * 标注与定点旋转的入参够不够。它们过去散在 `App.tsx` 里、与命令工厂的调用交织在一起，
- * 于是**只能靠渲染整棵 App 才能验**；搬成纯函数之后，喂一份文档就能直接问。
- *
- * ## 为什么返回类型靠推断，而不是手写 interface
- *
- * 它只有一个消费者（`App.tsx` 里那一次解构），字段名本身就是契约。手写一份二十多个字段的
- * interface 等于把同一份清单抄两遍，抄漏一处也只有类型检查能发现 —— 那就让类型检查直接管着
- * 返回值：少一个字段，解构处当场报错。
- *
- * ## 两条口径
- *
- * 1. **"能不能创建"一律看全仓库同一张表**：`isSampledPrimitiveType` 来自 `@draw/dsl`。
- *    这里以前自己抄了一份类型名单，切线因此既不能预览交点、也不能手动创建（用户报的就是这条）。
- * 2. **空选中不算"全部锁定 / 全部可见"**：`allSelectedLocked` / `allSelectedVisible` 在
- *    `selectedIds` 为空时是 `false` —— 没有选中对象时，"批量锁定"这类命令不该可用。
- */
+/** App 的派生视图状态：这里全是"从文档 + 选中算出来的东西"：选中了谁、能不能建某一类对象、活动图层能不能画、标注与定点旋转的入参够不够。 */
 export function deriveAppViewState({ document, selectedIds }: { document: GeometryDocument; selectedIds: string[] }) {
   /** 选中栈里最后一个是"当前"对象（多选时以最后点的那个为准）。这一行原来也住在 `App.tsx`。 */
   const selectedId = selectedIds.at(-1) ?? null

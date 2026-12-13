@@ -1,18 +1,7 @@
 import type { GeometryDocument, Workspace } from "@draw/dsl"
 import { contentFingerprint, createDocumentHandle, type DocumentHandle } from "@draw/scene-graph"
 
-/**
- * **文档写入服务**（Task 0.7）：所有写入都必须走 Compare-and-Swap。
- *
- * 四道闸，顺序固定（先易后难、先便宜后昂贵）：
- * 1. `document_mismatch` —— 候选与句柄不是同一份文档；
- * 2. `stale_epoch` —— 期间发生过导入/替换（epoch 变了，授权作废）；
- * 3. `stale_generation` —— 期间用户又改过（含撤销/重做，它们也产生新 generation）；
- * 4. `stale_content` —— 内容已经不是句柄那一版（**ABA**：撤销让内容看起来"回来了"，
- *    但那一版授权不该复活，所以再用内容哈希校一次）。
- *
- * 关键性质：**过期候选永远不调用 `port.replace`** —— 这是计划 Step 1 明确要断言的那一条。
- */
+/** 文档写入服务：所有写入都必须走 Compare-and-Swap。 */
 
 export interface DocumentPort {
   /** 当前活跃文档；`null` 表示当前工作区没有文档。 */

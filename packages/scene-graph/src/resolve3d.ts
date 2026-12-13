@@ -4,16 +4,8 @@ import { pathConstraint, projectOntoPath } from "./analysisRecompute"
 import { solidTopology3 } from "./sectionRecompute"
 
 /**
- * **三维对象怎么解析成几何**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 这一族回答"文档里写的东西算出来是什么"：绑定点的坐标怎么解（`resolveBoundPoint` /
- * `resolveBoundPoint3` / `dragBoundPoint`）、宿主参数怎么取（`bindingParameterValue` / `bindingTupleValue`）、
- * 截面怎么物化（`sectionMaterialization`）、模板拓扑怎么同步（`syncTemplateTopology`）、
- * 以及交面 / 交体怎么由来源推出来（`resolveIntersection`）。
- *
- * 两条口径随代码搬走：
- * 1. **绑定点是"参数 → 坐标"的函数**：宿主参数是唯一真源，拖动改的是参数，坐标每次现算；
- * 2. **拓扑同步与实体物化是一对**：只做一半会让画布显示的对象与文档声称的对象不是同一批。
+ * 三维对象怎么解析成几何：这一族回答"文档里写的东西算出来是什么"：绑定点的坐标怎么解（`resolveBoundPoint`
+ * /`resolveBoundPoint3` / `dragBoundPoint`）、宿主参数怎么取（`bindingParameterValue` / `bindingTupleValue`）、截面怎么物化（`sectionMaterialization`）、模板拓扑怎么同步（`syncTemplateTopology`）、以及交面 / 交体怎么由来源推出来（`resolveIntersection`）。
  */
 
 export function dragBoundPoint(point: Extract<PrimitiveSpec, { type: "point" }>, delta: Coordinate, primitiveMap: Map<string, PrimitiveSpec>, parameters: GeometryDocument["parameters"]): { point: Extract<PrimitiveSpec, { type: "point" }>; parameterValue: { id: string; value: number } | null } | null {

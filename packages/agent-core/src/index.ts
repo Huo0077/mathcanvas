@@ -44,16 +44,14 @@ export * from "./events"
  */
 export * from "./explicitSolidConditions"
 /**
- * **Task 6（2026-10-12）**：来源可追溯的四族图形意图。这一层是**只读映射** ——
- * 它不改 `diagramObligations` / `obligationIR` / `contracts` 里任何既有类型，
- * 只把它们的产物收成一份"不含坐标、每一句都能追回原话"的结构（见该文件头）。
- * 与既有的 `geometryIntent`（三条立方体专用的原话读取函数）不是同一个东西。
+ * Task 6：来源可追溯的四族图形意图。这一层是只读映射 ——它不改 `diagramObligations` / `obligationIR`
+ * / `contracts` 里任何既有类型，只把它们的产物收成一份"不含坐标、每一句都能追回原话"的结构（见该文件头）。
  */
 export * from "./figureIntent"
 export * from "./foldChain"
 export * from "./geometryIntent"
 /**
- * **同名点的翻折状态**（A3，2026-10-26）：折前/折后的同名点分成两个状态（`B@s0` / `B@s1`），
+ * 同名点的翻折状态：折前/折后的同名点分成两个状态（`B@s0` / `B@s1`），
  * 两种语序（`沿 AC 把 △ABC 折起` / `将 △ABC 沿 AC 折起`）归一到同一份状态变换。
  */
 export * from "./namedFold"
@@ -88,7 +86,7 @@ export * from "./proof/proofPremiseBridge"
  */
 export * from "./proof/automaticProof"
 /**
- * **这一次到底证了什么**（Task 17）：受限引理 / 整题 / 不支持，以及逐条原题条件在不在命题里。
+ * 这一次到底证了什么：受限引理 / 整题 / 不支持，以及逐条原题条件在不在命题里。
  * 与自动调用同一层导出 —— `AutomaticProofResult.scope` 是这个类型的字段，两半分不开。
  */
 export * from "./proof/proofScope"
@@ -119,14 +117,9 @@ export * from "./planCompiler"
 export * from "./rightPrismPlan"
 export * from "./promptNormalization"
 /**
- * Provider 配置契约（Task 1.3）。
- *
- * **逐项导出而不是 `export *`**：这份文件里有三个名字与既有模块撞了 ——
- * `ProviderProfile`（`modelGateway` 有一份"网关视角"的简化版）、`CapabilityStatus` /
- * `CAPABILITY_STATUSES`（`capabilities` 做的是"能力注册表视角"）。
- * 三类东西**确实**是不同的东西（配置里的能力证据带时间与失败原因；网关只关心三档；
- * 注册表讲的是"这个动作可不可用"），所以**不合并**；但同名会让 `export *` 直接编译失败。
- * 显式列出导出什么，同时也是在说清"这个模块对外提供哪些名字"。
+ * Provider 配置契约：**逐项导出而不是 `export *`：这份文件里有三个名字与既有模块撞了
+ * ——`ProviderProfile`（`modelGateway` 有一份"网关视角"的简化版）、`CapabilityStatus`
+ * /`CAPABILITY_STATUSES`（`capabilities` 做的是"能力注册表视角"）。
  */
 export {
   DIALECTS_BY_PROTOCOL,
@@ -157,11 +150,8 @@ export * from "./schemas"
 export * from "./skills/catalog"
 export * from "./skills/manifest"
 /**
- * **N2 的求解器层**（子任务 2b；计划 N2 的 Ownership）。
- *
- * `solverContracts` 先于 `solver/witnessSearch` 导出，顺序与依赖方向一致：
- * 契约只有形状，搜索器才是行为。两者一起出现在包根，是因为 2c 的接线
- *（Worker / `draftStore`）必须能只依赖包根拿到 `WitnessSearchInput` 与 `searchWitness`。
+ * N2 的求解器层：`solverContracts` 先于 `solver/witnessSearch` 导出，顺序与依赖方向一致：契约只有形状，
+ * 搜索器才是行为。
  */
 export * from "./solver/solverContracts"
 /**

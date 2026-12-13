@@ -2,27 +2,8 @@ import type { Circle3Primitive, ConstraintSpec, ConstraintType, GeometryDocument
 import { constraintResidual3, rankRows } from "@draw/geometry-kernel"
 
 /**
- * **约束 IR 与自由度诊断**（设计 2026-10-04 §5 Phase N1："给每个对象计算自由度、残差和冲突集合"）。
- *
- * ## 这一版**不接任何外部 solver**（N1 的边界）
- *
- * 所以自由度不是"解出来"的，而是**算出来**的：把文档里每个显式自由参数当成一根坐标轴，
- * 用现有内核的残差函数对参数做一次数值微分，得到约束映射的雅可比 `J`，于是
- *
- * ```text
- * 剩余自由度 = 参数总数 − 规范自由度(整体平移/旋转) − rank(J)
- * ```
- *
- * 这个算法的取舍必须写清楚，否则"自由度 5"会被当成解算器的结论：
- * - **秩而不是条数**：重复的、冗余的约束不会各减一格。把它们算成两条正是"过约束"误报的来源
- *   （`constraintIR.test.ts` 有一条重复定长约束的用例盯着它）。
- * - **规范自由度按构型定**：0 个点 = 0；1 个点 = 3；≥2 个不同点 = 6（3 平移 + 3 旋转）。
- *   **不是**每点 3 —— 那样任何一条约束都会立刻把自由度算成负数。
- * - **只数显式参数化的图元**：点自身的绑定自由度（自由点 3、线上点 1、面上点 2 …）、
- *   圆的 `center/normal/radius`、平面的法向。派生点（`kind: "derived"`）的坐标由来源算出，
- *   **本版不把来源展开**，所以它的缓存坐标不参与秩 —— 这是 N1 已知边界，不是"它没有自由度"。
- * - **求解器状态本版恒为 `not_run`**（见 `claimEvidence.ts`）：没有 solver 就没有
- *   `model/un sat/timeout/diverged`，编一个出来会让 UI 显示一个从未发生过的失败。
+ * 约束 IR 与自由度诊断：所以自由度不是"解出来"的，而是算出来的：把文档里每个显式自由参数当成一根坐标轴，
+ * 用现有内核的残差函数对参数做一次数值微分，得到约束映射的雅可比 `J`，于是。
  */
 
 export interface FreeDegreesObject {
@@ -99,17 +80,8 @@ function pointDof(primitive: Extract<PrimitiveSpec, { type: "point3" }>): number
 }
 
 /**
- * 一个**平面点**（`type: "point"`）的参数个数。与 `pointDof` 同构，但 `PointBinding`
- * 只有三支：`free | onPath | derived`。
- *
- * ## 为什么必须有这个函数，而不是在 `parametersOf` 里判"有没有 binding"
- *
- * 那正是限定复核 round 2 抓到的缺陷机制：**存在性分叉**会把"显式写成 `{ kind: "free" }`"的
- * 自由点判成 1（它明明是 2），把 `derived` 判成 1（契约说它 0）。而这两种形状在生产上
- * **真的会出现**：`packages/scene-graph/src/deletion.ts` 在删除宿主/来源时会把 2D 点重写成
- * `{ kind: "free" }`，`apps/web/src/components/inspectorModel.ts` 在更新时也写同一形状。
- *
- * 所以判据必须落在**判别联合的种类**上，而不是"那个字段在不在"。
+ * 一个平面点（`type: "point"`）的参数个数。与 `pointDof` 同构，但 `PointBinding`只有三支：`free |
+ * onPath | derived`。
  */
 function planarPointDof(primitive: Extract<PrimitiveSpec, { type: "point" }>): number {
   const binding = primitive.binding
@@ -120,29 +92,8 @@ function planarPointDof(primitive: Extract<PrimitiveSpec, { type: "point" }>): n
 }
 
 /**
- * 可扰动的标量参数。**只列显式参数化的量，而且只列绑定真正留下的那些量**：
- * 自由点 3 个坐标轴、线上/宿主上的点 1 个、面上/曲面上的点 2 个（派生点 0 个）；
- * 圆的 `center/normal/radius`；平面点法式的 `normal.*`。
- *
- * ## 受约束点为什么只暴露绑定留下的轴（复核 Important 4 / 裁决 R9）
- *
- * 这一版**不把绑定建模成约束**（那需要一条"点必须在宿主上"的残差，属于 N2/N3 的工作），
- * 所以没有任何东西会替它扣掉被绑掉的自由度。若这里仍然返回三个位置轴，
- * `objects[].dof` 与 `totalDof` 就会把"线上点"报成 3 —— 与文件头和 `pointDof` 的承诺直接矛盾，
- * 而且 `pointDof` 的 1/2 分支成了死代码。
- *
- * 于是口径是：**绑定是模型的一部分**，可动方向就是它留下的那些轴（1 个轴用坐标的一个分量代表、
- * 2 个轴用两个分量代表）。坐标与参数不同步是"哪一根轴当代表"的近似，但**轴数**是绑定唯一确定的 ——
- * 而自由度诊断要的正是轴数。
- *
- * ## 另外两件刻意不做的事
- *
- * - **不给平面法向做单位化**、也**不手工扣掉**"法向长度不影响残差"：内核的残差函数自己会归一
- *   （`planeNormal` 先 `normalizeVector3`），所以缩放任一分量对残差没有一阶影响 ——
- *   那种"没有影响的参数"会被有限差分自动判成 0 列。手工扣掉等于把内核的实现细节抄第二遍。
- * - **不给 `onHost`/`onLine` 的 `parameter` 再加一根轴**：`parameter` 是那根轴的缓存
- *   （`Point3Binding.onHost` 的注释写明它由 `parameterId` 驱动时只是缓存），
- *   再加一根会把线上点报成 2 个自由度。驱动它的文档参数属于 N3 的动态约束范围。
+ * 可扰动的标量参数。只列显式参数化的量，而且只列绑定真正留下的那些量：自由点 3 个坐标轴、线上/宿主上的点 1 个、面上/曲面上的点 2
+ * 个（派生点 0 个）；圆的 `center/normal/radius`；平面点法式的 `normal.
  */
 function parametersOf(primitive: PrimitiveSpec, ownerIndex: number): ScalarParameter[] {
   const at = (key: string): ScalarParameter => ({

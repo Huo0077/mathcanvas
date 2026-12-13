@@ -1,17 +1,5 @@
 /**
- * **文档结构编辑：批量删除与图层增删**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 三条命令：删除选中的对象（`deleteSelected`）、新建图层（`addLayer`）、删除图层
- *（`deleteLayer`）。它们动的是**文档的骨架**（有哪些对象、它们归在哪一层），不是几何本身。
- *
- * ## 两条写在这里的不变式
- *
- * 1. **删除：校验先行，然后整批一步撤销。** `validateDeletion` 给出的是**用户可读**的拒绝理由
- *    （"对象被另一个对象引用"），事务里的 `errors` 是给运行记录看的实现细节 —— 两者不能互换。
- *    而实际执行的补丁由**与 Agent 同一份**动作编译器产出（`compileActions` + `object.delete_many`，
- *    设计规格 §7.4：不复制一份 Agent 专用语义）。以前是逐个 `apply` 删除：N 个对象留下 N 步撤销，
- *    一次 Ctrl+Z 只退一个。
- * 2. **新建子图层要把它展开。** 折叠状态下新建一层，用户会以为"点了没反应"。
+ * 文档结构编辑：批量删除与图层增删：三条命令：删除选中的对象（`deleteSelected`）、新建图层（`addLayer`）、删除图层（`deleteLayer`）。
  */
 
 import type { GeometryDocument } from "@draw/dsl"
@@ -32,12 +20,8 @@ export function createStructureCommands({ document, selectedIds, apply, applyBat
   const deleteSelected = () => {
     if (!selectedIds.length) return
     /**
-     * **一次批量删除**（Task 0.4）：整批当作并集提交，所以与选择顺序无关，
-     * 而且只占**一步撤销**。以前是逐个 `apply({op:"deleteObject"})` ——
-     * 虽然已经用 `validateDeletion` 做过并集校验，但 N 个对象会留下 N 步撤销。
-     *
-     * `validateDeletion` 仍然先行：它给出的是**用户可读**的拒绝理由
-     *（"对象被另一个对象引用"），而事务的 `errors` 是给 run 记录看的实现细节。
+     * 一次批量删除：整批当作并集提交，所以与选择顺序无关，而且只占一步撤销。以前是逐个 `apply({op:"deleteObject"})`
+     * ——虽然已经用 `validateDeletion` 做过并集校验，但 N 个对象会留下 N 步撤销。
      */
     /**
      * **智能级联删除闭包（Cascade Deletion Closure）**：

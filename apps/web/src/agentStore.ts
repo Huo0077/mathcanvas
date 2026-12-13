@@ -23,23 +23,7 @@ import {
   type RepositoryStep
 } from "./conversationRepository"
 
-/**
- * Agent 区的对话状态。
- *
- * 单独一个 store（而不是塞进 `store.ts`）：排版上看，这里存的是"聊天记录 + 草稿视图"，
- * 与 `useSceneStore` 里的几何文档是**互不相干**的两层状态；分开之后，Agent 区的重渲染
- * 不会牵动画布的订阅者，反之亦然。
- *
- * ## Task 3 之后：这里是**投影**，不是真相
- *
- * 真相在仓储里（桌面端 SQLite，浏览器里是 localStorage 序列化器，见
- * `conversationRepository.ts`）。每一条写都**先过仓储**，成功了才动这份内存状态：
- * 仓储拒绝时界面一动不动 —— 显示一件没写进去的事，比慢一拍糟得多。
- *
- * 时序没有变：浏览器兜底是同步的，所以 `sendPrompt` / `createConversation` 这些
- * 在浏览器里仍然**当场**更新投影（写已经成功了，这不是乐观更新）。桌面 IPC 只能等，
- * 那一条路径上投影晚一拍。
- */
+/** Agent 区的对话状态：单独一个 store（而不是塞进 `store. */
 
 export type AgentMessageRole = "user" | "assistant"
 
@@ -95,19 +79,11 @@ export interface AgentDraftView {
   diagramVerification?: import("@draw/agent-core").DiagramVerificationReport
   drawingCertificate?: import("@draw/agent-core").DrawingCertificateResult
   certificateBinding?: import("@draw/agent-core").CertificateBinding
-  /**
-   * **题面改写（原件 → 我这样读）**（2026-10-10 第二件）。
-   *
-   * 模型只换说法、不许改条件（判据在 `promptNormalization.ts` 的四道阀），但用户有权知道
-   * "系统把他那句话读成了什么"。没有改写时**不存在这个键**。
-   */
+  /** 题面改写（原件 → 我这样读）：模型只换说法、不许改条件（判据在 `promptNormalization. */
   promptNormalisation?: import("@draw/agent-core").NormalisationReport
   /**
-   * **形式证明那一次尝试的结果**（§3-D，2026-10-10）。
-   *
-   * 与 `diagramVerification` 同一层：它只有与**这份草稿**一起看才有意义（"这一条目标证了没有"），
-   * 所以随预览回带、由确认面板显示。**开关关着时这个键不存在**（不是"值是 undefined"）——
-   * 默认路径逐字不变靠的就是这一条。
+   * 形式证明那一次尝试的结果：与 `diagramVerification` 同一层：它只有与这份草稿一起看才有意义（"这一条目标证了没有"），
+   * 所以随预览回带、由确认面板显示。
    */
   proofAttempt?: import("./agent/automaticProofStage").DraftProofAttempt
   /** Only identities, never a document copy. Historical proof results are projected against the live scene. */
@@ -138,15 +114,8 @@ export interface AgentMessage {
   /** 失败原因（人话），供界面显示可执行的下一步。 */
   failure?: { code: string; message: string; retryable: boolean }
   /**
-   * **开发者详细视图**用的账本导出（Task 2.6 Step 4）。
-   *
-   * 计划原文把遥测分成两层："Render a user-facing trace with short summaries;
-   * keep detailed diagnostics behind an **opt-in** developer view."
-   * 所以这里存的是与 `trace` **不同的东西**：`trace` 是"给用户的一句话"，
-   * 这里是"排障要看的原始行"。两层都在消息上，但界面**默认只显示前者**。
-   *
-   * 同样的纪律：里面**只有文本**，不许出现候选文档、密钥、模型推理或图像字节
-   * （入口在 `agentRunner`，它只从账本取 `phase` / `from` / `detail` / 时间）。
+   * 开发者详细视图用的账本导出：计划原文把遥测分成两层："Render a user-facing trace with short
+   * summaries;keep detailed diagnostics behind an opt-in developer view.
    */
   diagnostics?: string[]
 }
@@ -292,12 +261,9 @@ function updatePending(
 }
 
 /**
- * 对一个**指定 id** 的消息做一次不可变更新（**不写仓储**）。
- *
- * 与 `updatePending` 的唯一区别是它**不看"在途"、也不看这一轮还钉没钉着**：有些事
- * 恰恰是**回执之后**才知道的（摘要削没削、写没写成功；账本写失败），而回执那一步已经把
- * 落点退休、把消息变成"非在途" —— 按老出口写的东西会**静默消失**（Fix round 3 / I1）。
- * 落点由调用方**显式**给出（它知道自己说的是哪条消息），找不到就什么都不做。
+ * 对一个指定 id 的消息做一次不可变更新（不写仓储）：与 `updatePending`
+ * 的唯一区别是它不看"在途"、也不看这一轮还钉没钉着：有些事恰恰是回执之后才知道的（摘要削没削、写没写成功；账本写失败），
+ * 而回执那一步已经把落点退休、把消息变成"非在途" —— 按老出口写的东西会静默消失。
  */
 function updateMessageAt(
   get: () => AgentState,
@@ -335,7 +301,7 @@ function commitPending(
     messages: target.conversation.messages.map((candidate) => (candidate.id === message.id ? message : candidate))
   }
   return commitAfter(
-    // `documentGeneration` 落到 `conversation_messages.document_generation`（Fix round 2 / item 5）。
+    // `documentGeneration` 落到 `conversation_messages.document_generation`。
     () => conversationRepository().append(owner, get().binding, message, options.documentGeneration),
     () => {
       const conversations = get().conversations.map((conversation) => (conversation.id === owner.id ? owner : conversation))
@@ -390,12 +356,7 @@ interface AgentState {
   /** 正在等待回复的那条助手消息 id；`null` 表示没有在途请求。 */
   pendingReplyId: string | null
   activeConversation: AgentConversation | undefined
-  /**
-   * 这批会话绑在哪份文档上（设计 5.1：一个会话绑定一个 project/document/workspace）。
-   *
-   * 默认值是界面自己的本地绑定；Task 4/5 会用真实文档把它钉住（`setBinding`）。
-   * 列表**永远按整个绑定取**，所以两份额外文档不会互相看到对方的对话。
-   */
+  /** 这批会话绑在哪份文档上（设计 5.1：一个会话绑定一个 project/document/workspace）。 */
   binding: ConversationBinding
   /**
    * **一轮运行钉住的落点**：`runId` → 它属于哪条会话、哪条在途助手消息。
@@ -433,12 +394,7 @@ interface AgentState {
    * 不含候选文档、密钥、模型推理或图像字节）。这里不再二次处理，也不落任何结构化对象。
    */
   recordDiagnostic: (line: string, runId?: string) => void
-  /**
-   * 记一行诊断到**显式指定的那条消息**上：不看这一轮还钉没钉着、也不要求消息还在途。
-   *
-   * 给"回执之后才知道的事"用（Fix round 3 / I1）：摘要被削、摘要写失败、账本写失败都发生在
-   * 回执之后，而回执那一步已经退休了落点、把消息变成非在途 —— 走 `recordDiagnostic` 会**静默丢掉**。
-   */
+  /** 记一行诊断到显式指定的那条消息上：不看这一轮还钉没钉着、也不要求消息还在途。 */
   recordDiagnosticFor: (target: { conversationId: string; messageId: string }, line: string) => void
   /** 记下已暂存的草稿**视图**。 */
   recordDraft: (draft: AgentDraftView, runId?: string, documentGeneration?: number) => Promise<boolean>
@@ -447,22 +403,7 @@ interface AgentState {
   recordAnswer: (text: string, runId?: string, documentGeneration?: number) => Promise<boolean>
   /** 运行失败：保留原因与"能不能重试"，而不是给一条空回复。 */
   failPendingReply: (failure: { code: string; message: string; retryable: boolean }, runId?: string, documentGeneration?: number) => Promise<boolean>
-  /**
-   * **一轮已提交运行的结论写进长期记忆**（Task 5）。
-   *
-   * 两件事，各自只在**它该发生的时候**发生：
-   * ① 事实：这次提交落在文档第几版、创建了哪些对象。证据是**这条会话里的**那条用户消息
-   *   （Rust 侧同一个判据：跨会话的证据一律拒）。**丢弃草稿与编译失败永远不会走到这里** ——
-   *   调用方只有"提交成功"那一条路会调它。
-   * ② 摘要：这条会话长过阈值时压缩成结构化摘要（原始消息留在仓储里）。
-   *
-   * 落点优先用显式给的 `conversationId`/`promptMessageId`（提交发生在运行结束之后，
-   * 那时这一轮的落点可能已经被终态回执清掉了），其次是 `runId` 钉住的那一份。
-   *
-   * `messageId` 是**回执落在那条助手消息**上（Fix round 3 / I1）：这一层产生的诊断
-   *（摘要被削、摘要写失败）在回执之后才算得出来，所以必须按显式 id 落 —— 只给 `runId` 时
-   * 那一轮已经退休，诊断会被静默丢掉。
-   */
+  /** 一轮已提交运行的结论写进长期记忆：两件事，各自只在它该发生的时候发生。 */
   recordCommittedRun: (input: {
     runId: string
     generation: number
@@ -531,11 +472,8 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       if (!message) return null
       const target: RunTarget = { conversationId: conversation.id, messageId: message.id, promptMessageId }
       /**
-       * **把 `runId` 盖在这一轮的两条消息上**（Fix round 1 / C2 + Minor 2）。
-       *
-       * 界面上那块"确认改动"面板是按消息渲染的，点确认时必须能说出"这是哪一轮" ——
-       * 否则它会指回最近的那一轮（可能是**另一条会话**的草稿）。它同时是
-       * `conversation_messages.run_id` 那一列唯一的写点（原先永远是空的）。
+       * 把 `runId` 盖在这一轮的两条消息上：界面上那块"确认改动"面板是按消息渲染的，点确认时必须能说出"这是哪一轮"
+       * ——否则它会指回最近的那一轮（可能是另一条会话的草稿）。
        */
       const conversations = get().conversations.map((candidate) => candidate.id === conversation.id
         ? { ...candidate, messages: candidate.messages.map((entry) => (entry.id === promptMessageId || entry.id === message.id ? { ...entry, runId } : entry)) }
@@ -599,14 +537,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     })
   ),
   setBinding: async (binding) => {
-    /**
-     * **只有最后一次绑定请求算数**（Fix round 1：e2e 当场抓到的竞态）。
-     *
-     * 读列表是异步的（桌面端要过 IPC）。应用启动时那一次绑定要读一份文档，而用户可能立刻
-     * 切了工作区（= 换文档）—— 两次读的**回来顺序不保证**。慢的那一次后到，就会把绑定
-     * 与列表按**旧文档**写下去：界面在立体几何里，而会话全写在平面几何那份绑定上。
-     * 这正是 C1 要修的那类问题，只是换了一条路进来。
-     */
+    /** 只有最后一次绑定请求算数：读列表是异步的（桌面端要过 IPC）。 */
     bindingRequest += 1
     const request = bindingRequest
     let loaded: AgentConversation[]
@@ -679,17 +610,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
      */
     return refused ? undefined : reply
   },
-  /**
-   * 轨迹 / 草稿 / 回执三类更新共用一个内部实现：它们都是"改**那条在途助手消息**"。
-   *
-   * 抽出来不是为了少写几行，而是为了让三条规则只有一处：
-   * ① 没有在途消息时**什么都不做**（不要凭空造一条消息）；
-   * ② 终态（收到回执 / 失败）之后落点清空，因此**迟到的事件会被丢弃** ——
-   *    这正是计划 Step 1 点名的 "late response" 场景；
-   * ③ 说过的内容先写仓储（草稿 / 回执 / 失败走 `commitPending`），运行期状态只留在内存。
-   *
-   * 每个方法都可以带 `runId`：带上就写回**那一轮自己的**会话与消息（规格 §5.4）。
-   */
+  /** 轨迹 / 草稿 / 回执三类更新共用一个内部实现：它们都是"改那条在途助手消息"。 */
   recordRunEvent: (entry, runId) => updatePending(get, set, (message) => message.pending
     ? { ...message, trace: [...(message.trace ?? []), entry] }
     : message, runId),
@@ -713,7 +634,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     if (!conversationId || !promptMessageId) return false
     const createdAt = Date.now()
     // 诊断按**显式 id** 落（`messageId` 有就给）：回执那一步已经退休了落点、消息也不再在途，
-    // 只按 `runId` 写会被静默丢掉（Fix round 3 / I1）。
+    // 只按 `runId` 写会被静默丢掉。
     const messageId = input.messageId
     const report = messageId === undefined
       ? (line: string) => get().recordDiagnostic(line, input.runId)
@@ -754,12 +675,8 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       }))
       if (!shouldCompactConversation(messages)) return true
       /**
-       * **只喂本文档的事实，也只写回本文档那一份**（Fix round 2 / C1 残余；规格 §5.1 + §9）。
-       *
-       * 摘要是事实原文与"创建出来的对象 id"的**另一条载体**：只筛事实列表、不筛摘要，
-       * 等于换了条路把同一段文字送进另一份文档的提示词。一条会话可以被用在两份文档上
-       * （Agent 自己会为执行计划切工作区），所以这里按 `input.documentId` 取旧摘要、
-       * 按它筛事实、再按它写回 —— 别的文档那一份原样保留。
+       * 只喂本文档的事实，也只写回本文档那一份：摘要是事实原文与"创建出来的对象 id"的另一条载体：只筛事实列表、不筛摘要，
+       * 等于换了条路把同一段文字送进另一份文档的提示词。
        */
       const scopedFacts = record.facts.filter((fact) => factBelongsToDocument(fact, input.documentId))
       const previous = summaryOfDocument(record.summary, input.documentId)

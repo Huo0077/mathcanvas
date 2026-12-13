@@ -4,27 +4,8 @@ import { PLAN_SCHEMA_VERSION, DEFAULT_PRISM_HEIGHT, DEFAULT_PRISM_SPAN, DEFAULT_
 import { userChainPyramidPlan, CONIC_CHORD_MISMATCH_PROMPT, CONIC_CHORD_PROMPT, CONIC_ELLIPSE_PROMPT, EXAM_TRIANGLE_PROMPT, FUNCTION_CORNER_PROMPT, FUNCTION_DOMAIN_PROMPT, FUNCTION_TANGENT_PROMPT, HYPERBOLA_PROMPT, PARABOLA_PROMPT, PLANAR_TRIANGLE_PROMPT, PROOF_GOAL_PROMPT, PYRAMID_CIRCUMSPHERE_PROMPT, PYRAMID_PROMPT, PYRAMID_UNVERIFIED_PROMPT, conicChordPlan, conicInvariantPlan, ellipsePlan, examTrianglePlan, functionCornerPlan, functionDomainPlan, functionTangentPlan, hyperbolaPlan, obliquePrismSectionPlan, parabolaPlan, planarRightTrianglePlan, pyramidCircumspherePlan, pyramidPlan, userFoldChainPlan, userFoldPlan } from "./representativeFixtures"
 
 /**
- * **本地确定性规划器**（Task 2.5 Step 2 的过渡件）。
- *
- * ## 它是什么、不是什么
- *
- * 它**不是模型**，也**不假装是**：它只认下面列出的几句明确指令，把它们翻成**真实的动作**
- *（走真实的编译器、真实的草稿、真实的宿主桥与 Compare-and-Swap）。认不出来就如实说
- *"我认不出这条指令"并停止，**绝不编一个看起来像答案的回复**。
- *
- * ## 为什么必须有它
- *
- * 计划 G2 Gate 要求生产路径上不再有演示回复。但把演示回复一删，而真实 provider 又被
- * G1 的 Rust 工具链缺失挡着（`rustc` 不存在），界面就会变成"发送后什么都不发生" ——
- * 那比演示回复更差，而且让 e2e 里"Agent 能发出并执行一条指令"这条链路完全无从验证。
- *
- * 所以这里选的是第三条路：**确定性本地规划器**。它的保证与演示回复有本质区别：
- * - 演示回复产出一段**常量文本**，不触碰编译、草稿、提交任何一环；
- * - 本地规划器产出的动作**真的会**被编译、真的会进草稿、真的会要求用户确认，
- *   失败的路径（认不出、工作区不对、动作被编译器拒绝）也都会如实走到界面上。
- *
- * G1 到位之后，真实 provider 通过 `PlannerPort` 接进来，这个文件**原样保留**：
- * 它仍然是离线/测试环境里唯一确定性的那条路径（计划 Task 5.3 的评测也要用）。
+ * 本地确定性规划器：它不是模型，也不假装是：它只认下面列出的几句明确指令，把它们翻成真实的动作（走真实的编译器、真实的草稿、真实的宿主桥与
+ * Compare-and-Swap）。
  */
 
 /** 一条本地能认的指令。**明确列出**，而不是"猜用户想干什么"。 */
@@ -34,14 +15,8 @@ export interface LocalIntent {
   /** 固定代表题必须逐字匹配，不能把改了题设的请求套入旧坐标。 */
   exact?: string
   /**
-   * **"只在问读数"那道闸也放它过**（2026-10-15 用户现场，翻折那道题）。
-   *
-   * 缺省（不写）时：句子里**没有建模动词**、又出现"求/多少/证明"这类问法 ⇒ `isAnalysisQuestion`
-   * 判真 ⇒ **带技能的意图一律跳过**（那条纪律的用意是"用户只想要一个读数时别替他建图"）。
-   *
-   * 而这条例外是**完整的一道题**：题面把图形完全确定（`PC=4√3` 连折角都定死了），
-   * 用户要的正是"把图作出来 + 核题设"，两问的"证明/求"属于目标层。所以这一条要能穿过那道闸 ——
-   * 但**只给它自己**（不给任何别的意图），并且理由写在用例里。
+   * "只在问读数"那道闸也放它过：缺省（不写）时：句子里没有建模动词、又出现"求/多少/证明"这类问法 ⇒
+   * `isAnalysisQuestion`判真 ⇒ 带技能的意图一律跳过（那条纪律的用意是"用户只想要一个读数时别替他建图"）。
    */
   allowWhenAsking?: boolean
   /** 至少出现一个（缺省表示不需要）。 */
@@ -109,11 +84,8 @@ const CUBE = (input: LocalIntentInput): PlanEnvelope => {
 
 const PLANAR_POINT = (input: LocalIntentInput): PlanEnvelope => {
   /**
-   * **题面明写了坐标就照用**（2026-10-27，探针 §11.5 缺口④）。
-   *
-   * 旧实现只把原话里第一个数字当边长，点永远在 `(size, 0)`：`画一个点，坐标是 (1, 2)`
-   * 会得到 `(1, 0)` —— `y` 被悄悄丢掉。那只在"只给关系、数字由系统挑"的句式里才是对的；
-   * 题面给了 `(x, y)` 就得按它来。认不出坐标才退回示例值（并靠既有口径说清是示例）。
+   * 题面明写了坐标就照用：旧实现只把原话里第一个数字当边长，点永远在 `(size, 0)`：`画一个点，坐标是 (1, 2)`会得到 `(1,
+   * 0)` —— `y` 被悄悄丢掉。
    */
   const coordinate = /\(\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*\)/.exec(input.prompt)
   const points = coordinate === null
@@ -134,14 +106,8 @@ const PLANAR_POINT = (input: LocalIntentInput): PlanEnvelope => {
 }
 
 /**
- * **球**：球心 + 半径（球体切片 Task 8 的端到端那一半）。
- *
- * 半径从用户原话里读第一个数字（"半径 5"），读不到取 `DEFAULT_SOLID_SIZE` —— 与立方体 / 正四面体
- * **同一口径**（默认值只有一处：`localPlanDefaults`）。球心放在原点。
- *
- * **触发词只认「球体」这个具体写法**：裸词「球」会命中分析题 ——
- * "求这个四面体的**外接球**半径并画出球"里既有"球"又要求读数，本地规划器若认裸词就会去
- * **新建一只球**而不是回答。这与 `LOCAL_INTENTS` 里"认正四面体、不认裸四面体"是同一条纪律。
+ * 球：球心 + 半径：半径从用户原话里读第一个数字（"半径 5"），读不到取 `DEFAULT_SOLID_SIZE` —— 与立方体 /
+ * 正四面体同一口径（默认值只有一处：`localPlanDefaults`）。
  */
 export const SPHERE_PROMPT = "画一个球体，半径 5"
 
@@ -207,13 +173,7 @@ const ROUND_FRUSTUM = (): PlanEnvelope => {
     goal: "作一个下底半径 2、上底半径 1、高 3 的圆台",
     factIds: [],
     assumptions: [
-      /**
-       * 两句话：**段数**与**差多少**。后者才是用户判断"这张图够不够用"的依据。
-       *
-       * 文案里**不要写 markdown**（`**…**`）：这一段是**逐字渲染**在确认面板上的，
-       * 星号会原样出现在用户眼前（2026-10-10 顺手清掉）。数字由 `roundFrustumChordError` 算 ——
-       * 与编译期那条路（模型给三个数时补的那条声明）**同一个公式**。
-       */
+      /** 两句话：段数与差多少。后者才是用户判断"这张图够不够用"的依据。 */
       `圆台用正 ${shape.segments} 边形近似（与圆柱 / 圆锥同一套分段口径）：两个底面是内接于圆的 ${shape.segments} 边形，侧面是 ${shape.segments} 个等腰梯形。`,
       `下底处弦高误差 ${shape.chordError.toPrecision(3)} —— 多边形的边到理想圆弧的最大距离。它是近似，不是那个真的圆台。`
     ],
@@ -226,16 +186,7 @@ const ROUND_FRUSTUM = (): PlanEnvelope => {
   }
 }
 
-/**
- * **斜棱柱**：底面多边形 + 拉伸向量（设计规格 §3.2/§3.3）。
- *
- * 为什么本地规划器也要认这一句：棱柱目前还没有界面按钮，而"从一句话到具体实体"这条链路
- * ——动作注册 → 传输校验 → 动作编译 → 草稿 → 确认提交——是必须能被真实走一遍的。
- * 底面用规格 §6.3 的默认特值口径（底跨 4、高度 3），水平分量给 1 让它是**斜**棱柱。
- *
- * 数字从 `localPlanDefaults` 取（Fix round 1 / M20）：这个文件以前又写死了一份
- * `sizeFrom(input.prompt, 4)` 与 `height = 3`，与本切片"这些默认值只有一处"的声明冲突。
- */
+/** 斜棱柱：底面多边形 + 拉伸向量（设计规格 §3.2/§3.3）。 */
 const PRISM = (input: LocalIntentInput): PlanEnvelope => {
   const normalizedPrompt = normalizeGeometryPrompt(input.prompt)
   const all = readExplicitSolidConditions(normalizedPrompt)
@@ -284,13 +235,8 @@ const PRISM = (input: LocalIntentInput): PlanEnvelope => {
 }
 
 /**
- * **正四面体**：底面等边三角形 + 第四个顶点，棱长唯一确定形状。
- *
- * 棱长从用户原话里读第一个数字（"棱长为 3"），读不到取 `DEFAULT_SOLID_SIZE` —— 与立方体那条
- * **同一口径**（默认值只有一处：`localPlanDefaults`）。底面中心放在原点。
- *
- * 它是独立动作 `solid.create_tetrahedron`：以前没有这个动作，模型只能拿三棱柱冒充
- * （用户现场：要正四面体，拿到三棱柱）。
+ * 正四面体：底面等边三角形 + 第四个顶点，棱长唯一确定形状：棱长从用户原话里读第一个数字（"棱长为 3"），读不到取
+ * `DEFAULT_SOLID_SIZE` —— 与立方体那条同一口径（默认值只有一处：`localPlanDefaults`）。
  */
 const TETRAHEDRON = (input: LocalIntentInput): PlanEnvelope => {
   const edge = sizeFrom(input.prompt, DEFAULT_SOLID_SIZE)
@@ -435,11 +381,8 @@ function solidShapeIntentFor(prompt: string): LocalIntent | null {
 }
 
 /**
- * **矩形沿对角线折起**（A3，2026-10-26）：题面 → 确定性动作链 / 澄清。
- *
- * 与固定夹具的区别是**不匹配原题字符串**：边长、点名、折痕、折角都从 `solveRectangleFold`
- * 读出来。缺折角返回澄清；目标被否定或未核验时返回只读回答，
- * 读不全时把原因原样交给用户 —— 三种终态都不猜。
+ * 矩形沿对角线折起：题面 → 确定性动作链 / 澄清：与固定夹具的区别是不匹配原题字符串：边长、点名、折痕、折角都从
+ * `solveRectangleFold`读出来。
  */
 const RECTANGLE_FOLD = (input: LocalIntentInput): PlanEnvelope => {
   const solved = solveRectangleFold(input.prompt)
@@ -460,10 +403,8 @@ const RECTANGLE_FOLD = (input: LocalIntentInput): PlanEnvelope => {
 }
 
 /**
- * **直角梯形沿对角线折起**（T6，2026-11-05）：题面 → 确定性动作链 / **一次**澄清。
- *
- * 与 `RECTANGLE_FOLD` 是两条题面语法；判据与几何都在 `tryBuildPolygonFoldPlan` 里，
- * 这里只把三种终态翻译成信封。原题（没说 `D→P`、没说 `CD` 指哪一态）必须落成一条合并澄清。
+ * 直角梯形沿对角线折起：题面 → 确定性动作链 / 一次澄清：与 `RECTANGLE_FOLD` 是两条题面语法；判据与几何都在
+ * `tryBuildPolygonFoldPlan` 里，这里只把三种终态翻译成信封。
  */
 const POLYGON_FOLD = (input: LocalIntentInput): PlanEnvelope => {
   const built = tryBuildPolygonFoldPlan({ prompt: input.prompt })
@@ -488,7 +429,7 @@ const POLYGON_FOLD = (input: LocalIntentInput): PlanEnvelope => {
 
 export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact: ROUND_FRUSTUM_PROMPT, skillIds: ["spatial-modeling"], build: () => ROUND_FRUSTUM() },  { all: ["四棱锥", "PA", "BC", "AD"], exact: PYRAMID_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidPlan() },
   /**
-   * **同一张图 + 一句可形式化的目标**（Task 18）：浏览器里证明通道不存在，
+ * 同一张图 + 一句可形式化的目标：浏览器里证明通道不存在，
    * 而"不在也不挡作图"要有真实读数 ⇒ 需要一道目标句读得出来的题面。
    */
   { all: ["四棱锥", "PA", "求证"], exact: PROOF_GOAL_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidPlan(true) },
@@ -501,60 +442,22 @@ export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact
    */
   { all: ["四棱锥", "外接球"], exact: PYRAMID_CIRCUMSPHERE_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidCircumspherePlan() },
   { all: ["四棱锥", "PA", "BC", "AD", "∠"], exact: PYRAMID_UNVERIFIED_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidPlan() },
-  /**
-   * **代表题三（计划 V0b）**：平面直角三角形。
-   *
-   * 与上面两条同一条纪律：**精确匹配**一个固定句子，题面只给关系、数字由系统挑并写进 assumptions。
-   * 它**不挂在任何实验开关后面** —— 开关管的是"见证搜索"（欠定题候选的搜索），
-   * 而这条走的是既有的夹具路径（与 `PYRAMID_PROMPT` 同类），默认就该能跑。
-   */
+  /** 代表题三：平面直角三角形：与上面两条同一条纪律：精确匹配一个固定句子，题面只给关系、数字由系统挑并写进 assumptions。 */
   { all: ["三角形", "ab⊥ac"], exact: PLANAR_TRIANGLE_PROMPT, skillIds: ["planar-basics"], build: () => planarRightTrianglePlan() },
-  /**
-   * **Task 11（2026-10-12）：一边 + 一角 + 一面积**（调研 §2.1 的"解三角形条件与面积条件联立"）。
-   *
-   * 与上面那条**同一条纪律**（精确匹配一个固定句子、不挂实验开关），但它有一处关键不同：
-   * 夹具给的坐标是**错的**，所以**只有**按题面把坐标构造出来（见证搜索那条救援路径，
-   * 现在会把面积也算进去）才可能通过核验 —— 这条 e2e 因此真的在测"面积进了链"。
-   */
+  /** Task 11：一边 + 一角 + 一面积（调研 §2.1 的"解三角形条件与面积条件联立"）。*/
   { all: ["三角形", "面积"], exact: EXAM_TRIANGLE_PROMPT, skillIds: ["planar-basics"], build: () => examTrianglePlan() },
-  /**
-   * **Task 13（2026-10-12）：原用户那道题**（平面四边形 + 定比分点 + 沿 EF 翻折，`PC=4√3`）。
-   *
-   * 夹具故意填**错的折角**（30°），所以这一条走的正是 **Task 12 的折角反求**：
-   * 浏览器里能通过核验，就只可能是因为系统按 `PC=4√3` 把角算出来了。
-   *
-   * ## 2026-10-15：从"逐字匹配"改成**签名匹配**（用户现场）
-   *
-   * `exact` 要求归一化后**与夹具原文逐字相同**，而用户手上那句是**同一道题的另一种写法**
-   *（`△AEF` 对 `三角形AEF`、`AE=2/5 AD` 对 `AE:AD=2:5`，还多带了 `（1）证明…（2）求…` 两问）
-   * ⇒ 匹配不上 ⇒ 落到模型那条路 ⇒ 那一轮以"模型计划写不对"收场。签名里放的是**这道题的定义性特征**
-   *（四边形 + 翻折 + `PC=4√3`），不是排版。
-   *
-   * 同时它要 `allowWhenAsking`：这道题的问法里没有建模动词、还有"证明/求"，
-   * 否则会被"只在问读数"那道闸挡掉（见 `LocalIntent.allowWhenAsking` 的说明）。
-   */
+  /** Task 13：原用户那道题（平面四边形 + 定比分点 + 沿 EF 翻折，`PC=4√3`）。*/
   /** T6：两次顺序折叠（第二次折的是第一次折后的面）—— 只给四边形，折痕与两笔折由构造生成。 */
   // 用户原题（连等 `AD=AB=2CD=2`）：浏览器闭环用，验证解析与预览、确认、撤销整条链路。
   { all: ["AD=AB=2CD=2", "二面角"], allowWhenAsking: true, skillIds: ["spatial-modeling"], build: () => userChainPyramidPlan() },
   { all: ["四边形", "翻折", "折叠"], allowWhenAsking: true, skillIds: ["planar-basics", "spatial-modeling"], build: () => userFoldChainPlan() },
   { all: ["四边形", "翻折", "pc=4√3"], allowWhenAsking: true, skillIds: ["planar-basics", "spatial-modeling"], build: () => userFoldPlan() },
   /**
-   * **代表题四（计划 V0c）**：椭圆。
-   *
-   * 与上面那条**同一条纪律**（精确匹配 + 不挂实验开关），但有一处**关键不同**：
-   * 题面是**方程**，两个半轴已经被分母钉死（`√9 = 3`、`√4 = 2`），
-   * 所以这里**没有"系统自选示例值"**这回事 —— 夹具的 `assumptions` 明说了这一点，
+   * 代表题四：椭圆：与上面那条同一条纪律（精确匹配 + 不挂实验开关），但有一处关键不同：题面是方程，两个半轴已经被分母钉死（`√9 =
+   * 3`、`√4 = 2`），所以这里没有"系统自选示例值"这回事 —— 夹具的 `assumptions` 明说了这一点，
    * 免得用户以为自己看到的是一条随手挑的曲线。
    */
-  /**
-   * **Task 14：直线与圆锥曲线的交点**（`conicChord` 判据的产品路径）。
-   *
-   * 两条意图都带 `exact`，与椭圆那条互不相同，所以"谁先匹配"不成问题；放在这里只是让
-   * "椭圆这一族"读起来挨着。
-   *
-   * **反例那条故意共用同一份计划**：题面说要 `y = 1` 的交点，而图画的还是 `y = 0` 与 `(±3, 0)`。
-   * 于是浏览器里那条"应该失败"绝不可能来自"计划恰好画对了"—— 判据真的在比。
-   */
+  /** Task 14：直线与圆锥曲线的交点（`conicChord` 判据的产品路径）。*/
   { all: ["椭圆", "x²/9+y²/4", "相交于"], exact: CONIC_CHORD_PROMPT, skillIds: ["conics-tangents"], build: () => conicChordPlan() },
   { all: ["椭圆", "x²/9+y²/4", "相交于"], exact: CONIC_CHORD_MISMATCH_PROMPT, skillIds: ["conics-tangents"], build: () => conicChordPlan() },
   { all: ["椭圆", "x²/9+y²/4"], exact: CONIC_ELLIPSE_PROMPT, skillIds: ["conics-tangents"], build: () => ellipsePlan() },
@@ -562,17 +465,15 @@ export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact
   { all: ["双曲线", "x²/9−y²/4"], exact: HYPERBOLA_PROMPT, skillIds: ["conics-tangents"], build: () => hyperbolaPlan() },
   { all: ["抛物线", "y²=4x"], exact: PARABOLA_PROMPT, skillIds: ["conics-tangents"], build: () => parabolaPlan() },
   /**
-   * **Task 15（函数与导数纵向）的两道题**，放在通用的「f(x) + 切线」之前：
-   * 通用那条只要求两句关键词都出现、不要求逐字相等，所以它会把这道**尖点负例**
+ * Task 15（函数与导数纵向）的两道题，放在通用的「f(x) + 切线」之前：
+ * 通用那条只要求两句关键词都出现、不要求逐字相等，所以它会把这道尖点负例
    * 也抢过去（那时图会照 x³−3x 画，反例就不再是反例了）。
    */
   { all: ["f(x)", "1/x"], exact: FUNCTION_DOMAIN_PROMPT, skillIds: ["functions"], build: () => functionDomainPlan() },
   { all: ["f(x)", "|x|", "切线"], exact: FUNCTION_CORNER_PROMPT, skillIds: ["functions", "conics-tangents"], build: () => functionCornerPlan() },
   /**
-   * **代表题五（计划 V0d）**：函数图像与它在某点的切线。
-   *
-   * 要 `functions` 与 `conics-tangents` **两份清单**：曲线由前者创建，切线由后者作 ——
-   * 少给一份，模型上下文里就少一个动作，编译时才发现（而那时已经晚了）。
+   * 代表题五：函数图像与它在某点的切线：要 `functions` 与 `conics-tangents` 两份清单：曲线由前者创建，切线由后者作
+   * ——少给一份，模型上下文里就少一个动作，编译时才发现（而那时已经晚了）。
    */
   { all: ["f(x)", "切线"], exact: FUNCTION_TANGENT_PROMPT, skillIds: ["functions", "conics-tangents"], build: () => functionTangentPlan() },
   /**
@@ -616,11 +517,8 @@ export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact
   { all: ["cube"], skillIds: ["spatial-modeling"], build: (input) => CUBE({ ...input, size: sizeFrom(input.prompt, 2) }) },
   { all: ["点"], any: ["画一个点", "画个点", "作一个点", "建一个点", "添加一个点", "画一点", "画点", "添加点"], skillIds: ["planar-basics"], build: (input) => PLANAR_POINT({ ...input, size: sizeFrom(input.prompt, 1) }) },
   /**
-   * **矩形沿对角线折起**（A3，2026-10-26）：**通用族意图**，不逐字匹配原题 ——
-   * 边长、点名、折痕（AC 或 BD）、折角都从题面读。缺折角 ⇒ 澄清；目标被否定 ⇒ 只读回答；
+   * 矩形沿对角线折起：通用族意图，不逐字匹配原题 ——边长、点名、折痕（AC 或 BD）、折角都从题面读。缺折角 ⇒ 澄清；目标被否定 ⇒ 只读回答；
    * 读不全（缺边、折痕不是对角线）⇒ 说明原因，不猜。
-   *
-   * 放在既有翻折夹具**之后**：代表题仍走它们原来的路径（不抢）。
    */
   { all: ["矩形"], any: ["折起", "翻起", "翻折", "折叠"], allowWhenAsking: true, skillIds: ["spatial-modeling"], build: RECTANGLE_FOLD },
   /**
@@ -642,15 +540,8 @@ const CREATION_VERBS = ["画", "作", "建", "添加", "创建", "放", "来一�
 const MEASUREMENT_QUESTIONS = ["是多少", "多少", "多大", "多长", "求", "怎么", "为什么", "吗"]
 
 /**
- * **这是不是一道"只在问读数"的分析题？**
- *
- * 现场（2026-10-02 查实）：把"这个正方体的内切球半径是多少"喂进本地规划器，命中的是
- * 既有的「正方体」条目 —— 它会**去新建一只正方体**，而用户要的是一个读数。
- * 这与上面两条注释里的纪律是同一条（不认裸词"四面体"、不认裸词"球"）：
- * **认不出时老实问路，比悄悄改文档好**（见本文件开头那条纪律）。
- *
- * **边界（如实写清）**：只挡"**没有任何建模动词**"的问句。像"画出这个正方体的内切球"
- * 这种既在问几何、又明确要求作图的句子照旧走建模 —— 它确实是在要求作图。
+ * 这是不是一道"只在问读数"的分析题？：现场：把"这个正方体的内切球半径是多少"喂进本地规划器，命中的是既有的「正方体」条目 ——
+ * 它会去新建一只正方体，而用户要的是一个读数。
  */
 export function isAnalysisQuestion(prompt: string): boolean {
   const normalized = prompt.toLowerCase()
@@ -664,7 +555,7 @@ export function isAnalysisQuestion(prompt: string): boolean {
 export function matchLocalIntent(prompt: string, options: { enableFreeApex?: boolean } = {}): LocalIntent | null {
   const freeApex = options.enableFreeApex === true ? freeApexIntentFor(prompt) : null
   if (freeApex !== null) return freeApex
-  // **形状名的同义词在匹配层归一**（2026-10-27，探针 §11.5 缺口①）：`长方形` 与 `矩形` 是同一个形状，
+  // 形状名的同义词在匹配层归一：`长方形` 与 `矩形` 是同一个形状，
   // 而求解层（`readRectangleFold`）本来就两个词都认。以前意图表只写 `矩形`，于是整句落到
   // "本地规划器只认识几条固定指令"、用户被告知换一种说法。归一放在**这一处**，不要给每条意图再抄一份同义词。
   const normalized = prompt.toLowerCase().replaceAll("长方形", "矩形")

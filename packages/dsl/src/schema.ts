@@ -11,13 +11,7 @@ const primitiveTypes = new Set(["point", "point3", "line", "line3", "segment", "
  * 切线由内核约束的解析切向给出。直线 / 折线不在列：它们处处是自身，再"作切线"没有数学含义。
  */
 const tangentSourceTypes = new Set(["function", "circle", "arc", "parabola", "ellipse", "hyperbola"])
-/**
- * "实体"这一族。`sphere` 在 2026-10-01 加入：它**可以**当剖切截面的来源（球 ∩ 平面有解析解）。
- *
- * 注意布尔交那三处（`intersectionLine` / `intersectionSolid` / `intersectionFace` /
- * `intersectionPoint3`）在查这张表**之前**先查 `hasSphereSource`，所以球在那边仍然是被明确拒绝的
- * ——「能当截面的来源」与「能参与布尔交」是两件事，别因为共用了这张表就把后者也放开了。
- */
+/** "实体"这一族。`sphere` 在 2026-10-01 加入：它可以当剖切截面的来源（球 ∩ 平面有解析解）。*/
 const solidTypes = new Set(["cube", "pyramid", "cylinder", "cone", "polyhedron3", "sphere"])
 /**
  * **球不能参与布尔交**（spec §1）。本阶段能精确算的只有球 ∩ 平面（`spherePlaneSection3`）；
@@ -259,7 +253,7 @@ function isTangentAnchor(byId: Map<string, unknown>, value: unknown): boolean {
   if (!isRecord(value)) return false
   if (value.kind === "parameter") return isFiniteNumber(value.parameter) && (value.branch === undefined || value.branch === 0 || value.branch === 1)
   if (value.kind === "point") return typeof value.pointId === "string" && referenceType(byId, value.pointId) === "point"
-  // **过外点**（2026-10-16）：引用的同样必须是一个真实存在的点图元；分支只允许 0 / 1（最多两条切线）。
+  // 过外点：引用的同样必须是一个真实存在的点图元；分支只允许 0 / 1（最多两条切线）。
   if (value.kind === "through") return typeof value.pointId === "string" && referenceType(byId, value.pointId) === "point" && (value.branch === undefined || value.branch === 0 || value.branch === 1)
   if (value.kind === "common") return typeof value.otherSourceId === "string" && referenceType(byId, value.otherSourceId) === "function" && (value.branch === undefined || value.branch === 0 || value.branch === 1)
   return false
@@ -309,12 +303,8 @@ function referenceType(byId: Map<string, unknown>, value: unknown): string | und
 }
 
 /**
- * **文档校验的可注入判据**（Fix round 2 / I6）。
- *
- * 为什么是注入而不是直接 import：棱柱的"共面 / 自交 / 零体积"是**几何语义**，它唯一的实现
- * 在内核 `@draw/geometry-kernel` 的 `validatePrismInput`；而内核依赖 DSL，DSL 反向依赖它会成环。
- * 所以由调用方（`codec`，它本来就依赖两边）把那份判据传进来 —— 于是**创建路径与导入路径
- * 用的是同一份规则**，不会出现"创建时挡住、导入时放行"的裂缝。
+ * 文档校验的可注入判据：为什么是注入而不是直接 import：棱柱的"共面 / 自交 / 零体积"是几何语义，它唯一的实现在内核
+ * `@draw/geometry-kernel` 的 `validatePrismInput`；而内核依赖 DSL，DSL 反向依赖它会成环。
  */
 export interface DocumentValidationOptions {
   /** 输入是已经抬成世界顶点的底面多边形与拉伸向量；返回可读的失败原因（空数组表示通过）。 */
@@ -472,18 +462,7 @@ function validatePrimitive(value: unknown, byId: Map<string, unknown>, parameter
        */
       if (construction && construction.kind !== "prism" && (!Array.isArray(construction.sourceIds) || construction.sourceIds.some((sourceId) => typeof sourceId !== "string" || !byId.has(sourceId)))) errors.push("polyhedron3 construction is invalid")
       if (construction?.kind === "template" && (typeof construction.templateId !== "string" || (construction.parameterIds !== undefined && (!isDistinctStringList(construction.parameterIds, 1) || construction.parameterIds.some((parameterId) => !parameterIds.has(parameterId)))))) errors.push("polyhedron3 template construction is invalid")
-      /**
-       * 棱柱构造只钉**形状与数值**：底面至少三个点、向量有限且非零。
-       *
-       * 底面收**两种**写法（Fix round 2 / I6 + Deviation 5）：
-       * - 规格 §3.2 的输入形式：`base.plane`（原点 + 非零法向）+ **二维** `{x,y}` 点，
-       *   由 codec 在解析边界用内核的 `liftPrismBasePolygon` 抬成世界顶点；
-       * - 存储形式：世界坐标的三维点（`PrismConstruction` 里说明的那一种）。
-       *
-       * 自交 / 共面 / 零体积这类**几何语义**仍然不在这里实现（规格 §6.2："Schema 不重复实现
-       * 几何语义"）—— 它们经 `documentValidation.prismConstructionValidator` 钩子在
-       * **文档校验期**执行，判据就是内核的同一份 `validatePrismInput`（创建路径与导入路径共用）。
-       */
+      /** 棱柱构造只钉形状与数值：底面至少三个点、向量有限且非零。 */
       if (construction?.kind === "prism") {
         const base = isRecord(construction.base) ? construction.base : undefined
         const polygon = base && Array.isArray(base.polygon) ? base.polygon : undefined

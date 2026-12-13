@@ -305,16 +305,7 @@ export function polygonDiameter(points: readonly Vector3[]): number {
   return diameter
 }
 
-/**
- * **一个底面名可以派生出的顶面名**（按优先顺序）。
- *
- * 名字的形状与共享词表一致：**字母 + 至多两个后缀**。所以：
- * - 底面无后缀（`A`）：先试一层（`A′`、`A₁`、…），再试两层（`A′′`、`A′₁`、…）；
- * - 底面已带一层（`A′`，即题面自己写了撇的那种）：**只剩一层可加** ⇒ `A′′`、`A′₁`、… 。
- *
- * 这正是用户 2026-10-07 裁决的那条：底面已用 `A′` 时顶面叫 **`A′′`**（扩语法），
- * 而不是把整道题拒掉。三层及以上**不在词表里**，所以这里不去造。
- */
+/** 一个底面名可以派生出的顶面名（按优先顺序）：名字的形状与共享词表一致：字母 + 至多两个后缀。 */
 export function derivedNameCandidates(name: string): string[] {
   const used = pointNameSuffixCount(name)
   if (used < 0 || used >= 2) return []
@@ -366,12 +357,8 @@ export type StatedLengthLookup =
   | { kind: "invalid"; rejection: WitnessConstructRejection }
 
 /**
- * 从关系表里取"段的长度"：`segment-length` 直接给值；`perpendicular` / `parallel` 声明的是
- * **方向**，不约束长度。没提到就是自由值（由 `freeLength` 决定）。
- *
- * **"题面没提"与"题面给了个非有限值"必须分开**（复核 round 1 Important 3）：早先两者都返回
- * `null`，于是 `NaN` / `±Infinity` 会被 `freeLength` 静默换成 2 或 3 —— 题面给的数字消失，
- * 正是文件头承诺不做的事。非有限值在这里就是 `invalid`，与兄弟路径（`fixed` 高、`lateral-edge`）一致。
+ * 从关系表里取"段的长度"：`segment-length` 直接给值；`perpendicular` / `parallel` 声明的是方向，
+ * 不约束长度。没提到就是自由值（由 `freeLength` 决定）。
  */
 export function statedLength(relations: readonly WitnessRelation[], segment: readonly [string, string]): StatedLengthLookup {
   for (const relation of relations) {
@@ -403,18 +390,7 @@ export function segmentOf(target: readonly string[]): [string, string] | null {
   return [target[0], target[1]]
 }
 
-/**
- * **只看底面的**垂直判据（复核 round 2 / R21）：跨所有 `perpendicular` 关系找"这两条边互相垂直"，
- * 但**忽略任何点名了底面环以外顶点（如顶点 `P`）的关系**。
- *
- * 为什么必须排除环外顶点：`PB ⊥ AB` 与 `PB ⊥ BC` 是"侧棱垂直于底面"（`PB ⊥ 平面 ABCD`）的
- * 自然写法，它们说的是**线面垂直**，不是"B 处有一个底角直角"。第一版（round 1 的修法）
- * 全局探测这两条底边、不要求它们互为一对，于是把这个**完全合法的输入**误拒成"直角梯形"。
- * 方向必须是 **fail-closed 而不是 fail-open**：finding 9 的问题是"静默建成矩形"（方向错了），
- * 但正确方向是"拒"，不是"把合法输入也拒掉"。
- *
- * 两种等价编码都收：① 一条关系同时给出两条边；② 两条关系各给一条底边。
- */
+/** 只看底面的垂直判据：跨所有 `perpendicular` 关系找"这两条边互相垂直"，但忽略任何点名了底面环以外顶点（如顶点 `P`）的关系。 */
 export function baseEdgePerpendicular(relations: readonly WitnessRelation[], baseNames: readonly string[], edge: readonly [string, string]): boolean {
   return relations.some((relation) => {
     if (relation.kind !== "perpendicular") return false
@@ -449,34 +425,8 @@ export function baseEdgeParallel(
 }
 
 /**
- * **边上分点：四条点名 → 一个无量纲参数**（Task 10，2026-10-12）。
- *
- * ## 为什么要有这一处
- *
- * `segmentRatio` 的四条点名 `[p1,p2,p3,p4]` 配一个 `value = |p1p2| / |p3p4|`，
- * 而**同一个点**可以有好几种写法：
- *
- * | 题面 | targets | 锚（出现两次的名字） |
- * | --- | --- | --- |
- * | `AE:AD = 2:5` | `[A,E,A,D]` | `A`（已知点）⇒ 部分/整体 ⇒ `t = r` |
- * | `AE:ED = 2:3` | `[A,E,E,D]` | `E`（就是未知点）⇒ 部分/部分 ⇒ `t = r/(1+r)` |
- * | `EA:DA = 2:5` | `[E,A,D,A]` | `A`（已知点）⇒ 与第一行**同一个点** |
- *
- * 原先 `planCompiler.constructiblePoint` **只认第二行**（它要求未知点恰好落在第 1、2 位），
- * 于是最常见的 `AE:AD=2:5` 根本补不出来 —— 而"判据写两遍必然分叉"正是本仓反复吃亏的地方。
- * 所以这里收成**一处**：先认出"哪条点名把两条线段钉在同一条直线上"（**恰好一条名字出现两次**），
- * 再由它决定方向与分母。
- *
- * ## 四条纪律
- *
- * 1. **方向不许乱**：`EA`/`DA` 与 `AE`/`AD` 必须落到**同一个点**（锚决定方向，不是书写顺序）；
- * 2. **没有公共端点就拒绝**：两条线段不相交时，"这个点在哪条线上"说不清 ⇒ 不猜；
- * 3. **端点是同一个点就拒绝**：那样的线段没有方向；
- * 4. **比例越界就拒绝**：`t` 必须严格落在 `(0,1)` 内 —— `t = 1` 意味着这个点与端点重合，
- *    而"分点恰好落在端点上"不是分点。
- *
- * 参数是**无量纲**的：这一层不知道任何坐标，所以宿主怎么变，`t` 都不用改
- *（运行时的投影由既有的 `onHost` / `onPath` 绑定负责，见 `packages/dsl/src/types.ts`）。
+ * 边上分点：四条点名 → 一个无量纲参数：`segmentRatio` 的四条点名 `[p1,p2,p3,p4]` 配一个 `value =
+ * |p1p2| / |p3p4|`，而同一个点可以有好几种写法。
  */
 export type RatioParameterRefusalCode =
   | "not_four_targets"

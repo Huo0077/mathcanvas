@@ -1,29 +1,4 @@
-/**
- * **参数化立体的确定性计划适配**（T5，2026-11-05 四题修复）。
- *
- * 见 [实施计划](../../../../docs/superpowers/plans/2026-11-05-solid-geometry-four-cases.md) T5。
- *
- * ## 它解决的是什么
- *
- * 见证搜索能算出**顶点坐标**，但"可提交的草稿"还需要把**点名的辅助点**（中点、棱上分点、
- * 对角线交点）落成动作。此前这件事在两个产品入口里各写一遍（`localPlanner` 的两处
- * `solid.create_polyhedron`），而辅助点根本没进计划 —— 于是 Case 1/2/3 的草稿上
- * 永远缺 `E` / `D` / `M` / `O`，题设里那几条按名字说的条件一条都核不了。
- *
- * 这一层把"题面 → spec → 见证候选 → 动作链"收成**一处**，两个入口都从这里取：
- *
- * ```text
- * parseObligationWithLegacy → specForPrompt → searchWitness（内部 compilePlan + 独立核验）
- *   → solidWitnessActions（多面体 / 棱柱 + dynamic.create_bound_point）
- * ```
- *
- * ## 三条纪律
- *
- * - **只复用现有动作**：`solid.create_polyhedron` / `solid.create_face` / `solid.create_segment`
- *   / `dynamic.create_bound_point`。不新增公开宏动作、不改 actionRegistry。
- * - **点名不许被默认名字覆盖**：`vertexNames` 直接来自候选（题面的 `A₁B₁C₁` 就是 `A₁B₁C₁`）。
- * - **辅助点是绑定点**：宿主棱 + 参数，不是"位置碰巧正确的自由坐标点"。
- */
+/** 参数化立体的确定性计划适配：见 [实施计划] T5。 */
 
 import type { PlanEnvelope } from "./contracts"
 import { PLAN_SCHEMA_VERSION } from "./contracts"

@@ -1,29 +1,9 @@
 /**
- * **形状数据化**（S2；见 [立体图形覆盖扩宽设计](../../../../docs/superpowers/specs/2026-10-06-solid-shape-coverage-design.md) §3.1）。
- *
- * 四层共用的**形状描述**：入口语法产出它、搜索层按它枚举候选、内核按它构造坐标、核验器按它核题设。
- * 放在内核里，是因为它是四层共用的词汇（agent-core 已经依赖内核）。
- *
- * ## YAGNI（写死在这里，防"以后可能用得上"膨胀）
- *
- * 只含首批四族**真的用得到**的字段：新增一个 `FreeScalarKind` 是内核局部改动；
- * **新增一个顶层字段必须先有一次对应的形状块落地**。
- *
- * ## 自由标量（`FreeScalar`）的口径
- *
- * 题面没给、由搜索层在**固定的小整数网格**上决定的标量：**无连续优化、无 RNG**（沿用既有口径）。
- * `candidates` 存的是**固定值表**本身；"这一次用哪个顺序去试"是搜索层的 `seededOrder` 的事 ——
- * 放进 spec 会让同一份形状描述随 seed 变形。
+ * 形状数据化（S2；见 [立体图形覆盖扩宽设计] §3.1）：四层共用的形状描述：入口语法产出它、搜索层按它枚举候选、内核按它构造坐标、核验器按它核题设。
  */
 import type { WitnessRelation } from "./constructors"
 
-/**
- * 图形族。
- *
- * `planar-figure`（2026-10-11，乙案 Task 2）是**裸的平面图形**：一个环，
- * 每条边、每个角都由题面条件钉死。它与立体那几族**共用同一套关系词表**
- *（`segment-length` / `planarAngle` / …），所以多出来的只是一个"没有锥顶、没有顶环"的族名。
- */
+/** 图形族：`planar-figure`是裸的平面图形：一个环，每条边、每个角都由题面条件钉死。 */
 export type SolidShapeFamily = "pyramid" | "prism" | "frustum" | "sphere-relation" | "planar-figure"
 
 export type FreeScalarKind = "base-edge" | "base-angle" | "height" | "top-scale" | "radius"
@@ -57,13 +37,7 @@ export interface SolidShapeSpec {
   family: SolidShapeFamily
   /** 底面环，按题面点名顺序。 */
   base: string[]
-  /**
-   * **底面上的派生点**（T4，2026-11-05）：`AC 与 BD 相交于点 O` 这种"由底面的相交关系定出来的点"。
-   *
-   * 它**不进入** `base`：底面环仍然严格只有题面写的那些顶点。派生点只用于
-   * "顶点垂足落在它正上方"（`apex.foot`）以及后续分点（如 `M` 为 `PC` 中点）。
-   * 缺省 = 没有派生点，行为与改动前逐字相同。
-   */
+  /** 底面上的派生点：`AC 与 BD 相交于点 O` 这种"由底面的相交关系定出来的点"。 */
   derivedBasePoints?: readonly DerivedBasePoint[]
   /** 棱锥：顶点与垂足。 */
   apex?: { at: string; foot?: string }
@@ -80,15 +54,7 @@ export interface SolidShapeSpec {
    * **新增顶层字段必须先有一次对应的形状块落地**，斜棱柱就是那一次。
    */
   lateralTiltDegrees?: number
-  /**
-   * **这个斜向是谁给的**（Task 13 边界，2026-10-14）：题面**明说** ⇒ `"stated"`；
-   * 题面只说"斜"、没说斜多少 ⇒ `"representative"`（系统取的代表值）。
-   *
-   * 为什么必须有这一栏：构造层要按它决定**要不要写进 `freeValues`** —— 那一列的含义是
-   * "系统替你定了什么"，而题面明说的角**不是**系统定的。只有"斜向是多少"这一个数，
-   * 两种来源分不开，明说的角就会被写成系统自选。
-   * 缺省（`undefined`）= 直棱柱，没有斜向这回事，行为与改动前逐字相同。
-   */
+  /** 这个斜向是谁给的：题面明说 ⇒ `"stated"`；题面只说"斜"、没说斜多少 ⇒ `"representative"`（系统取的代表值）。 */
   lateralTiltSource?: "representative" | "stated"
 }
 

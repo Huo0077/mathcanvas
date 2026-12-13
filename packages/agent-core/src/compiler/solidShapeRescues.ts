@@ -21,13 +21,7 @@ import {
 } from "./witnessCoordinates"
 import { rescueWithSolvedFoldAngle } from "./foldRescues"
 
-/**
- * **六条棱长 → 四面体坐标**（2026-10-19，P1-1）。
- *
- * 现场：三棱锥 P-ABC，底面等边 2，PA=PB=2，PC=√6；模型坐标算错，核验失败。
- * 六条棱都给了，坐标应由解析构造给出。这里是救援：只在模型计划失败时用题面重新构造，
- * 最终仍由同一个核验器按八条/六条题设判定。
- */
+/** 六条棱长 → 四面体坐标：现场：三棱锥 P-ABC，底面等边 2，PA=PB=2，PC=√6；模型坐标算错，核验失败。 */
 function pairKey(first: string, second: string): string {
   return [first, second].sort().join("-")
 }
@@ -131,22 +125,17 @@ export function rescueWithTetrahedronEdges(context: PlanCompileContext, first: C
   }
 }
 
+/** 正方形底四棱锥的解析构造：题面：四棱锥 P-ABCD，底面正方形，AB=a，PC=PD=r，∠PCA=θ。 */
 /**
- * **正方形底四棱锥的解析构造**（2026-10-19，P1-1，solid-10）。
- *
- * 题面：四棱锥 P-ABCD，底面正方形，AB=a，PC=PD=r，∠PCA=θ。坐标由
- * `constructSquarePyramid` 解出；这里只负责识别构型、取参数、重编核验。
- */
-/**
- * **正四棱锥（只给底边与侧棱）**（2026-10-19，P1-1，solid-24）：
+ * 正四棱锥（只给底边与侧棱）：
  * 顶点在底面中心正上方，h²=l²−a²/2；不依赖点名，图上的默认名是 A–D、P。
  */
 /**
- * **正三棱锥（只给底边与侧棱）**（2026-10-19，P1-1）：
+ * 正三棱锥（只给底边与侧棱）：
  * 顶点在底面正三角形中心正上方，h²=l²−a²/3；默认名 A、B、C、P。
  */
 /**
- * **长方体（长、宽、高）**（2026-10-19，P1-1）：题面给 AB、AD、AA₁ 时直接解析构造。
+ * 长方体（长、宽、高）：题面给 AB、AD、AA₁ 时直接解析构造。
  */
 export function rescueWithCuboid(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.diagramVerification?.status === "passed" || first.plan === null || context.prompt === undefined) return null
@@ -359,11 +348,8 @@ export function rescueWithSquarePyramid(context: PlanCompileContext, first: Comp
 }
 
 /**
- * **右三棱柱的解析构造**（2026-10-19，P1-1，solid-13）。
- *
- * 题面：三棱柱 ABC-A₁B₁C₁，AA₁=L，A₁C⊥底面，∠ACB=90°，
- * A₁ 到平面 BCC₁B₁ 的距离 d1，直线 AA₁ 与 BB₁ 的距离 d2。
- * 距离类条件目前解析器读不出，所以这里允许 **unverified** 结果，但绝不把 failed 当成功。
+ * 右三棱柱的解析构造：题面：三棱柱 ABC-A₁B₁C₁，AA₁=L，A₁C⊥底面，∠ACB=90°，A₁ 到平面 BCC₁B₁ 的距离 d1，
+ * 直线 AA₁ 与 BB₁ 的距离 d2。
  */
 export function rescueWithRightPrism(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.diagramVerification?.status === "passed" || first.plan === null || first.obligations === null || context.prompt === undefined) return null
@@ -421,13 +407,7 @@ export function rescueWithRightPrism(context: PlanCompileContext, first: Compile
   }
 }
 
-/**
- * **等腰直角 + 等边 + 二面角**的解析构造（2026-10-19，P1-1，trig-23）。
- *
- * AB 为等腰直角三角形 ABC 的斜边，△ABD 为等边三角形，二面角 C-AB-D=θ。
- * 由 `constructDihedralTriangle` 给出两张共享 AB 的面；AB 长度不参与角度条件，
- * 取 2。二面角/等边能否核验取决于解析器，因此允许 `unverified`，不允许 `failed`。
- */
+/** 等腰直角 + 等边 + 二面角的解析构造：AB 为等腰直角三角形 ABC 的斜边，△ABD 为等边三角形，二面角 C-AB-D=θ。 */
 export function rescueWithDihedralTriangle(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.diagramVerification?.status === "passed" || first.plan === null || first.obligations === null || context.prompt === undefined) return null
   const prompt = normalizeGeometryPrompt(context.prompt)
@@ -483,11 +463,8 @@ export function rescueWithDihedralTriangle(context: PlanCompileContext, first: C
 }
 
 /**
- * **面环自交 → 按平面角序重排**（2026-10-19，solid-9/20 现场）。
- *
- * 模型给了正确的顶点，但面环顺序写成蝴蝶结（`[0,2,1,3]`），内核报
- * `face ring … self-intersects`。这里只重排**被点名的那些多面体的面环**：
- * 以面中心为原点、面法向为轴，按 atan2 排序；顶点数组与点名顺序不动。
+ * 面环自交 → 按平面角序重排：模型给了正确的顶点，但面环顺序写成蝴蝶结（`[0,2,1,3]`），内核报`face ring …
+ * self-intersects`。
  */
 export function rescueWithSortedFaceRings(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.ok || first.plan === null) return null
@@ -595,7 +572,7 @@ export function rescueWithSortedFaceRings(context: PlanCompileContext, first: Co
 }
 
 /**
- * **直四棱柱 + 梯形底**（2026-10-19，P1-1，solid-20）。由 AB、AD、CD 与体积解出高，
+ * 直四棱柱 + 梯形底。由 AB、AD、CD 与体积解出高，
  * 再用 `solid.create_prism` 建底面 + 拉伸；垂直/平行条件仍交给题设核验。
  */
 export function rescueWithTrapezoidPrism(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
@@ -654,7 +631,7 @@ export function rescueWithTrapezoidPrism(context: PlanCompileContext, first: Com
 }
 
 /**
- * **PA⊥底面 + AD=CD + 平面 PAC⊥平面 PBD**（2026-10-19，P1-1，solid-9）。
+ * PA⊥底面 + AD=CD + 平面 PAC⊥平面 PBD。
  * 解析构造出 A/B/C/D/P；平面垂直条件仍交给题设核验。
  */
 export function rescueWithPerpendicularPyramid(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
@@ -723,7 +700,7 @@ export function rescueWithPerpendicularPyramid(context: PlanCompileContext, firs
 }
 
 /**
- * **外心条件**（2026-10-19，P3-4，trig-89）：`2AB·AO=|AB|²` 与 `2AC·AO=|AC|²`
+ * 外心条件：`2AB·AO=|AB|²` 与 `2AC·AO=|AC|²`
  * 等价于 O 在 AB、AC 的垂直平分线上。取一个一般三角形与它的外心，直接重建平面图。
  */
 export function rescueWithCircumcenterPoint(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
@@ -766,13 +743,7 @@ export function rescueWithCircumcenterPoint(context: PlanCompileContext, first: 
   }
 }
 
-/**
- * **结构清洗：顺序 + 非法折角**（2026-10-19，P1-3）。
- *
- * 修复稿经常一次带两个独立缺陷：`EF` 排在建点之前、折角写成 `0°`。原先是两次独立救援，
- * 第一处修好后第二处仍会挡住编译。这里在**同一份计划**上依次清洗，再走正常核验/折角反求。
- * 0° 不是合法折角，按安全默认 90° 回填并写进 `assumptions`（可覆盖），不静默。
- */
+/** 结构清洗：顺序 + 非法折角：修复稿经常一次带两个独立缺陷：`EF` 排在建点之前、折角写成 `0°`。 */
 export function rescueWithStructuralRepairs(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.ok || first.plan === null) return null
   let plan = first.plan
@@ -877,9 +848,9 @@ export function rescueWithMaterialisedPoints(context: PlanCompileContext, first:
   const entries = missingNamedPoints(first.obligations.legacy, first.plan, first.result.draftDocument, context.document)
   if (entries.length === 0) return null
   /**
-   * **动手之前先查不相容**（Task 10）：两条题设把同一个点算到不同位置时，
-   * 这一轮**拒绝**并把两条来源都摆出来 —— 而不是"挑一个"或"造两个都叫这个名字的点"。
-   * 放在 `materialisedPointActions` **之前**：那一步只负责造，判据不归它。
+ * 动手之前先查不相容：两条题设把同一个点算到不同位置时，
+ * 这一轮拒绝并把两条来源都摆出来 —— 而不是"挑一个"或"造两个都叫这个名字的点"。
+ * 放在 `materialisedPointActions` 之前：那一步只负责造，判据不归它。
    */
   const conflict = conflictingMaterialisedPoints(entries, vertexNamesOf(first.plan) ?? [], first.plan.actions.length)
   if (conflict !== null) {

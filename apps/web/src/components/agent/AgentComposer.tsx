@@ -9,11 +9,8 @@ import { useRef, useState, type ReactNode, type Ref } from "react"
  */
 interface AgentComposerProps {
   /**
-   * 发送。
-   *
-   * 返回值是"这条指令被接受了吗"：`false`（或一个 resolve 成 `false` 的 promise）时
-   * **输入框不清空**，并显示一句可照做的说明（Fix round 1 / Minor 1）。
-   * 不返回结果（`undefined`）时按老口径清空 —— 老调用方与只关心"我发了什么"的用例不受影响。
+   * 返回值是"这条指令被接受了吗"：`false`（或一个 resolve 成 `false` 的 promise）时输入框不清空，
+   * 并显示一句可照做的说明。不返回结果（`undefined`）时按老口径清空 —— 老调用方与只关心"我发了什么"的用例不受影响。
    */
   onSend: (prompt: string) => void | boolean | Promise<boolean>
   /** 有回复在途：发送键变成"回复中"并禁用，避免连点发出重复指令。 */

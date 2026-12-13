@@ -2,16 +2,8 @@ import type { CurveRotation, PrimitiveSpec } from "@draw/dsl"
 import type { ConicPlacement } from "@draw/geometry-kernel"
 
 /**
- * **曲线绕定点旋转的"喂料层"**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 约定：`pivot` 是那个**定点**、`angle` 是绕它的转角（弧度）；几何本身由内核的 `placedConic` 落地，
- * 这一层只负责把文档里的两种定点写法喂给它。
- *
- * "圆心是一个点图元"的圆（`centerPointId`）**不参与**这套放置：它的圆心由那个点直接给出，
- * 再叠一次刚体转动只会让圆心在两个来源之间打架 —— 两种能力各自独立，这里明确二选一。
- *
- * 拆出来的原因：依赖图（`./graph`）与 `operations.ts` 都要用 `curveRotationPivotId`，
- * 而这些函数又依赖不到两者中的任何一个，放在这里就没有环。
+ * 曲线绕定点旋转的"喂料层"：约定：`pivot` 是那个定点、`angle` 是绕它的转角（弧度）；几何本身由内核的 `placedConic`
+ * 落地，这一层只负责把文档里的两种定点写法喂给它。
  */
 
 /**

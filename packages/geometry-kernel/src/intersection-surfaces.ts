@@ -233,21 +233,7 @@ function radiusAt(frame: SurfaceFrame, level: number): number | null {
   return ratio >= 0 ? frame.radius * ratio : null
 }
 
-/**
- * 顶点是否落在这张二次曲面上。
- *
- * 判据用的是二次曲面的**几何定义**（与 spec §3.1 规则 2 的写法一致）：圆柱 `|径向 − R| ≤ 容差`、
- * 圆锥 `|径向 − R(1 − 轴向/h)| ≤ 容差`；有 `bounds` 的有限实体还要求轴向落在 `[0, h]` 内。
- *
- * 为什么不用 `quadricValueAt(quadric, point)`：当初 A2 第 1 轮时 `quadric3FromPrimitive` 对**未旋转**的
- * 图元返回的是**局部**矩阵（底面在 z=0、径向中心在世界原点），并没有搬到 `center` 去。实测：
- * App 默认圆柱 `center:{x:3,y:0,z:0}` 的真曲面点 (4.5,0,1) 上 `quadricValueAt = 18`（应为 0），
- * `intersectPlaneQuadric3` 也把截面圆心算成 (0,0,1) 而不是 (3,0,1)。
- * 那条差异**已经在 A2 第 2 轮修掉**（`quadrics.ts` 的 `buildSolidQuadric` 改成一律做刚体共轭
- * `Q_world = Tᵀ·Q_local·T`，见提交 `a1bf4b9`），现在两条口径一致。这里仍走 `bounds` 帧：
- * 它是**实体自己的**轴 / 底面 / 高（有限实体的轴向范围只能从它读），而二次曲面矩阵不带 `bounds` 里的高。
- *（`rimCircles3` 与端面裁剪也读 `bounds` 帧。）
- */
+/** 顶点是否落在这张二次曲面上：判据用的是二次曲面的几何定义（与 spec §3. */
 function onSurfaceAt(frame: SurfaceFrame, point: Vector3): boolean {
   const axial = axialOf(frame, point)
   if (frame.height !== null && (axial < -RELATIVE_TOLERANCE * frame.scale || axial > frame.height + RELATIVE_TOLERANCE * frame.scale)) return false

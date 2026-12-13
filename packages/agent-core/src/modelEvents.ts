@@ -1,27 +1,6 @@
 /**
- * **归一化模型事件**（Task 1.4）。
- *
- * 计划原文：`ModelEvent = Started | Delta | ToolCall | Usage | Completed | Failed`
- * with `requestId`, `attemptId`, and provider metadata。
- *
- * ## 为什么要有这一层，而不是让每个适配器各自返回自己的形状
- *
- * 三家 provider 的流式事件长得完全不一样：OpenAI 兼容是 `choices[0].delta.content`，
- * Anthropic 是 `content_block_delta.delta.text`，Ollama 是一行一个完整 JSON。
- * 如果协调器直接读这些形状，那它就变成了"三家的联合解析器"——
- * 每加一家就要改一次状态机。归一化之后协调器只认下面这六种事件，
- * **providers 的差异被收在适配器里**。
- *
- * ## 三条纪律
- *
- * 1. **`reasoning` 只作为诊断元数据**。计划 Task 1.4 Step 4 原文："Preserve provider-specific
- *    reasoning fields only as diagnostic metadata; **do not treat them as tool results or facts**."
- *    所以它塞进 `Failed.metadata` / `Started.metadata` 这类**不会被当成内容**的位置，
- *    而不是拼进 `Delta.text`。
- * 2. **每个事件都带 `requestId` 与 `attemptId`**。没有它们就无法判断"这条事件属于哪次尝试"，
- *    而重试与修复通道正是靠这个区分。
- * 3. **`Failed` 必须带 `retryable`**。计划 Task 2.3 的恢复策略只重试 429/5xx/连接中断；
- *    认证与权限**绝不**自动重试。这个判断在本层做出，而不是让协调器去猜状态码。
+ * 归一化模型事件：计划原文：`ModelEvent = Started | Delta | ToolCall | Usage |
+ * Completed | Failed`with `requestId`, `attemptId`, and provider metadata。
  */
 
 /** 失败分类。**协调器的重试策略直接读它**（不是读 HTTP 状态码）。 */
@@ -29,14 +8,8 @@ export const FAILURE_KINDS = ["transport", "rate_limited", "server_error", "auth
 export type FailureKind = (typeof FAILURE_KINDS)[number]
 
 /**
- * **结束原因的归一含义**（T2.5，2026-10-24）。
- *
- * provider 的 `stop_reason` / `finish_reason` 各有各的拼写（`stop` / `end_turn` / `eos` …），
- * 而"这一轮到底算不算说完"只应该有一个答案。所以：**原始字符串一路保留**
- *（`ModelEvent.Completed.stopReason` 不改写，诊断还要用它），同时给一个归一含义供判据使用。
- *
- * `unknown` 是**真的未知**：没有结束标记（流被掐断）也在这一档 —— 调用方不许把它
- * 当成"正常结束"的证据。
+ * 结束原因的归一含义：provider 的 `stop_reason` / `finish_reason` 各有各的拼写（`stop` /
+ * `end_turn` / `eos` …），而"这一轮到底算不算说完"只应该有一个答案。
  */
 export const STOP_REASON_KINDS = ["normal", "tool_use", "length", "refusal", "cancelled", "unknown"] as const
 export type StopReasonKind = (typeof STOP_REASON_KINDS)[number]
@@ -125,11 +98,8 @@ export function classifyHttpFailure(status: number, body?: string): { failure: F
 }
 
 /**
- * **对一串归一化事件做一次"取消后不许再发事件"的过滤**（计划 Task 1.5 Step 5）。
- *
- * 抽成纯函数而不是散在适配器的流循环里：取消是**竞态**（取消信号与下一块数据谁先到不确定），
- * 而"取消之后一个工具事件都不许出去"是一条**安全性质**（模型可能已经拿着半截结果去下判断）。
- * 纯函数让它能被确定性地测，而不是靠时序碰运气。
+ * 对一串归一化事件做一次"取消后不许再发事件"的过滤：抽成纯函数而不是散在适配器的流循环里：取消是竞态（取消信号与下一块数据谁先到不确定），
+ * 而"取消之后一个工具事件都不许出去"是一条安全性质（模型可能已经拿着半截结果去下判断）。
  */
 export function* stopAfterCancel(events: Iterable<ModelEvent>, isCancelled: () => boolean): Generator<ModelEvent> {
   for (const event of events) {

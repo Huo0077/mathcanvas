@@ -3,26 +3,7 @@ import type { GeometryDocument } from "@draw/dsl"
 import type { DomainOperation } from "@draw/scene-graph"
 import type { DraftAction } from "@draw/scene-graph"
 
-/**
- * **Worker 消息边界**（Task 0.8）。
- *
- * 计划的两条要求，逐条落到这里：
- * 1. "Worker messages always carry `runId`, `draftId`, `draftVersion`, `requestId`, and `schemaVersion`"
- *    —— 这五个字段**每一条**消息都有，`parseWorkerRequest` 少一个就拒。理由不是形式主义：
- *    没有 `runId` 就无法把"应用被中断后回来的旧结果"认出来，没有 `draftVersion` 与 `requestId`
- *    就无法判断这条结果对应的是不是用户眼下看着的那份草稿（迟到结果会覆盖新预览）。
- * 2. "unknown message kinds are dropped and diagnosed" —— 未知 `kind` **不抛异常**，
- *    而是回一个 `dropped` 结果并带上原因码。抛异常会让一条不认识的广播把整条管道打死；
- *    静默丢弃则会让"为什么没反应"无从查起。
- *
- * **为什么校验要放在边界而不是各自 worker 里**：两边（主线程与 worker）都要用同一份规则，
- * 各写一份必然会分叉 —— 而且分叉的后果是"一边接受、一边拒绝"，最难查。
- *
- * 与 `packages/agent-core/src/schemas.ts` 的关系：那边守的是**模型输出**（不可信数据、字段白名单、
- * 未知字段即拒）。这边守的是**自家两条线程之间**的消息（结构性字段 + 版本），
- * 所以策略不同：未知 kind 是 drop 而不是 reject，且不禁止附加字段
- *（worker 之间传内部上下文是正常的，而模型不许多发明字段）。
- */
+/** Worker 消息边界：计划的两条要求，逐条落到这里。 */
 
 export const WORKER_SCHEMA_VERSION = "mathcanvas.worker.v1"
 
@@ -41,32 +22,17 @@ export interface GeometryCompileRequest extends WorkerMessageEnvelope {
   /** 编译与执行必须落在同一份基准文档上（否则 id 分配与校验都会漂）。 */
   base: GeometryDocument
   /**
-   * **用户原话**（Fix round 1 / C3）。
-   *
-   * 暂存 = 编译，而参数审计的三条判据看的是用户说了什么（"任意/恒定"要保留符号参数、
-   * 没说全的尺寸从原话里读、"采样不是证明"的披露）。可选：没有原话的调用方照旧可用。
+   * 用户原话：暂存 = 编译，而参数审计的三条判据看的是用户说了什么（"任意/恒定"要保留符号参数、没说全的尺寸从原话里读、"采样不是证明"的披露）。
    */
   prompt?: string
   /**
-   * **Phase N1 的统一 IR 开关**（`featureFlags.ts` 的 `agentNextPhaseFlags.obligationIR`；
-   * 控制器裁决 R6）。
-   *
-   * 为什么它必须**过这条边界**：Worker 是另一个线程，读不到主线程那份应用级开关，
-   * 而 IR 是在 Worker 里的 `compilePlan` 里产出的。所以主线程要把这个布尔**随编译入参**
-   * 一起交过去 —— 交不过去就等于"Worker 那条路的开关永远是关的"，那正是 R6 要消灭的
-   * "开关事实上不生效"。
-   *
-   * 可选，且**缺省 = 关**（`workerRuntime` 按 `=== true` 处理，不做兜底）。
-   * 与其他可选字段同一套策略：不给就是没有，`parseWorkerRequest` 不把它当必填。
+   * Phase N1 的统一 IR 开关：为什么它必须过这条边界：Worker 是另一个线程，读不到主线程那份应用级开关，而 IR 是在
+   * Worker 里的 `compilePlan` 里产出的。
    */
   obligationIR?: boolean
   /**
-   * **Phase N2 的见证搜索开关**（`featureFlags.ts` 的 `agentNextPhaseFlags.witnessSearch`；
-   * 控制器裁决 R11 / R37）。
-   *
-   * 与 `obligationIR` 完全同一套理由与同一套处理：Worker 是另一个线程，读不到主线程那份
-   * 应用级开关，而这个能力是在 Worker 里的 `compilePlan` 里生效的 —— 所以它必须随编译入参
-   * 一起交过去。可选，`workerRuntime` 按 `=== true` 处理，畸形载荷一律当关。
+   * Phase N2 的见证搜索开关：与 `obligationIR` 完全同一套理由与同一套处理：Worker 是另一个线程，
+   * 读不到主线程那份应用级开关，而这个能力是在 Worker 里的 `compilePlan` 里生效的 —— 所以它必须随编译入参一起交过去。
    */
   witnessSearch?: boolean
 }
@@ -79,21 +45,7 @@ export interface GeometryCheckRequest extends WorkerMessageEnvelope {
 
 export type GeometryWorkerRequest = GeometryCompileRequest | GeometryCheckRequest
 
-/**
- * **产物信封**（Task 2.4 Step 4："return **diff/check/artifact envelopes**"）。
- *
- * 在它之前，成功响应只有"操作列表 + 结果文档"。那对调用方是不够的，缺的正好是三件事：
- *
- * - **diff**：改了什么。自己比两份文档也能得到，但两份文档可能很大，而且"比出来的差异"
- *   与"事务自己算出来的差异"一旦不一致，调用方就没法判断该信谁。差异只有一处真相。
- * - **check**：这批操作是被校验过的吗、校验有没有全过。走 `check` 路径的调用方尤其需要
- *   这句话 —— 它问的就是"能不能落"，所以回答里必须有"检查过了"而不是"看起来没报错"。
- * - **artifact**：这份产物是哪一版草稿、哪一次请求、哪个运行算出来的。用户确认的必须是
- *   **他看过的那一份**，所以这三个标识要随产物一起回带，而不是靠调用方自己记。
- *
- * 另外补一个 `changed`：语义上没有变化的批次要如实说"没改"，否则撤销栈里会多出一个空步
- * （`commitTransaction` 已经在语义层做了这件事，这里只是把它**报出来**）。
- */
+/** 产物信封：在它之前，成功响应只有"操作列表 + 结果文档"。 */
 export interface WorkerSuccess {
   kind: "geometry.compile.result"
   schemaVersion: string
@@ -125,14 +77,8 @@ export interface WorkerSuccess {
    */
   completionAssumptions?: StructuredAssumption[]
   /**
-   * **被物化出 `document` 的那份动作**（Phase N2 / 裁决 R37②）。
-   *
-   * 为什么它必须过这条边界：救回路径会把搜索到的坐标与点名替换进计划，于是"这份文档是从
-   * 哪份动作算出来的"与请求里那份**不再相同**。而主线程的 `DraftStore.stage` 会拿调用方给的
-   * 动作**再核验一次**（那是"Worker 的响应不会悄悄丢掉报告"的保证）—— 少了这一项，
-   * 那一遍核验就会把救回来的图判成"未核验/失败"。
-   *
-   * 可缺省：只有真的发生了替换才会带（缺省的含义正是"请求里那份就是被物化的那份"）。
+   * 被物化出 `document` 的那份动作：为什么它必须过这条边界：救回路径会把搜索到的坐标与点名替换进计划，
+   * 于是"这份文档是从哪份动作算出来的"与请求里那份不再相同。
    */
   materialisedActions?: DraftAction[]
   /**

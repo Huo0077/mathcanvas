@@ -1,61 +1,17 @@
 import { assertNoSecrets } from "./redaction"
 
-/**
- * **benchmark 运行记录与报告**（实施计划 N4 的 `BenchmarkRun` / `BenchmarkReport`）。
- *
- * ## 三条硬规矩（缺一条就**抛**，不静默降级）
- *
- * 1. **必需字段必须"在"**：`caseId` / `provider` / `model` / `seed` / `mode` / `layer` / `status` /
- *    `evidence` / `cost` / `latency` / `humanReadability` 十一个字段一个都不能少
- *    （清单的唯一来源是 `BENCHMARK_RUN_REQUIRED_FIELDS`，别在这里数数）。
- *    "没测"要写成**显式的 `null`**（`cost` / `latency` / `humanReadability` 允许），**不是**把这个键删掉 ——
- *    删掉之后，"没测"与"忘了写"在报告里长得一模一样。
- * 2. **模式必须标识**：`mode` 只能是 `deterministic_local` 或 `real_provider`。
- *    把两者混在一张表里报出来，等于拿离线确定性回归冒充模型准确率 —— 这个项目已经
- *    为此写过好几次警告。
- * 3. **claim 必须有证据**：`evidence` 里每一条都要有非空的 `claim` / `status` / `evidence`。
- *    唯一的例外是 `status: "not_measured"`（那一轮什么都没测，逼它给出证据等于逼它编）。
- *
- * ## 为什么 `provider` 允许为 `null`
- *
- * 计划原文写"必须含 provider/model"，而 `deterministic_local` **本来就没有 provider**。
- * 所以口径是：**键必须在**；值是 `null` 表示"这一轮没有真实 provider 参与"，
- * 而 `real_provider` 模式下 provider / model **必须是非空字符串**。
- * 这样既没有编造一个 provider 名字，也没有把两者混在一起。
- */
+/** benchmark 运行记录与报告。 */
 
 export const BENCHMARK_MODES = ["deterministic_local", "real_provider"] as const
 export type BenchmarkMode = (typeof BENCHMARK_MODES)[number]
 
 /**
- * **这一轮真正跑了哪一层**。
- *
- * 加这个字段是被"写 runner"逼出来的，不是设计洁癖：原来只有一套结局词（见证层的
- * `verified_instance` / `no_witness` / …），而"只跑原话 → 题设的抽取"那一轮**根本没有见证结论**
- * —— 拿见证词去描述抽取结果是**范畴错误**，而一律写 `not_measured` 又会把"跑了抽取、
- * 只是没跑求解"说成"什么都没测"。两者都会让报告读起来是绿的、实际什么都没说。
- *
- * **`planning` 是第三个这样的范畴**（N4b；用户 2026-10-05 裁决 A）：应用内那次真实
- * provider 评测测的是"模型给出的计划有没有被 `compilePlan` 接受"，它**既不是抽取也不是见证** ——
- * 没有题设子句可数、也没有候选可核验。所以它同样必须是**自己一层、自己一套词**，
- * 而不是塞进上面两层里凑一个看起来正常的数字：那样报告会读起来是绿的、实际什么都没说
- * （这正是本文件 `:29-36` 警告的那种范畴错误）。
+ * 这一轮真正跑了哪一层：加这个字段是被"写 runner"逼出来的，不是设计洁癖：原来只有一套结局词（见证层的`verified_instance` / `no_witness` / …），而"只跑原话 → 题设的抽取"那一轮根本没有见证结论—— 拿见证词去描述抽取结果是范畴错误，而一律写 `not_measured` 又会把"跑了抽取、只是没跑求解"说成"什么都没测"。
  */
 export const BENCHMARK_LAYERS = ["extraction", "witness", "planning"] as const
 export type BenchmarkLayer = (typeof BENCHMARK_LAYERS)[number]
 
-/**
- * **人工可读性的三值**（实施计划 N4 第 `:324` 条的最后一项；2026-10-05 的 N4e）。
- *
- * 口径**写死在这里**，因为它是这一项的全部内容，而不是实现细节：
- *
- * - 三值 `readable` / `partly` / `unreadable`，只问一件事：
- *   **「一个不懂实现的人，能不能看懂它打算建什么、依据是什么？」**
- * - **判断者是「不懂实现的人」**，不是实现者 —— 所以软件里必须有地方让人**输入**这个判断
- *   （设置面板人读区的那三个按钮），而不是由代码替它算一个。
- * - **没有缺省值**：没人标注就是显式的 `null`（= 未标注），**不许**默认成 `readable`
- *   —— 「没标」与「标了说能读懂」是两件事，混起来会让空报告读起来是绿的。
- */
+/** 人工可读性的三值：口径写死在这里，因为它是这一项的全部内容，而不是实现细节。 */
 export const HUMAN_READABILITY_VALUES = ["readable", "partly", "unreadable"] as const
 export type HumanReadability = (typeof HUMAN_READABILITY_VALUES)[number]
 
@@ -79,36 +35,7 @@ export type BenchmarkRunStatus =
   | "planned" | "rejected"
   | "not_measured" | "error"
 
-/**
- * **每一层各自的词表**。
- *
- * - `extraction`：`extracted`（子句都被处理）/ `partial`（有抽出来的、也有读不出的残留）/
- *   `empty`（一条都没抽出来）；
- * - `witness`：三个见证结论与 `clarification` 与 `agent-core` **同词**（那边改了这里要跟着改）；
- * - `planning`（N4b）：`planned` / `clarification` / `rejected` —— 含义见下面那段，**不许含糊**；
- * - `not_measured` / `error` 每一层都有：前者是"这一轮没有测量"（例如没有凭据），
- *   后者是"跑了但失败了"。
- *
- * ## `planning` 层五个词的确切含义
- *
- * - **`planned`**：`compilePlan` 返回 `ok === true`，**并且**它产出的信封是 `kind: "plan"`。
- *   判据只有编译器那一个返回值：**不看模型自述**（"我觉得这个计划对"不算），
- *   也不需要金标准（这正是用户选这条口径的理由 —— 接受与否是客观的）。
- * - **`clarification`**（2026-10-05 第二次真实运行之后新增）：模型**没给计划，而是提了问**
- *   （信封 `kind: "clarification"`，`ok === true`）。
- *   **为什么要独立成一支**：那次运行的逐条行显示，被记成 `rejected` 的那一条其实是
- *   **模型自己发现了矛盾、于是要求用户二选一**（"AB 不能同时等于 3 和 5"）—— 那是**好**行为，
- *   而 `rejected` 这个格里**同时装着**"编译器把计划拒了 / 模型根本没给计划"（真失败）。
- *   **合成一个计数会把"模型做对了"读成"模型失败了"，方向恰好反过来。**
- * - **`rejected`**：**没被接受，且不是"在问"**。它覆盖两种，`evidence` 里都带**真实原文**，读者能分辨：
- *   ① 编译器拒了（`ok === false`，逐条诊断的 `code@path: detail`）；
- *   ② 模型给的是**只读回答**（`kind: "answer"`）或者**什么都没给**。
- *   ②仍然不是 `planned`：这一层测的是"**计划**被编译接受"——错的方向必须朝保守那边偏（fail-closed）。
- * - **`error`**：这一条题在跑的过程中**抛了**（`evidence` 带错误消息原文）。
- * - **`not_measured`**：这一轮**什么都没测**（没有 provider / 没有凭据），
- *   显式写 `null` 的 `provider` / `model` —— 这是 `real_provider` 唯一允许缺身份的一支
- *   （见本文件 `:262-268` 那条判据）。**没有凭据时不许"跳过"，也不许编一个数字**。
- */
+/** 每一层各自的词表。 */
 export const BENCHMARK_STATUSES_BY_LAYER: Record<BenchmarkLayer, readonly BenchmarkRunStatus[]> = {
   extraction: ["extracted", "partial", "empty", "not_measured", "error"],
   witness: ["verified_instance", "unverified_instance", "no_witness", "clarification", "not_measured", "error"],
@@ -150,11 +77,8 @@ export interface BenchmarkRun {
 }
 
 /**
- * **每题最多几轮**（实施计划 N4 第 4 条：「每题最多 3 轮」）。
- *
- * 按 `(mode, caseId)` 计：两种模式是**两次独立评测**（一次离线回归、一次真实模型），各自上限
- * `MAX_ROUNDS_PER_CASE`。超了**整份拒收** —— 一份"某一题跑了 9 轮"的报告会让聚合数字失去可比性，
- * 而它看起来完全正常。
+ * 每题最多几轮：按 `(mode, caseId)` 计：两种模式是两次独立评测（一次离线回归、一次真实模型），
+ * 各自上限`MAX_ROUNDS_PER_CASE`。
  */
 export const MAX_ROUNDS_PER_CASE = 3
 
@@ -364,10 +288,8 @@ export function buildBenchmarkReport(runs: readonly unknown[], where = "运行�
     // ②' 层也必须标识：每一层有自己的结局词表，跨层用词会被拒（拿见证词描述抽取层是范畴错误）。
     if (!BENCHMARK_LAYERS.includes(record.layer as BenchmarkLayer)) {
       /**
-       * 这句**刻意不点名"哪两层"**（2026-10-05 N4b 改）：加层之前它写的是
-       * "见证层的结局词描述不了抽取层"，于是加进第三层之后，那句话读起来像"只有这两层"。
-       * 层名清单已经由 `${BENCHMARK_LAYERS.join(" / ")}` 给全，后半句要说的是**道理**
-       *（每一层各有词表），不是再抄一遍名单 —— 下次再加层，这句不用改。
+       * 这句刻意不点名"哪两层"：加层之前它写的是"见证层的结局词描述不了抽取层"，于是加进第三层之后，那句话读起来像"只有这两层"。层名清单已经由
+       * `${BENCHMARK_LAYERS.
        */
       problems.push(`${label} 的 layer「${String(record.layer)}」未标识：只能是 ${BENCHMARK_LAYERS.join(" / ")} —— 每一层有自己的结局词表，跨层用词会被拒`)
       continue
@@ -449,7 +371,7 @@ export function buildBenchmarkReport(runs: readonly unknown[], where = "运行�
   if (problems.length > 0) throw new BenchmarkReportError(problems)
 
   /**
-   * **每题最多 `MAX_ROUNDS_PER_CASE` 轮**（计划 N4 第 4 条）。放在形状校验之后：
+ * 每题最多 `MAX_ROUNDS_PER_CASE` 轮。放在形状校验之后：
    * 形状问题先报，读者才不会被"轮数超限"引开。
    */
   const roundsByKey = new Map<string, number>()

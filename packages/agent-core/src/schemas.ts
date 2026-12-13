@@ -1,5 +1,5 @@
 import { MAX_PLAN_ANSWER_LENGTH, PLAN_SCHEMA_VERSION, type DraftAction, type ParseError, type ParseNote, type ParseResult, type PlanEnvelope, type PlanRelation, type PlanRelationKind, type PlanRelationTarget, type PromptNormalisations } from "./contracts"
-// 可改字段白名单只有动作层那一份（Fix round 1 / I14）：传输层不再手抄一份更窄的。
+// 可改字段白名单只有动作层那一份：传输层不再手抄一份更窄的。
 
 import { ACTIONS, type ActionSpec } from "./actionRegistry"
 import {
@@ -31,16 +31,7 @@ export { ACTIONS, type ActionAuditDescription, type FieldPolicy } from "./action
 export { parseActionInputs } from "./actionInputs"
 export { UNSUPPORTED_ACTION_IDS, auditEntryFor, describeActions, describeDefaultPolicies, isRegisteredActionId, repairRequestFor, unsupportedActionReason } from "./actionAudit"
 
-/**
- * 运行时 schema 校验与确定性 ID / 哈希（计划 Task 0.2）。
- *
- * 两条纪律来自计划与设计规格：
- * 1. **`unknown` 永不 cast 成 TS 类型** —— 一律经过 `parse*` 收敛（"never cast unknown to a TypeScript type"）；
- * 2. 模型的输出是**不可信数据**：未知 kind / 未知字段 / 未知 actionId / 重复 actionKey / 非有限数值 /
- *    超长字符串与数组 / 未加作用域的引用，全部**拒绝**并给出稳定的错误码，而不是"尽力修补"。
- *
- * 错误码是给 Agent 侧用来走"可见修复路径"的（设计规格 L990），所以它们必须稳定、可枚举。
- */
+/** 运行时 schema 校验与确定性 ID / 哈希：两条纪律来自计划与设计规格。 */
 
 export type { PlanDefaultPolicy } from "./contracts"
 export type { ActionId } from "./actionRegistry"
@@ -49,19 +40,8 @@ import { parseActionInputs } from "./actionInputs"
 import { unsupportedActionReason } from "./actionAudit"
 
 /**
- * **认得出但承载不了的名字**（Agent DSL 切片 Task 1）。
- *
- * 球体与三角形五心是**派生量**：内核算得出来（`solveCircumsphere3` / `solveInsphere3` /
- * `triangleCenter2`），但 DSL 里还没有承载它们的图元，也没有"由实体重算出一颗球"的路径。
- * 于是模型照着规格 §1.1 说"给我这个四面体的外接球"时，只有两种可能的行为：
- *
- * 1. 报 `unknown_action` —— 排障者会以为**模型编了一个动作**，而事实是登记表里
- *    没有承载它的位置。这两种失败的性质完全不同（一个是模型的错，一个是我们的缺口）；
- * 2. 报 `unsupported_action` 并说清原因 —— 模型据此可以改成"用观察工具读出半径与球心"，
- *    用户看到的也是一句实话。
- *
- * 所以这张表存在的唯一理由是**把"我们还做不到"与"你在瞎编"分开**（与 `actionIds.ts`
- * 头注释里那次真实故障同源：登记表过期会被误读成模型乱来）。
+ * 认得出但承载不了的名字：球体与三角形五心是派生量：内核算得出来（`solveCircumsphere3` / `solveInsphere3`
+ * /`triangleCenter2`），但 DSL 里还没有承载它们的图元，也没有"由实体重算出一颗球"的路径。
  */
 
 export function parseDraftAction(input: unknown, path = "action"): ParseResult<DraftAction> {
@@ -125,13 +105,7 @@ function describePlanShape(input: unknown): string {
   return `a ${typeof input}`
 }
 
-/**
- * 本批能核验的关系种类（设计 2026-10-03 §5.1）。**与 `contracts.ts` 的 `PlanRelationKind` 对齐**，
- * 由 `const RELATION_KINDS: readonly PlanRelationKind[]` 这一行注解保证：漏一个会在编译期报错。
- *
- * 为什么要有这张表而不是"kind 是任意字符串"：内核**没有判据**的关系（例如"相切"）如果被放进来，
- * 下游核验取不到残差，只能当"无法判定" —— 那是最容易被读成"已满足"的一种状态。
- */
+/** 本批能核验的关系种类。与 `contracts. */
 const RELATION_KINDS: readonly PlanRelationKind[] = ["perpendicular", "parallel", "coplanar", "pointOn", "equalLength", "ratio", "midpoint"]
 
 const COMMON_ENVELOPE_FIELDS = ["schemaVersion", "kind", "goal", "factIds", "assumptions"]
@@ -213,10 +187,8 @@ export function planEnvelopeToolParameters(actionItems: readonly JsonSchema[]): 
  * 传输层不抄一遍几何语义。
  */
 /**
- * **模型给的题面改写**的形状校验（2026-10-10 第二件）。
- *
- * 这里只校验"两条非空字符串"这一层；**语义**（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出）
- * 由 `promptNormalization.ts` 判 —— 那些判据只有一个家，这里不抄第二遍。
+ * 模型给的题面改写的形状校验：这里只校验"两条非空字符串"这一层；语义（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出）由
+ * `promptNormalization.
  */
 function readNormalisations(value: unknown, path: string, errors: ParseError[]): PromptNormalisations | null {
   const items = boundedArray(value, path, errors)
@@ -240,16 +212,7 @@ function readNormalisations(value: unknown, path: string, errors: ParseError[]):
 function readRelations(value: unknown, path: string, errors: ParseError[], notes: ParseNote[]): PlanRelation[] | null {
   const items = boundedArray(value, path, errors)
   if (!items) return null
-  /**
-   * **空数组 = 没声明**（2026-10-04 放宽，用户同意）。
-   *
-   * 原先这里报 `empty_relations`，理由是"声明了却一条都没有，等于什么也没回应"。那在
-   * **关系由模型声明**的时代说得通；现在关系改由**系统从原话里抽**，`relations` 只是
-   * "自愿补充"，空数组与不写是同一件事。用户现场就撞上过：模型写了 `relations: []`，
-   * 被拒一次、白跑一轮修复。
-   *
-   * 与 `assumptions` / `factIds` 同一条口径：**空 = 没声明**。
-   */
+  /** 空数组 = 没声明：原先这里报 `empty_relations`，理由是"声明了却一条都没有，等于什么也没回应"。 */
   if (items.length === 0) return []
   const relations: PlanRelation[] = []
   for (const [index, item] of items.entries()) {
@@ -262,22 +225,7 @@ function readRelations(value: unknown, path: string, errors: ParseError[], notes
 
     const kind = item.kind
     if (typeof kind !== "string" || !RELATION_KINDS.includes(kind as PlanRelationKind)) {
-      /**
-       * **只丢这一条，不作废整份计划**（2026-10-11 用户现场）。
-       *
-       * 原来这里 push 的是 `errors`，于是**一个不认识的词就能让整份计划作废**。两条理由说明
-       * 那处置过重、而丢弃是安全的：
-       *
-       * ① `relations` 是**自愿补充**的字段 —— 系统提示词原话是"关系由系统自己从题面里读，
-       *    你不需要声明它们"。一个可选的补充字段不该有作废整份计划的本事。用户现场：模型那一次
-       *    **把四边形画对了**（五条条件按它给的坐标逐条自算全中），却在 `relations[2]` 里写了
-       *    一个不认识的词 ⇒ 整份被拒 ⇒ 而那一轮仅有的修复额度已经花在另一处 ⇒ 整轮什么都没有。
-       * ② 丢掉它**不可能**放走一条本该被核验的关系：覆盖度判据（`relation_not_declared`）认的是
-       *    ⊥ / ∥ / 共面，而那三个**都在白名单里**，永远走不到这条分支。
-       *
-       * 但丢弃**必须说出来**（进 `notes`，由编译层变成 `warning`）：静默丢掉一条模型写过的
-       * 东西，正是本仓最忌的那种静默。**形状**仍然严格 —— `targets` 为空、多带字段照旧整份拒。
-       */
+      /** 只丢这一条，不作废整份计划：原来这里 push 的是 `errors`，于是一个不认识的词就能让整份计划作废。 */
       notes.push(fail(
         "unknown_relation_kind",
         `${itemPath}.kind`,
@@ -326,27 +274,12 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
   if (!isPlainObject(input)) return { ok: false, errors: [fail("invalid_type", "envelope", `expected the plan envelope object, got ${describePlanShape(input)}`)] }
 
   /**
-   * **`kind` 可以推断**（2026-10-04，用户同意放宽）。
-   *
-   * 实测四次不合格的信封，模型每次缺的顶层字段都不同（`kind` / `actions` / `factIds`），
-   * 而它稳定产出的是**动作本身**。`kind` 的信息量几乎为零：带 `actions` 就是 plan。
-   * 所以缺 `kind` 时按内容推断，**不再因为一个推断得出来的字段把整份计划拒掉**。
-   *
-   * 推断不出来（既没有 actions，也没有 questions/answer）时才真拒 —— 那时确实不知道它想干什么。
+   * `kind` 可以推断：实测四次不合格的信封，模型每次缺的顶层字段都不同（`kind` / `actions` / `factIds`），
+   * 而它稳定产出的是动作本身。
    */
   const kind = input.kind ?? ("actions" in input ? "plan" : "questions" in input ? "clarification" : "answer" in input ? "answer" : undefined)
   if (kind !== "plan" && kind !== "clarification" && kind !== "answer") {
-    /**
-     * **`kind` 读不出来时，仍要把"你不该带的字段"一起报出来**（Task 3，2026-10-12）。
-     *
-     * 现场（22:36 那条轨迹的第 6 次，脱敏）：模型把整份计划**包进了工具通道的壳**里 ——
-     * `{"arguments": "<计划字符串>"}`。原先这里**立刻返回**，只报一句
-     * `unknown_kind@envelope.kind: unexpected kind 'undefined'`，于是"壳整个不该有"这件事
-     * 一个字都没说，下一次它还会照那个壳再写一遍。
-     *
-     * 修法：读不出 `kind` 时按**所有 kind 的字段并集**查一次未知字段，两条错误一起给。
-     * 并集是**故意放宽**的一侧：这一支马上要拒绝，多列几个合法字段名不会放走任何东西。
-     */
+    /** `kind` 读不出来时，仍要把"你不该带的字段"一起报出来。 */
     const strayFields: ParseError[] = []
     rejectUnknownFields(input, [...ALL_ENVELOPE_FIELDS], "envelope", strayFields)
     return { ok: false, errors: [fail("unknown_kind", "envelope.kind", `unexpected kind ${quotedName(String(input.kind))}`), ...strayFields] }
@@ -355,20 +288,7 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
   const { required, optional } = ENVELOPE_BRANCHES[kind]
   rejectUnknownFields(input, [...COMMON_ENVELOPE_FIELDS, ...required, ...optional], "envelope", errors)
 
-  /**
-   * **样板字段漏了就当默认值**（2026-10-04，用户同意放宽）。
-   *
-   * 两处都不是"内容"，而是**只有一个合理取值的样板**：
-   * - `schemaVersion`：系统自己知道当前版本，模型漏了补上即可（它没有第二种取值）；
-   * - `factIds`：下游本来就归一到"空 = 没声明"（与 `assumptions` 同一条口径）。
-   *
-   * 为什么值得放宽：实测模型连续四次在不同的样板字段上翻车（`kind` / `actions` / `factIds`），
-   * 而**要求 `factIds: []` 这种零信息字段必须出现，收益为零、代价是每次运行都在这里失败**。
-   * 这与方案 C 是同一条原则：**质量门禁不能依赖模型稳定产出它能做对、但做不稳的东西。**
-   *
-   * 仍然必填的是 `goal`（给人看的一句话，模型一直写得出）与 `actions`（真正的意图）。
-   * `goal` **原样保留模型的话**，系统不替它编。
-   */
+  /** 样板字段漏了就当默认值：两处都不是"内容"，而是只有一个合理取值的样板。 */
   // 只在"给了但给错"时报错；缺失走默认值。
   if (input.schemaVersion !== undefined) {
     if (input.schemaVersion !== PLAN_SCHEMA_VERSION) {
@@ -376,16 +296,8 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
     }
   }
   /**
-   * **`goal` 也从"必填"改成"缺失就补"**（2026-10-15 用户现场）。
-   *
-   * 它原先必填的唯一理由是「**模型一直写得出**」—— 那个前提被现场证伪了：模型第 1 轮用错了
-   * 动作形状被拒，第 2 轮（**唯一的**修复轮）**整个 `goal` 字段都没交** ⇒
-   * `invalid_type@envelope.goal: expected a string` ⇒ 整轮停在一个字符串上。
-   *
-   * 与 `kind` / `schemaVersion` / `factIds` **同一条口径**：缺失走默认值。区别只在这里补的不是
-   * 一个常数 —— 编译器拿**题面原话**（第一句）补上（`planCompiler` 那一处），
-   * 所以**系统仍然不替模型编一句话**：显示出来的目标句就是用户自己写的题面。
-   * **"给了但不是字符串"照旧报错**：那是一次真错误，值得让模型知道。
+ * `goal` 也从"必填"改成"缺失就补"：它原先必填的唯一理由是「模型一直写得出」—— 那个前提被现场证伪了：模型第 1 轮用错了动作形状被拒，
+ * 第 2 轮（唯一的修复轮）整个 `goal` 字段都没交 ⇒`invalid_type@envelope.
    */
   const goal = input.goal === undefined ? "" : boundedString(input.goal, "envelope.goal", errors)
   const factIds = input.factIds === undefined ? [] : readStringArray(input.factIds, "envelope.factIds", errors)
@@ -404,14 +316,8 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
   const assumptions = !rawAssumptions || rawAssumptions.length === 0 ? undefined : rawAssumptions
 
   /**
-   * **关系表**（设计 2026-10-03 §5.1）：题目显式给出的几何关系，供执行前逐条核验。
-   *
-   * 只放行**这一个具名字段**，白名单不整体放宽 —— 提示词里"白名单之外的字段一律被拒"
-   * 那条纪律对别的字段仍然成立（实测：这个字段当初就是被 `rejectUnknownFields` 拒掉的）。
-   *
-   * 与 `assumptions` 同一条归一规则：缺省 / 显式 undefined / **空数组**都当"没声明"
-   *（2026-10-04 放宽：关系改由系统从原话里抽之后，`relations` 只是自愿补充，空数组与不写
-   * 是同一件事 —— 原先报 `empty_relations` 会让模型白跑一轮修复）。
+   * 关系表：题目显式给出的几何关系，供执行前逐条核验：只放行这一个具名字段，白名单不整体放宽 ——
+   * 提示词里"白名单之外的字段一律被拒"那条纪律对别的字段仍然成立（实测：这个字段当初就是被 `rejectUnknownFields` 拒掉的）。
    */
   const rawRelations = "relations" in input && input.relations !== undefined
     ? readRelations(input.relations, "envelope.relations", errors, notes)
@@ -419,10 +325,8 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
   const relations = !rawRelations || rawRelations.length === 0 ? undefined : rawRelations
 
   /**
-   * **模型给的题面改写**（2026-10-10 第二件）。与 `relations` 同一条口径：只放行这一个具名字段，
-   * 形状在这里校验（两条非空字符串），**语义**由 `promptNormalization.ts` 判 ——
-   * "指不回原文 / 编造点名 / 关系换弱"那些判据只有一个家，不在这里再写一遍。
-   * 缺省 / 空数组都当"没写"。
+   * 模型给的题面改写。与 `relations` 同一条口径：只放行这一个具名字段，形状在这里校验（两条非空字符串），语义由
+   * `promptNormalization.
    */
   const rawNormalisations = "normalisations" in input && input.normalisations !== undefined
     ? readNormalisations(input.normalisations, "envelope.normalisations", errors)

@@ -1,18 +1,7 @@
 import { auditEntryFor, type ActionAuditDescription } from "./schemas"
 import type { PlanDefaultPolicy, WorkspaceId } from "./contracts"
 
-/**
- * **默认策略的读取口**（Agent DSL 切片 Task 2；规格 §6.3）。
- *
- * 策略本身**只有一份**：传输层的动作登记表（`schemas.ts` 的 `ACTIONS`）。
- * 这个文件不做第二份策略表，它只做三件登记表自己做不了的事：
- *
- * 1. **把"缺了怎么办"读成结构化结果**（登记表里的字段是给人看的字面量）；
- * 2. **从用户原话里读数字**（`infer_from_facts` 的落点）—— 判据刻意窄：
- *    数字必须**紧挨着关键词**（"高 5"、"棱长 3"）。不做自然语言理解，
- *    因为"从一句话里猜尺寸"猜错的代价是替用户改了一道题，而猜对的收益只是少问一句；
- * 3. **审计上下文**（文档、工作区、已知参数、用户原话）的形状定义。
- */
+/** 默认策略的读取口：策略本身只有一份：传输层的动作登记表（`schemas. */
 
 export interface AuditContext {
   documentId: string

@@ -154,28 +154,8 @@ export function sampleEllipse(ellipse: EllipsePrimitive, steps = 128): Coordinat
 }
 
 /**
- * **双曲线的采样：参数扫的是「实轴」那条坐标**（Task 14，2026-10-12 修正）。
- *
- * ## 修的是什么
- *
- * 旧实现把参数扫在 x 上、却把 `radiusY·√(1 + t²/radiusX²)` 加到 y 上，于是算出来的曲线满足
- * `y²/radiusY² − x²/radiusX² = 1` —— **实轴在 y**。而 `axis` 的语义（题面侧唯一声明，
- * `diagramObligations.ts:150`）是**实轴**：`x²/… − y²/… = 1` 解析成 `axis: "x"`，注释原文
- * 「实轴沿 x」。核验文案（`diagramVerification.ts:361`）与焦点/顶点标记
- * （`GraphicsView.tsx:79`、`annotations.ts:18`）也都按实轴用。所以旧代码画出来的曲线与它
- * 自己的实轴、焦点**相差 90°**（`conicCoefficients` 的隐式形式同病，见那里）。
- *
- * ## 现在的口径
- *
- * - `axis: "x"` ⇒ `x'²/radiusX² − y'²/radiusY² = 1`（半实轴 `radiusX`，顶点 `(±radiusX, 0)`）；
- * - `axis: "y"` ⇒ `y'²/radiusY² − x'²/radiusX² = 1`（半实轴 `radiusY`，顶点 `(0, ±radiusY)`）。
- *
- * `domain` 是**那条坐标**的取值范围（`axis: "x"` 时是 x 范围，`axis: "y"` 时是 y 范围），
- * 只有 `|坐标| ≥ 半实轴` 的部分才存在，所以先夹到顶点。
- *
- * 返回**一支**：从下半支的外端扫到顶点、再从顶点扫到上半支的外端 —— 一个连通的 V，
- * 顶点只出现一次。**不能**把"参数落在顶点之间"的点也吐出来：那一段曲线根本不存在，
- * 而折线会把两侧连起来画出一条假的横线段。另一支由 `sampleHyperbolaBranches` 关于中心镜像。
+ * 双曲线的采样：参数扫的是「实轴」那条坐标：旧实现把参数扫在 x 上、却把 `radiusY·√(1 + t²/radiusX²)` 加到 y 上，
+ * 于是算出来的曲线满足`y²/radiusY² − x²/radiusX² = 1` —— 实轴在 y。
  */
 export function sampleHyperbola(hyperbola: HyperbolaPrimitive, domain: [number, number], steps = 64): Coordinate[] {
   const { center } = hyperbola
@@ -206,13 +186,7 @@ export function sampleHyperbola(hyperbola: HyperbolaPrimitive, domain: [number, 
   return [...sweep(-1, far, near), ...sweep(1, near, far).slice(1)]
 }
 
-/**
- * 视野框 → `sampleHyperbola` / `sampleHyperbolaBranches` 要的那个参数范围。
- *
- * 参数扫的是**实轴那条坐标**（见 `sampleHyperbola` 的说明），所以 `axis: "x"` 给 x 范围、
- * `axis: "y"` 给 y 范围。画布与导出共用这一份 —— 两处各写一份时，`axis: "y"` 那半一定会有人
- * 把 x 范围递进去（2026-10-12 修双曲线轴向时就是这么发现的）。
- */
+/** 视野框 → `sampleHyperbola` / `sampleHyperbolaBranches` 要的那个参数范围。 */
 export function hyperbolaDomain(
   bounds: { minX: number; maxX: number; minY: number; maxY: number },
   hyperbola: HyperbolaPrimitive

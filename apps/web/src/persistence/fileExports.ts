@@ -9,31 +9,7 @@ export type VectorExportFormat = "svg" | "dxf" | "pdf"
 /** 导出菜单上出现过的全部格式（供命令层与文档引用）。 */
 export type ExportFormat = VectorExportFormat | "html"
 
-/**
- * **文件下载 / 导出**（从 `App.tsx` 拆出）。
- *
- * 这里是"点一下菜单、把当前文档写成某种格式"这一族动作：`.mgeo` 保存、SVG / DXF / PDF / CSV / PNG 导出。
- * 它们此前是 `App.tsx` 里的七个闭包（约 70 行），夹在属性计算与文档恢复之间 ——
- * 而它们与"文档怎么被恢复、选中了什么"没有任何关系，只是**读文档、写文件**。
- *
- * ## 依赖是**取值函数**，不是值
- *
- * 工厂收的是 `getDocument` / `getExportableDrawings` 这样的 accessor，而不是当次渲染的文档。
- * 由调用方每次现取（`() => document`），所以：
- *
- * - 命令面板在 React 之外调用这些函数时不会读到**旧闭包里的旧文档**；
- * - 导出的是"按下去那一刻"的文档，而不是"上一次渲染时"的文档。
- *
- * 这条纪律在这个项目里有前科：`agentRunner` 的确认面板曾经提交**另一个会话**的草稿，
- * 根因就是模块级单槽存了快照而不是每次现取。
- *
- * ## 重依赖不许出现在同步调用链上
- *
- * `engineeringExporters` 静态依赖 `pdf-lib`（实测 429 kB / gzip 178 kB），而 PDF 导出只发生在
- * 用户点「导出」那一刻 —— 所以下面三处都是动态 `import()`。同步 import 会把它拉进入口 chunk
- *（那正是构建警告 "Some chunks are larger than 500 kB" 的成因）。**改这个文件时不要把
- * `engineeringExporters` 提到顶层**：那样入口会立刻胖回去 430 kB。
- */
+/** 文件下载 / 导出（从 `App.tsx` 拆出）：这里是"点一下菜单、把当前文档写成某种格式"这一族动作：`. */
 
 export interface FileExportDependencies {
   getDocument(): GeometryDocument

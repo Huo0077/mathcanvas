@@ -1,10 +1,4 @@
-/**
- * **直四棱柱 + 梯形底**的解析坐标（2026-10-19，P1-1，solid-20）。
- *
- * 题面：直四棱柱 ABCD-A₁B₁C₁D₁，AB⊥AD，AB//CD，AB=2，AD=3，CD=4，体积 36。
- * 梯形面积 = (AB+CD)/2·AD = 9，所以高 = 4。取 A=(0,0)、AB 沿 x、AD 沿 y，
- * C=(CD,AD)；上底面整体 z=height。纯数学层，返回 null 而不是 NaN。
- */
+/** 直四棱柱 + 梯形底的解析坐标：题面：直四棱柱 ABCD-A₁B₁C₁D₁，AB⊥AD，AB//CD，AB=2，AD=3，CD=4，体积 36。 */
 
 export interface Point3 {
   x: number

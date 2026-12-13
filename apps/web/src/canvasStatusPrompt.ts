@@ -3,24 +3,7 @@ import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { dynamicPointPaths, isDynamicPointPath } from "./dynamicPointPaths"
 import { resolveIntersectionPreviewPrompt, resolvePreviewInventoryPrompt, resolveStatusPrompt, type PromptCreationMode, type SceneControlMode } from "./statusPrompts"
 
-/**
- * **状态栏那句话是怎么算出来的**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 解析器本身在 `./statusPrompts`（那里只认结构化的输入）；这一层负责把**画布现在的样子**
- * （文档 / 选择 / 创建中 / 3D 显示开关 / 预览）折算成解析器要的那几个字段。
- * 分成两层是有理由的：解析器能脱离文档单独测，而"折算"这件事要看文档。
- *
- * ## 优先级（改这里之前先看这一行）
- *
- * **创建步骤 > 3D 显示开关提示 > 交线预览 > 默认的选择提示**。显示开关排在预览前面，
- * 是因为它是用户**刚刚按下按钮**触发的 —— 被"选择带来的预览"盖掉，会让人以为按钮没反应。
- *
- * ## 依赖刻意写成结构化的
- *
- * `creationStep` / `previewStatus` / `scenePreviews` 只声明这里真正读到的字段（`center` / `start` /
- * `points`、`kind` / `label` / `reason`），不 import 渲染层那一堆类型：状态栏只关心这几样，
- * 写窄了它就不会因为渲染层的字段改名而被动摇。
- */
+/** 状态栏那句话是怎么算出来的。 */
 export interface CanvasStatusPromptInput {
   document: GeometryDocument
   selectedIds: string[]

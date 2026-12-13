@@ -1,18 +1,5 @@
 /**
- * **选择与批量操作**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 七件事：点选 / 加选（`updateSelection`）、框选（`selectBox`）、批量锁定（`toggleLock`）、
- * 建组 / 解组（`createGroup` / `deleteGroup`）、对齐（`alignSelection`），以及"当前选中的是不是
- * 正好构成一个已有的组"（`selectedGroup`）。
- *
- * ## 三条写在这里的口径
- *
- * 1. **框选方向有语义**（CAD 约定）：**左→右**只选完全包含的，**右→左**选相交的。
- *    平面基础图元交给内核的 `selectPrimitivesInBox`；函数 / 圆锥曲线 / 派生曲线**没有解析的
- *    框相交几何**，所以只按"完全包含"判 —— 这不是漏判，是如实只保证能保证的那一半。
- * 2. **点选会清掉创建步骤**：正在画线的中途去点一个对象，意味着用户不画了。
- * 3. **选中模板实体时提示 Alt**：不说这句，用户永远找不到"单独选中一个面"的入口
- *    （二面角、剖切都靠它）。
+ * 选择与批量操作：七件事：点选 / 加选（`updateSelection`）、框选（`selectBox`）、批量锁定（`toggleLock`）、建组 / 解组（`createGroup` / `deleteGroup`）、对齐（`alignSelection`），以及"当前选中的是不是正好构成一个已有的组"（`selectedGroup`）。
  */
 
 import type { GeometryDocument } from "@draw/dsl"

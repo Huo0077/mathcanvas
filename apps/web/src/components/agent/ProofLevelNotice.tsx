@@ -13,9 +13,9 @@ import { describeProofLevel, PROOF_LEVEL_CURRENT } from "./proofLevelStatus"
  * 包根那两份导出**本身**（同引用，不是副本）。
  */
 export interface ProofLevelNoticeProps {
-  /** 接进这个构建的后端名。缺省＝包根导出的真实事实（2026-10-06 起是 `["lean4"]`）。 */
+  /** 接进这个构建的后端名。缺省＝包根导出的真实事实。*/
   wired?: readonly string[]
-  /** 交过审查记录的后端条数。缺省＝`PROOF_BACKEND_REVIEWS.length`（2026-10-06 起是 `1`）。 */
+  /** 交过审查记录的后端条数。缺省＝`PROOF_BACKEND_REVIEWS.length`。*/
   reviewedCount?: number
 }
 

@@ -2,11 +2,7 @@ import type { ParseError, RepairRequest } from "./contracts"
 import { ACTIONS, type ActionAuditDescription, type ActionSpec, type ActionId } from "./actionRegistry"
 
 /**
- * **动作的分类与审计说明**（从 `schemas.ts` 拆出，评审方案 2）。
- *
- * 四件事在这里：哪些动作"登记了但还不支持"（以及为什么）、哪些是可用的、每个动作对界面与审计
- * 该说什么、以及**修复请求**怎么生成（解析失败时交给模型的下一步提示）。它们全是**读登记表**得出的，
- * 没有任何自己的规则 —— 所以"新增一个动作要在这里补什么"是可以逐条检查的。
+ * 动作的分类与审计说明：四件事在这里：哪些动作"登记了但还不支持"（以及为什么）、哪些是可用的、每个动作对界面与审计该说什么、以及修复请求怎么生成（解析失败时交给模型的下一步提示）。
  */
 
 export const UNSUPPORTED_ACTION_IDS: Readonly<Record<string, string>> = {
@@ -48,7 +44,7 @@ function auditDescription(actionId: ActionId, spec: ActionSpec): ActionAuditDesc
     requiresAlias: spec.requiresAlias,
     inputs: spec.inputFields,
     enums: spec.enumValues ?? {},
-    // 引用字段从这里出去（Fix round 1 / M4）：编译器的引用解析表由它生成，不再有第二份。
+    // 引用字段从这里出去：编译器的引用解析表由它生成，不再有第二份。
     references: (spec.references ?? []).map((reference) => ({ ...reference })),
     required: spec.required ?? [],
     defaults: Object.entries(spec.defaults ?? {}).map(([field, policy]) => ({
@@ -83,13 +79,8 @@ export function describeDefaultPolicies(actionIds?: readonly string[]): ActionAu
 }
 
 /**
- * 把解析错误整理成**一次性修复请求**（计划 Task 4 + 规格 §7）。
- *
- * 只带 `reason` / `errors`（路径 + 原因码）/ `allowedChanges`（从错误路径去重而来）。
- *
- * `attempt` **不夹上限**（Fix round 1 / M7）：以前夹成恒等于 1，调用方永远分不清"第一次"与
- * "第三次"，于是"超出上限就拒绝再修"这条判据在调用方一侧根本无法实现。上限由
- * `MAX_REPAIR_ATTEMPTS` 表达，调用方自己比。
+ * 把解析错误整理成一次性修复请求：只带 `reason` / `errors`（路径 + 原因码）/
+ * `allowedChanges`（从错误路径去重而来）。
  */
 export function repairRequestFor(errors: readonly ParseError[], attempt: number, reason = "schema_invalid"): RepairRequest {
   return {

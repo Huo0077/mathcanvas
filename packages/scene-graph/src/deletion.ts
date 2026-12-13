@@ -1,19 +1,7 @@
 import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { functionAnalysisSourceId, isPlaceableConic, isSourceIdConstruction } from "./primitiveKinds"
 
-/**
- * **删除的级联判据**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 这一族回答一个问题：**删掉一个对象，会带走谁**。
- *
- * 判据是**派生性**，不是"有没有人引用"：交点、轨迹、连接完全由来源决定，自己不含独立几何 ——
- * 所以来源没了它们就没有独立存在的意义，应当被级联带走，而不是以 "object is referenced by
- * another object" 拒绝删除。反过来，一个被别的对象引用的普通图元被删时，引用方要**改指向或解绑**
- *（见 `unbindDeletedHost`），这才是"删除不留下悬空引用"的那一半。
- *
- * 搬动**逐行原样**：在 `operations.ts` 里它就是一段连续代码（起点 `/**` 在 2031、终点 `}` 在 2251，
- * 2026-09-25 第 62 轮逐行核对过）。
- */
+/** 删除的级联判据：这一族回答一个问题：删掉一个对象，会带走谁。 */
 
 /**
  * 一个图元"纯派生"地依赖哪些对象 —— 也就是"这些来源没了，它就没有独立存在的意义"。
@@ -139,14 +127,9 @@ function topologyReferences(primitive: PrimitiveSpec): string[] {
 }
 
 /**
- * **没有实体当锚时，把互相引用的拓扑收成一片**（2026-09-23，用户现场第二形态）。
- *
- * 用户那份文档里**没有 `polyhedron3`**：模型当年用约 10 个动作把 4 个顶点 / 6 条棱 / 4 个面
- * 各自拼出来（运行账本 `run-1-mue30vw6` 记着 `staging 10 action(s)`），于是族判定找不到"族"，
- * 点任意一片都被别的片引用 ⇒ `object is referenced by another object` ⇒ **整片都删不掉**。
- *
- * 判据取**连通分量**：从点中的那一片出发，反复把"引用了组内对象"与"被组内对象引用"的拓扑并进来。
- * 只认拓扑之间的引用，所以一个孤立的空间点、以及线 / 面 / 平面这些**构造**都不会被卷进来。
+ * 没有实体当锚时，把互相引用的拓扑收成一片：用户那份文档里没有 `polyhedron3`：模型当年用约 10 个动作把 4 个顶点 / 6 条棱
+ * / 4 个面各自拼出来（运行账本 `run-1-mue30vw6` 记着 `staging 10 action(s)`），于是族判定找不到"族"，
+ * 点任意一片都被别的片引用 ⇒ `object is referenced by another object` ⇒ 整片都删不掉。
  */
 function expandTopologyCluster(document: GeometryDocument, targets: Set<string>): void {
   const isTopology = (primitive: PrimitiveSpec) => primitive.type === "point3" || primitive.type === "edge3" || primitive.type === "face3"
@@ -183,16 +166,8 @@ export function deletionTargets(document: GeometryDocument, id: string): Set<str
      * 所以它们不该被排除在自由拖动之外。删除是另一回事：整族一起走。
      */
     /**
-     * **不再按 `construction.kind` 筛**（2026-09-23，用户现场："agent 创建的元素无法删除"）。
-     *
-     * 原先这里只认 `template` 与 `prism` 两种，于是 Agent 建的**正四面体**掉进了缝里 ——
-     * 它是**第三种构造** `fromPoints`（`solid.create_tetrahedron` → 内核 `buildFromPoints` 物化）：
-     * ① 删实体本身只删掉 `polyhedron3`，4 个顶点 / 6 条棱 / 4 个面留在画布上继续绘制；
-     * ② 删其中任意一个成员（用户点的往往是画布上那个顶点）被判成
-     *    `object is referenced by another object` 而**拒绝** —— 用户看到的就是"删不掉"。
-     *
-     * 四种构造（`template` / `prism` / `fromPoints` / `fromFaces`）的成员来路完全一样（都由实体自己物化），
-     * 删除语义必须一致：**一只实体 + 它自己物化出来的拓扑就是同一个对象**。
+     * 不再按 `construction.kind` 筛：原先这里只认 `template` 与 `prism` 两种，于是 Agent
+     * 建的正四面体掉进了缝里 ——它是第三种构造 `fromPoints`（`solid.
      */
     if (primitive.id === id || primitive.vertexIds.includes(id) || primitive.edgeIds.includes(id) || primitive.faceIds.includes(id)) return true
     // `template` / `fromPoints` / `fromFaces` 才有 `sourceIds`；`prism` **没有**这一支
@@ -202,7 +177,7 @@ export function deletionTargets(document: GeometryDocument, id: string): Set<str
   if (polyhedron && polyhedron.type === "polyhedron3") {
     for (const member of [polyhedron.id, ...(isSourceIdConstruction(polyhedron.construction) ? polyhedron.construction.sourceIds : []), ...polyhedron.vertexIds, ...polyhedron.edgeIds, ...polyhedron.faceIds]) targets.add(member)
   } else {
-    // 没有实体当锚（模型把立体拆成散片拼出来的那种文档，2026-09-23 用户现场）：按拓扑连通分量成组。
+    // 没有实体当锚：按拓扑连通分量成组。
     expandTopologyCluster(document, targets)
   }
   /**

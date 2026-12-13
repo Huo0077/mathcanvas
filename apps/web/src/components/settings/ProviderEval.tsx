@@ -20,43 +20,7 @@ import {
 import { runProviderAgentEval, type ProviderEvalDependencies } from "../../agent/fixtures/providerAgentEval"
 import { MAX_TRANSPORT_ATTEMPTS, resolveActiveProvider } from "../../agent/modelPlanner"
 
-/**
- * **设置 → 真实 provider 评测**（发布门禁第 2 条；用户 2026-10-05 选的方案 C）。
- *
- * ## 这里是这个应用里**会花钱**的地方（**两个**入口：agent 工具环 / 题集 planning）
- *
- * （2026-10-05 N4b 起是两个；此前只有 agent 工具环一个 —— 那句"唯一"就不再成立了，见复核 m5。）
- *
- * 所以面板的形状是被这条性质决定的，不是审美：
- *
- * 1. **两段式**：先"问"（解析「使用中」的那份配置 —— 这一步**不发**请求），
- *    再**显式确认**才真的跑。确认文案里必须写清**至少**会发出多少次请求与**发给谁**
- *    （"至少"不是含糊：每条题在传输类失败时会重试，单条最多 ×`MAX_TRANSPORT_ATTEMPTS`
- *    ⇒ 写着"将发出 N 次"是**假的精确**）；
- * 2. **一次都不许提前发**：解析失败时**提前 return、连规划器都不造** ——
- *    保证它的是**控制流**（两条 `run*` 里的 `if (!resolution.ok) return`）**加上钉着
- *    `planned === 0` 的用例**，**不是类型**（2026-10-05 复核 M-6 更正了这句原来的归因：
- *    类型只保证"返回里 provider 与 unavailable 互斥"，它管不到"有没有发请求"）。界面如实显示原因码；
- * 3. **不挂在任何自动路径上**：没有 `useEffect`、没有定时器 —— 只有点击。
- *
- * ## 面板里有**两套**评测，两个按钮，各自两段式、各自报自己的请求数
- *
- * 这是 2026-10-05 的裁决（N4b）：合并成一个按钮会让"我点了什么、会花多少钱"说不清。
- *
- * - **上面那套：agent 工具环**（旧 8 题夹具 × `TRIALS` 轮 = 24 次请求）。它测的是
- *   "agent 能不能按要求把图形建出来"（pass@1 / pass@3 / 工具选择），**行为一个字没改**；
- * - **下面那套：题集 planning**（题集里前 `PLANNING_EVAL_CASE_COUNT` 条 × `PLANNING_EVAL_TRIALS` 轮
- *   = 至少 `PLANNING_EVAL_REQUESTS` 次请求；题集总数读 `PLANNING_EVAL_TOTAL_CASES`）。
- *   它测的是"模型产出的计划有没有被 `compilePlan` 接受"，数据来自 `@draw/agent-core`
- *   的同一份题集 —— **与上面那套不是同一个坐标系**，两边的读数不能混着读。
- *
- * 两个数字（24 与 3）都是**算出来的**，规模只在各自的模块里定义一处。
- *
- * ## 读数不许编
- *
- * 跑完显示的是 `formatScorecard` / `formatPlanningReport` 的原文：延迟有数、
- * **成本写 `not measured`**（两条通道都能给 token 数，但仓里没有价目表）。
- */
+/** 设置 → 真实 provider 评测：所以面板的形状是被这条性质决定的，不是审美。 */
 const TRIALS = 3
 
 type PanelState =
@@ -67,17 +31,9 @@ type PanelState =
   | { kind: "done"; report: string }
   | { kind: "unavailable"; code: string; detail: string }
   /**
-   * **抛出**，与"没配好"是两件事：后者有原因码，前者只有一句话。
-   *
-   * 接住它是必须的，不是为了好看 —— 不接住的话 `setState({kind:"running"})` 之后 promise 被拒、
-   * 没人再更新状态，面板会**永远停在"正在跑…"**：那是"看起来在跑、实际什么都没发生"，
-   * 比如实报错坏得多。
-   *
-   * **2026-10-05 复核修正（两套通道同形）**：`failed` 原来**只有题集那套有**，
-   * 而旧的 agent 工具环那套（`ask` / `run`）没有 —— 于是它遇到同类异常时正是上面那种"永远停在正在跑"。
-   * 现在两套共用同一支状态。**这一支只让失败如实报出来**，
-   * 它**没有**修旧通道真正的缺陷（请求形状对真实规划器不成立 ⇒ 今天必然抛，
-   * 见 `apps/web/src/agent/fixtures/providerAgentEval.ts` 的说明）：那会改变旧评测的输入语义，需要单独裁决。
+   * 抛出，与"没配好"是两件事：后者有原因码，前者只有一句话：接住它是必须的，不是为了好看 —— 不接住的话
+   * `setState({kind:"running"})` 之后 promise 被拒、没人再更新状态，
+   * 面板会永远停在"正在跑…"：那是"看起来在跑、实际什么都没发生"，比如实报错坏得多。
    */
   | { kind: "failed"; detail: string }
 
@@ -316,12 +272,8 @@ export function ProviderEval({ dependencies }: { dependencies?: ProviderEvalDepe
                   <pre>{readableTextForDisplay(entry)}</pre>
                   {entry.group === null ? (
                     /**
-                     * 没有对象可读的那两条（`not_measured` / `error`）：**不给标注按钮**，
-                     * 因为它们不进可读性分母 —— 给了按钮就会出现"标了但没被数进去"。
-                     *
-                     * 那句"没有正文可读"**必须与正文本身同判据**（fix round，复核 m7）：
-                     * 这里问的是 `hasReadableBody(entry)`，与上面渲染正文用的是**同一个谓词** ——
-                     * 否则将来"有正文却写着没有正文"会**同屏自相矛盾**。
+                     * 没有对象可读的那两条（`not_measured` / `error`）：不给标注按钮，因为它们不进可读性分母 ——
+                     * 给了按钮就会出现"标了但没被数进去"。
                      */
                     <p>
                       {hasReadableBody(entry)
@@ -343,17 +295,8 @@ export function ProviderEval({ dependencies }: { dependencies?: ProviderEvalDepe
                     </p>
                   ) : (
                     /**
-                     * **有分组、但没有正文**（fix2 round，复核 §4 的 N5；实测**可达**：
-                     * 坏的 plan 信封 ⇒ `status: "rejected"` ⇒ `group === "rejected"` 且 `text === ""`）。
-                     *
-                     * 上一轮只覆盖了 `group === null` 那一支，于是这一支会**同屏自相矛盾**：
-                     * `<pre>` 里写着"（这一条没有正文可读）"，下面却摆着三个标注按钮 ——
-                     * 那等于让人对着**一个不存在的对象**打分。
-                     *
-                     * 所以"给不给按钮"也交给**同一个谓词** `hasReadableBody`。
-                     * **口径一个字没动**（控制器 fix2 裁决）：报告契约仍按 `status` 把这一条算进
-                     * `rejected` 那一组的分母（`rejected` 含"什么都没给"是已裁决的边界）——
-                     * 于是它会一直显示"未标注"，而那是**诚实的**：没有对象可判，就该一直未标注。
+                     * 有分组、但没有正文（fix2 round，复核 §4 的 N5；实测可达：坏的 plan 信封 ⇒ `status: "rejected"` ⇒
+                     * `group === "rejected"` 且 `text === ""`）。
                      */
                     <p>（这一条没有正文可读 —— 没有可判的对象，所以不提供标注；它仍然算在这一组的分母里）</p>
                   )}

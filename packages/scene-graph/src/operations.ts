@@ -12,7 +12,7 @@ export * from "./solidGeometry"
  * （拆文件时踩过：`export *` 看着像"把整个模块搬过来"，其实只搬了对外的那一面。）
  */
 
-// 绕定点旋转的喂料层在 `./curveRotation`（评审方案 2 拆出来的）。
+// 绕定点旋转的喂料层在 `./curveRotation`。
 export { curveRotationPivotId, resolveCurveRotation } from "./curveRotation"
 export { isDomainOperation } from "./operationNames"
 
@@ -34,7 +34,7 @@ export type DomainOperation =
   | { op: "deleteMeasurement"; id: string }
   | { op: "deleteObject"; id: string }
   /**
-   * **批量删除**（Task 0.4）：整批当作**并集**校验与级联，因此与选择顺序无关。
+ * 批量删除：整批当作并集校验与级联，因此与选择顺序无关。
    * 逐项 `deleteObject` 的循环做不到这一点 —— "点 A 与依赖它的直线 AB"一起选中时，
    * 先删点会被"仍被引用"拒绝、先删线又会把点留下，谁先谁后都不对。
    */
@@ -140,12 +140,7 @@ export interface PrimitiveUpdatePatch {
   unfoldProgress?: number
 }
 
-/**
- * 一份文档与另一份是否**在语义上不同**（Task 0.3：no-op 不该把 revision 推高）。
- *
- * 比较时把时间戳钉成常量：`updatedAt` 每次都变，不排除的话"没改动"永远会被判成"改动了"。
- * 其余字段一律参与比较 —— 包括重算出来的派生几何，所以"显式字段没变但交点因此重算"仍算改动。
- */
+/** 一份文档与另一份是否在语义上不同：比较时把时间戳钉成常量：`updatedAt` 每次都变，不排除的话"没改动"永远会被判成"改动了"。 */
 
 export function createPoint3(id: string, position: Vector3, binding: Point3Binding = { kind: "free" }): Point3Primitive {
   return { id, type: "point3", position: { ...position }, binding }
@@ -172,15 +167,10 @@ export function patchPoint3(id: string, position: Vector3): Extract<DomainOperat
 /** 实体的索引化拓扑（顶点数组 + 面环下标）；非实体或拓扑未物化时返回 null。 */
 
 /**
- * 文档的**派生立体读数**（Fix round 2 / I5）。
- *
- * `@draw/geometry-kernel` 的 `solveCircumsphere3` / `solveInsphere3` / `sectionSolid3` 返回
- * `DerivedSolidResult`（`exact` / `undefined` / `degenerate` / `approximate`），但那个区分
- * 只有真的被**生产路径**读出来才有意义 —— 否则"精确 / 不存在 / 退化"就只是内核里的一句空话。
- * 这个函数就是那个消费者：对已提交的文档逐只实体算出派生状态，供预览与诊断使用。
- *
- * 拓扑一律经 `solidTopology3`（本文件既有的那条路径）读取，**不另建一份**；
- * 求解本身也一律调用内核那三个函数，所以报告与内核永远同源。
+ * 文档的派生立体读数：`@draw/geometry-kernel` 的 `solveCircumsphere3` /
+ * `solveInsphere3` / `sectionSolid3` 返回`DerivedSolidResult`（`exact` /
+ * `undefined` / `degenerate` / `approximate`），但那个区分只有真的被生产路径读出来才有意义 ——
+ * 否则"精确 / 不存在 / 退化"就只是内核里的一句空话。
  */
 export interface SolidDerivedStatus {
   /**
@@ -191,16 +181,7 @@ export interface SolidDerivedStatus {
   solidId: string
   /** `derived.circumsphere` / `derived.insphere` / `derived.section`。 */
   code: string
-  /**
-   * **这份报告自己的状态词表** = 求解器那四个 + `stale`（2026-10-10 裁决）。
-   *
-   * 前四个（`exact` / `approximate` / `undefined` / `degenerate`）是内核求解器的返回值，
-   * 说的是"**解**怎么了"；`stale` 不是任何求解器的返回 —— 它说的是"**解还在，但已经不成立了**"
-   * （`derived.sphere_stale`：那只派生球还画在屏幕上，只是不再是宿主的球）。
-   *
-   * 为什么不能借 `undefined`：界面把 `undefined` 说成"不存在"，那对着一只**看得见的**球说，
-   * 是用户眼里最直接的那种假话（S5 遗留的待裁决项，至此结清）。
-   */
+  /** 这份报告自己的状态词表 = 求解器那四个 + `stale`。 */
   status: DerivedSolidResult<unknown>["status"] | "stale"
   /** 给人看的一句话：为什么是这个状态（`exact` 时给出结论，其余带上原因）。 */
   message: string
@@ -254,16 +235,7 @@ export function solidStatusReport(document: GeometryDocument, scope?: SolidDeriv
     report.push({ solidId: primitive.id, code: "derived.insphere", status: insphere.status, message: sphereStatusMessage("内切球", insphere) })
   }
 
-  /**
-   * **过期的派生球**（S5；设计 §4.1 的"物化但不重算被否决"）。
-   *
-   * 正常时这一段**一行都不产出**（没问题就不该多噪声）。一旦产出，意思很具体：
-   * 画面上那只球**已经不再是宿主的球**（宿主现在没有这种球了，或者球被改过 / 重算没跑到）。
-   * 判据在 `derivedSphereLink.ts`，它从文档自己的坐标独立复核，不读构造方的自述。
-   *
-   * 归属写在**宿主实体**上（这条读数说的是"这只实体的球过期了"），
-   * 具体是哪只球由 `sourceId` 指出 —— 与 `derived.section` 的记法一致。
-   */
+  /** 过期的派生球（S5；设计 §4.1 的"物化但不重算被否决"）。 */
   for (const stale of staleDerivedSpheres(document)) {
     if (solidFilter && !solidFilter.has(stale.hostId)) continue
     report.push({ solidId: stale.hostId, code: "derived.sphere_stale", status: "stale", message: stale.link.reason, sourceId: stale.sphereId })
@@ -284,7 +256,7 @@ export function solidStatusReport(document: GeometryDocument, scope?: SolidDeriv
       : result.status === "approximate"
         ? `截面（数值近似，残差 ${result.residual.toPrecision(3)}）：${result.value.classification}。`
         : `截面：${result.reason}`
-    // `sourceId` 是**这一刀是哪条截面**（Fix round 1 / M1）：只写 `solidId` 的话，
+    // `sourceId` 是这一刀是哪条截面：只写 `solidId` 的话，
     // 同一只实体上的两条截面会产出两条一模一样的记录 —— 界面分不清行、React key 还会撞，
     // 模型也读不出"是哪条截面的分类"。
     report.push({ solidId: primitive.sourceId, sourceId: primitive.id, code: "derived.section", status: result.status, message })
@@ -302,34 +274,34 @@ export function solidStatusReport(document: GeometryDocument, scope?: SolidDeriv
  *   - 若绑定了文档参数，同时写它的值，因为 `resolveBoundPoint` 在有 `parameterId` 时只看那个参数。
  */
 
-// 三维对象的解析在 `./resolve3d`（评审方案 2 拆出来的）。
+// 三维对象的解析在 `./resolve3d`。
 export { sectionMaterialization, solidVolumeHostFor } from "./resolve3d"
 export { recomputeDerivedObjects } from "./recompute"
 
 // 交面 / 交点与几个小几何辅助在 `./sectionRecompute`。
 
-// 删除的级联判据在 `./deletion`（评审方案 2 拆出来的）：这里只引入要用的，并把公开面转出去。
+// 删除的级联判据在 `./deletion`：这里只引入要用的，并把公开面转出去。
 export { cascadeDeletionClosure, deletionPlan, deletionTargets, layerDescendantIds, primitiveDirectDependencies, type DeletionPlan } from "./deletion"
 
 // 图元种类判据在 `./primitiveKinds`（deletion 也要用，放这里避免成环）。
 export { isPlaceableConic, isSourceIdConstruction, type SourceIdSolidConstruction } from "./primitiveKinds"
 
-// 依赖图那一族在 `./graph`（评审方案 2 拆出来的）：引入要用的，并把公开面转出去。
+// 依赖图那一族在 `./graph`：引入要用的，并把公开面转出去。
 export { getAffectedPrimitiveIds, getDependencyIndex, topologicalRecomputeOrder } from "./graph"
 
-// 解析类图元的重算在 `./analysisRecompute`（评审方案 2 拆出来的）。
+// 解析类图元的重算在 `./analysisRecompute`。
 
-// 路径查询与解析类图元的重算在 `./analysisRecompute`（评审方案 2 拆出来的）。
+// 路径查询与解析类图元的重算在 `./analysisRecompute`。
 export { parameterWindow, pathConstraint } from "./analysisRecompute"
 
-// 三维变换与可编辑性判据在 `./transforms`（评审方案 2 拆出来的）。
+// 三维变换与可编辑性判据在 `./transforms`。
 export { EDITABLE_GEOMETRY_TYPES, isFreeDraggable3, isRotatable3, managedPointIds, templateTopologyIds } from "./transforms"
 
-// 截面与交的重算在 `./sectionRecompute`（评审方案 2 拆出来的）。
+// 截面与交的重算在 `./sectionRecompute`。
 import { solidTopology3 } from "./sectionRecompute"
 import { staleDerivedSpheres } from "./derivedSphereLink"
 export { intersectionFaceRings, solidTopology3 } from "./sectionRecompute"
 
 
-// 写入口那一族在 `./apply`（评审方案 2 拆出来的最后一块）：这里只转出去。
+// 写入口那一族在 `./apply`：这里只转出去。
 export { applyOperation, parameterIsReferenced, type OperationResult } from "./apply"

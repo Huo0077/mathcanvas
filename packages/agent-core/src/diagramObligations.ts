@@ -156,7 +156,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
   resolveDirectedVectorRatios(givens, givenText, used)
 
   /**
-   * **长度连等整条解析**（2026-10-26）：`AD=AB=2CD=2` 这类混合连等必须在句型循环**之前**
+ * 长度连等整条解析：`AD=AB=2CD=2` 这类混合连等必须在句型循环之前
    * 整条消费，否则普通连等与倍数句型会各读一半（`AD=` 落进未核验、AB 拿到错误长度）。
    * 这里只处理"线段的 `=` 链"；单段长度与冒号比例仍走既有读取器。
    */
@@ -171,7 +171,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
   }
 
   /**
-   * **角等式链整条解析**（T03，2026-11-16）：`∠ADB=∠ADC=60°`、`∠ADB=∠ADC` 与
+ * 角等式链整条解析：`∠ADB=∠ADC=60°`、`∠ADB=∠ADC` 与
    * 类型/单位混用（`∠ADB=AB`、`∠ADB=60`、`∠ADB=60°=1rad`）在句型循环前整条消费，
    * 确保不会只吃一端而残留 `∠ADB=`，也不会把非法单位或长度=角度放行。
    */
@@ -277,20 +277,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
 
   for (const match of givenText.matchAll(UNREAD_CONDITION)) {
     if ([...match[0]].some((_, offset) => used.has(match.index + offset))) continue
-    /**
-       * **引「整句」，不引「第一个词」**（2026-10-05 修）。
-       *
-       * 原来是 `/^[^，,。；;\s]+/` —— 只取到第一个空白为止。于是 `∠ABC=60°`（**无空格**）拿到整条，
-       * 而 `∠PAB = 60°`（**有空格**）只拿到 `∠PAB`、`sin∠PAB = 0.5` 只拿到 `AB`、`AB:AD = 1:2`
-       * 只拿到 `AB:AD` —— **值全被截掉**。
-       *
-       * 为什么这是**用户可见的缺陷**而不是内部细节：`diagramVerification.ts` 把 residue 的
-       * `sourceText` **原样**变成核验 check 的文案，而那条 check 会出现在用户的"题设尚未核验"列表里。
-       * 用户看到的是"**∠PAB 没核验**" —— 条件本身没显示出来。
-       *
-       * 为什么此前没被发现：既有用例用的是 `∠ABC=60°`（**无空格**）那位，它一直是对的；
-       * **缺陷正好藏在"带空格的写法"那一侧**，而那是用户随手就会打出来的形状。
-       */
+    /** 引「整句」，不引「第一个词」：原来是 `/^[^，,。 */
       const clause = [...givenText.matchAll(/[^，,。；;\n]+/g)]
         .find((entry) => (entry.index ?? 0) <= match.index && match.index < (entry.index ?? 0) + entry[0].length)
       const sourceText = clause?.[0].trim() ?? match[0]
@@ -307,15 +294,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
     }
   }
 
-  /**
-   * **「（即 …）」是重述，不是一条新条件**（2026-10-10 用户现场）。
-   *
-   * 用户常把同一批条件再写一遍：`设 AD=2AB=2（即 AB=BC=1, AD=2）`。里面的等式照旧由上面的句型认
-   *（认得出就进 `givens`），但**这个外壳本身**不该在残留里变成一条"未核验的条件" ——
-   * 于是把整段括号标成"已用"，残留自然就干净了。
-   *
-   * **只认带重述标记的括号**（`即 / 也就是 / 亦即`）：普通括号里可能是真条件，不许一律豁免。
-   */
+  /** 「（即 …）」是重述，不是一条新条件：用户常把同一批条件再写一遍：`设 AD=2AB=2（即 AB=BC=1, AD=2）`。 */
   for (const match of givenText.matchAll(/[（(]\s*(?:即|也就是|亦即)[^）)]*[）)]/g)) {
     for (let offset = 0; offset < match[0].length; offset += 1) used.add((match.index ?? 0) + offset)
   }

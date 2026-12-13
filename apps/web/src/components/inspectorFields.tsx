@@ -5,21 +5,7 @@ import type { SolidRotation, Vector3 } from "@draw/dsl"
 import { NO_FILL, PLANAR_PALETTE, isActiveColour, normalizeColour } from "../palette"
 import { displayDegrees, numberValue, rotationRadians } from "./inspectorMath"
 
-/**
- * **属性检查器的表单骨架**（从 `PropertiesBar.tsx` 拆出）。
- *
- * 这里是"控件层面"的东西：所有面板共用的一小组字段原语。数值换算与度数读写
- * 在 `./inspectorMath`（纯函数，与 React 无关），本文件只放组件 ——
- * 一个文件既导出组件又导出函数时，`react-refresh` 会让整块面板丢掉状态。
- *
- * ## 为什么值得单独一个文件
- *
- * 它们此前散在 `PropertiesBar.tsx`（近千行）的中段，被下面几百行面板 JSX 夹着。
- * 评审方案 2 对 `PropertiesBar` 的要求是"按平面对象、模板实体、点集多面体、测量、工程标注
- * 拆分面板；用图元类型到编辑器的映射控制显示与禁用规则" —— 而**不管怎么拆面板，
- * 这些字段原语的实现只有一份**，所以它们是拆分的第一块地基：先把它拿出来命名，
- * 后面拆面板时才有共用的一层可依赖，而不是每个面板各自再写一个 `CoordinateField`。
- */
+/** 属性检查器的表单骨架（从 `PropertiesBar.tsx` 拆出）。 */
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label>{label}{children}</label>

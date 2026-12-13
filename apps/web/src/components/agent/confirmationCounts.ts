@@ -1,13 +1,6 @@
 import type { AgentDraftView } from "../../agentStore"
 
-/**
- * **确认面板的计数整理**（Task 2.5 Step 4）。
- *
- * 单独成模块有两个理由：
- * 1. `ConfirmationPanel.tsx` 只导出组件，`react-refresh` 才能正确热替换它；
- * 2. 这段逻辑要能**单独测** —— 它决定"哪几行会被列出来"，而那一取舍本身是产品判断
- *（只列真的有变化的类别：一份没有变化的清单会把真正需要注意的那一行埋掉）。
- */
+/** 确认面板的计数整理：单独成模块有两个理由。 */
 
 export interface CountDelta {
   label: string

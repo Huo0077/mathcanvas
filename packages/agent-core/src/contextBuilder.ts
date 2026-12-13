@@ -7,25 +7,9 @@ import { createSkillCatalog, type SkillBundle } from "./skills/catalog"
 export { factBelongsToDocument }
 
 /**
- * **上下文组装**（Task 2.2 Step 4）。
- *
- * 计划原文：include "live handles, confirmed facts, selected ordered refs, warnings, and only
- * requested details; never include credentials, hidden tool instructions, or chain-of-thought".
- *
- * ## 为什么"绝不包含"这几条要靠结构而不是靠自觉
- *
- * 这个函数的输出会**原样进模型提示词**。所以它不是"整理数据"，而是**模型能看到什么**的定义：
- * - 函数的入参里**根本没有**凭据、provider 配置、工具实现或模型的自述文本 ——
- *   没有入参就不可能被漏进输出，这比"记得过滤"可靠。
- * - 每一条进入输出的东西都必须**追到来源**：事实要能在观察结果里找到，
- *   引用要带 documentId 与已验证的内容哈希。追不到的一律丢弃并记一条警告 ——
- *   **丢弃要留痕**，否则"为什么模型没看到我刚说的话"无从查起。
- * - 有界：条数与字节数都设上限，超了就截断并如实说明（模型据此决定要不要再问一次）。
- *
- * ## 一处刻意的取舍：过期引用**不进上下文**，但进警告
- *
- * 哈希对不上的引用说明"文档在拿到手柄之后被改过"。把它塞进上下文会让模型基于旧位置下判断；
- * 直接静默丢掉又会让模型以为"用户没选中任何东西"。所以两者都不做：**不进引用列表，进警告**。
+ * 上下文组装：计划原文：include "live handles, confirmed facts, selected ordered refs,
+ * warnings, and onlyrequested details; never include credentials, hidden
+ * tool instructions, or chain-of-thought".
  */
 
 export interface Fact {
@@ -69,12 +53,8 @@ export interface ModelContext {
   /** 目标文档手柄 + 来源手柄：每次调用都带，模型据此说清"改的是哪一份"。 */
   handles: { target: DocumentHandle; sources: DocumentHandle[] }
   /**
-   * **这一轮绑定的会话与文档**（Agent DSL 切片 Task 5；规格 §5.1/§5.4）。
-   *
-   * 为什么要单独一块：提示词里必须能写出"你现在在哪个会话、哪份文档的第几版"，
-   * 否则模型会**跨会话引用对象**（规格 §7 明令禁止），而那种错误的症状是
-   * "它引用了一个用户根本看不见的对象"。`generation` 也在这里：确认提交时要拿它做
-   * Compare-and-Swap，"模型看到的是哪一版"必须与"用户确认的是哪一版"对得上。
+   * 这一轮绑定的会话与文档：为什么要单独一块：提示词里必须能写出"你现在在哪个会话、哪份文档的第几版"，否则模型会跨会话引用对象（规格 §7
+   * 明令禁止），而那种错误的症状是"它引用了一个用户根本看不见的对象"。
    */
   binding: { conversationId: string; projectId: string; documentId: string; generation: number }
   /** 工作区边界。 */
@@ -94,13 +74,7 @@ export interface ModelContext {
   skills: readonly { id: string; title: string; summary: string; limits: SkillBundle["manifest"]["limits"] }[]
   /** 只读出：可用动作名。 */
   availableActions: readonly string[]
-  /**
-   * **我们读不懂的题面从句**（2026-10-10 第二件：题面规范化通道）。
-   *
-   * 只在这类从句存在时才有这个键（与 `materialisedActions` 同一条纪律：没有就是**不存在**）。
-   * 模型据此在计划顶层给出 `normalisations`：逐条把那段原文换成标准写法。
-   * **它不是判据** —— 改写要过 `promptNormalization.ts` 的四道阀，核验照旧由内核做。
-   */
+  /** 我们读不懂的题面从句：只在这类从句存在时才有这个键（与 `materialisedActions` 同一条纪律：没有就是不存在）。 */
   unreadClauses?: readonly { sourceText: string; reason: string }[]
   /** 截断、过期、未知技能等如实记录。 */
   warnings: readonly ContextWarning[]
@@ -133,9 +107,7 @@ export interface BuildContextInput {
 /** 上限：条数与字节都要有界，否则"预算"只是说说。 */
 export const DEFAULT_FACT_LIMIT = 12
 /**
- * 一次最多把几条"我们读不懂的从句"交给模型（2026-10-10 第二件）。
- *
- * 只传给模型看，不进核验 —— 但它是**提示词预算**的一部分，所以有硬上限：题面里的从句通常两三条，
+ * 一次最多把几条"我们读不懂的从句"交给模型：只传给模型看，不进核验 —— 但它是提示词预算的一部分，所以有硬上限：题面里的从句通常两三条，
  * 多了说明要么题面确实很长、要么解析层出了别的问题，都不该靠"多塞几条"来解决。
  */
 export const MAX_UNREAD_CLAUSES = 6
@@ -242,23 +214,7 @@ function estimate(context: ModelContext): number {
 // ---------------------------------------------------------------- 会话上下文（规格 §5.3）
 
 /**
- * **会话上下文**（对话切片 Task 4；规格 §5.3）。
- *
- * 它回答的是"这条会话到这一轮为止，模型应该知道什么"：绑定、结构化摘要、**已确认**事实、
- * 最近消息、当前场景观察、以及那份**还没确认**的草稿视图。
- *
- * ## 顺序即优先级
- *
- * 规格 §5.3 给的组装顺序是"已确认事实 → 摘要 → 最近消息 → 当前场景观察"，
- * 而 §1.2 给的是**当前文档事实优先于旧对话**。两条一起读，规则是：
- * **场景是当前事实，先占预算且永不因消息被丢**；旧消息只是背景，预算不够时从最旧的开始丢。
- * 所以 `observation` 与 `facts` 是"固定开销"，`summary` 与 `messages` 争剩下的那部分。
- *
- * ## 未确认的草稿不是事实
- *
- * `facts` 里只有 `confirmed` 会活下来（`draft` / `stale` / `retracted` 一律丢掉）。
- * 草稿**视图**可以进上下文（模型得知道"有一份待确认的草稿"），但它进的是 `draft` 字段，
- * 不是事实列表 —— 否则摘要一压缩，"还没发生的事"就变成了"已经发生的事"。
+ * 会话上下文：它回答的是"这条会话到这一轮为止，模型应该知道什么"：绑定、结构化摘要、已确认事实、最近消息、当前场景观察、以及那份还没确认的草稿视图。
  */
 export interface ConversationDraftView {
   draftId: string
@@ -301,21 +257,7 @@ export interface ConversationContextInput {
 /** 会话那一半的入参（观察与当前请求由协调器在运行中补上）。 */
 export type ConversationContextSource = Omit<ConversationContextInput, "observation" | "request">
 
-/**
- * **这一轮生效的会话上下文上限**：来源自己声明的 + 协调器这一轮要求收紧的。
- *
- * `derived` 以协调器为准（它设了就用它）：这一条决定了**提示词渲染几条派生读数**
- *（提示词读的是会话那一份），而"这一轮不该看那么多"只有运行这一层知道。
- * 两种上限最终都会被组装器夹进硬上限里，所以这里只管把数递下去。
- *
- * ## 为什么它从 `coordinator.ts` 搬到这里（N4d）
- *
- * "协调器会怎么合并这两个上限"是**组装的一部分**，而 `buildPlanRequest`
- *（`coordinatorPorts.ts`）要把同一件事对**所有**规划请求的构造方做到一致。
- * 留在 `coordinator.ts` 里就是第二份：协调器一份、请求构造一份，谁也看不出它们该相等。
- * 搬过来之后仍**只有协调器会真的传 `coordinatorLimits`**（它是那个"运行这一层"）——
- * 另外两处传 `undefined` 时函数返回来源自己的那份，行为与从前逐字相同。
- */
+/** 这一轮生效的会话上下文上限：来源自己声明的 + 协调器这一轮要求收紧的。 */
 export function conversationLimitsFor(
   source: ConversationContextSource | undefined,
   coordinatorLimits: { facts?: number; refs?: number; derived?: number } | undefined
@@ -355,14 +297,7 @@ export const DEFAULT_SUMMARY_CHARACTER_BUDGET = 2_000
  */
 export const MAX_CONVERSATION_FACTS = 16
 
-/**
- * **§5.3 的分段预算**（Fix round 1 / I3）：
- * 场景 20% / 已确认事实 15% / 摘要 20% / 最近消息 35% / 当前请求与安全余量 10%。
- *
- * 每一段**各有各的额度**，所以谁也不能把别人挤没。唯一的例外是场景：它是**当前事实**，
- * 额度是软的（超出的部分从安全余量里扣，不够也不动别人的额度）——
- * 这正是"当前场景优先于旧消息"（§1.2）与"最近消息 35%"两条同时成立的方式。
- */
+/** §5.3 的分段预算：场景 20% / 已确认事实 15% / 摘要 20% / 最近消息 35% / 当前请求与安全余量 10%。 */
 export const CONVERSATION_BANDS = { scene: 0.20, facts: 0.15, summary: 0.20, messages: 0.35, reserve: 0.10 } as const
 
 /**
@@ -449,7 +384,7 @@ export function buildConversationContext(input: ConversationContextInput): Conve
     warnings.push({ code: "truncated_messages", detail: `showing the newest ${kept.length} of ${history.length} recent messages` })
   }
 
-  // ---- 场景里的派生读数：**在提示词真正渲染的那一份上**夹紧并留痕（Fix round 1 / I3） ----
+  // ---- 场景里的派生读数：在提示词真正渲染的那一份上夹紧并留痕 ----
   // 上限与 `buildContext` 用的是同一组常量；截断必须在这里说出来，因为 `systemPrompt`
   // 优先渲染这一份 —— 不在这里夹，模型就会拿到一份它不知道自己拿少了的清单。
   const derivedLimit = clamp(input.limits?.derived, DEFAULT_DERIVED_STATUS_LIMIT, MAX_DERIVED_STATUS_LIMIT)
@@ -476,15 +411,7 @@ export function buildConversationContext(input: ConversationContextInput): Conve
   return context
 }
 
-/**
- * 把摘要压进它的额度里 —— **结果始终是合法 JSON**（Fix round 1 / I4）。
- *
- * 一份满尺寸的结构化摘要（`conversationSummary.ts` 的构造上限约 3.7K 字符）比摘要的额度大，
- * 而原先的实现是 `summary.slice(0, budget)`：模型拿到的 `summary` 是一段**坏 JSON**
- *（截在半个 token 上）。这里改成"解析 → 少留几项 / 截短字符串 → 重新序列化"，
- * 一路缩到装得下为止；最坏情况只剩 `{ goal }`，那也还是合法 JSON。
- * 不是我们写的那种形状（旧数据里的散文）时同样折成 `{ goal }`，绝不原样切一半。
- */
+/** 把摘要压进它的额度里 —— 结果始终是合法 JSON：一份满尺寸的结构化摘要（`conversationSummary. */
 function fitSummary(summary: string, limit: number): { text: string; reduced: boolean } {
   if (summary.length <= limit) return { text: summary, reduced: false }
 
@@ -497,11 +424,8 @@ function fitSummary(summary: string, limit: number): { text: string; reduced: bo
   }
   const goal = parsed !== null && typeof parsed.goal === "string" ? parsed.goal : summary
   /**
-   * 退化成"只剩 goal"时也要**装得下**（Fix round 2 / 残余 5）。
-   *
-   * `{"goal":""}` 本身占 11 个字符，所以额度小于它时给不出合法 JSON ——
-   * 与其超出去 13 个字符（评审指出的上界漏洞），不如回**空**：
-   * "没有摘要"是诚实的状态，而超预算的坏 JSON 不是。
+   * 退化成"只剩 goal"时也要装得下：`{"goal":""}` 本身占 11 个字符，所以额度小于它时给不出合法 JSON ——与其超出去
+   * 13 个字符（评审指出的上界漏洞），不如回空："没有摘要"是诚实的状态，而超预算的坏 JSON 不是。
    */
   const fallback = (): string => {
     const candidate = JSON.stringify({ goal: truncateText(goal, Math.max(0, limit - 12)) })

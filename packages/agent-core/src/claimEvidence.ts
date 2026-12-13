@@ -1,30 +1,6 @@
 import type { DiagramObligation } from "./diagramObligations"
 
-/**
- * **统一数学状态 IR 的证据词表**（设计 2026-10-04 §3；Phase N1）。
- *
- * 这个文件只放"一句话的证据状态怎么说"——**不放任何一个判定实现**。
- * 理由：N2 的求解器、N5 的证明后端、以及现在的静态核验都必须用**同一套词**，
- * 而词表一旦跟着某个实现走，第二个实现就会发明自己的近义词（"基本通过"之类），
- * 于是"这条 claim 到底证明了没有"再也无法在界面上比较。
- *
- * ## 控制器裁决 R1：证据状态与搜索结果是两件事
- *
- * 计划头部 Global Constraints 与 spec §4C / N5 都把 `verified_instance` 当作**证据状态**
- * 使用（"没有 proof artifact 时只能显示 verified_instance 或 sampled"），
- * 但 spec §3 的 `ClaimEvidenceStatus` 枚举里没有它。裁决：
- *
- * - `ClaimEvidenceStatus` **补上 `"verified_instance"`**，与 `sampled` / `formally_proved`
- *   并列 —— 这三态**互斥**，也正好是 Global Constraints 要求的三态；
- * - `WitnessResultStatus` 仍然是**候选搜索的结果**（找到了一个通过核验的实例 / 找到了
- *   但没通过 / 一个都没找到），它不是证据等级；
- * - 两者的桥就是本文件导出的 `evidenceStatusForWitness` —— 显式一张表，
- *   而不是让每个调用点自己 `switch`（那种"每个调用点各写一次"的翻译正是本项目反复踩的坑）。
- *
- * 为什么不能把它们合成一个枚举：`no_witness`（没找到见证）与 `failed`（证据表明不成立）
- * 在产品上是两句话 —— 前者是"我还不知道"，后者是"我知道它不是"。合成一个只会让
- * N2 的失败被显示成"题设不成立"。
- */
+/** 统一数学状态 IR 的证据词表：这个文件只放"一句话的证据状态怎么说"——不放任何一个判定实现。 */
 
 /**
  * **三类证据状态互斥**（Global Constraints 第一条）：
@@ -116,13 +92,7 @@ export interface ObligationGeometry {
    * **只记种类、不记半轴**：那句话里没写半轴，记了就等于给半轴造出第二个来源。
    */
   conicKind?: "ellipse" | "hyperbola" | "parabola" | "circle"
-  /**
-   * `segmentRatio` 的**来源**：这条比例是不是在给那个共享点定位（2026-10-27，§4.7）。
-   *
-   * 装在这里的理由与 `conicKind` 相同 —— 它是**原话的读法**，generic 字段装不下。
-   * `AB=2BC=4` 与 `DE=2EA` 的 targets 形状一模一样，判据只能读这个标志：
-   * `false` 只比长度比，`true` 还要求共享点落在外两点之间。
-   */
+  /** `segmentRatio` 的来源：这条比例是不是在给那个共享点定位。 */
   splitPoint?: boolean
   chainIndex?: number
   line?: DiagramObligation["line"]
@@ -175,21 +145,7 @@ export interface ClaimEvidence {
   nextActions: string[]
 }
 
-/**
- * R1 的显式映射：**候选搜索结果 → 证据状态**（N2 / N5 共用这一张表）。
- *
- * - `verified_instance` → `verified_instance`：有一个通过核验的实例，证据就是那个实例；
- * - `unverified_instance` → `unknown`：找到了候选但**没能核验**（点名缺失、退化、超预算）——
- *   "不知道"必须保持是"不知道"，不能升格成通过；
- * - `no_witness` → `unknown`（**裁决 R8 改的**）：搜索**确实跑过**（所以不是 `not_run`），
- *   但它没有跑出否定结论 —— "没找到见证"是「我还不知道」，不是「我知道它不是」。
- *   本文件对 `failed` 的定义是"系统自洽而候选实例不满足"，那要求**有反例证据**；
- *   把"没找到"写成 `failed` 会让界面把"没算出来"显示成"题设不成立"。
- *
- * **若 N2 的搜索器真能给出冲突证据**（例如约束系统被证明无解），那时由**搜索器**自己报
- * `inconsistent` —— 那是求解器状态（`SolverStatus.unsat`）该说的话，不在这张静态映射表里
- * 预先断言。这张表只说"搜索结果本身"意味着什么。
- */
+/** R1 的显式映射：候选搜索结果 → 证据状态。 */
 export function evidenceStatusForWitness(result: WitnessResultStatus): ClaimEvidenceStatus {
   if (result === "verified_instance") return "verified_instance"
   return "unknown"

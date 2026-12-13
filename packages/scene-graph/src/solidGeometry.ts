@@ -1,36 +1,7 @@
 import type { GeometryDocument, PrimitiveSpec, Section3Classification, Vector3 } from "@draw/dsl"
 import { addVector3, dihedralMarker3, dotVector3, lengthVector3, lineAngleMarker3, linePlaneAngleMarker3, normalizeVector3, planeFromPoints, sharedRingEdge3, type DihedralMarker3, type FaceRing3, type LineAngleMarker3, type LinePlaneAngleMarker3, type Plane3 } from "@draw/geometry-kernel"
 
-/**
- * **立体与截面的几何**（从 `operations.ts` 拆出，逐字照搬）。
- *
- * ## 这一块回答的是同一个问题
- *
- * "这只实体**现在**是什么形状、我拿它的哪个视图去算" —— 模板实体自己那一套参数
- *（`origin` / `size` / `radius`…）与它物化出来的拓扑（点 / 棱 / 面 / `polyhedron3`）
- * 在这里被翻译成**顶点 + 面环**，供截面、二面角、截面物化三处消费。
- *
- * ## 为什么值得单独一个文件
- *
- * 不是因为"行数太多"，而是它此前与三种完全不同的东西挤在一个 2800 行的文件里：
- * 平面图元的平移 / 旋转、曲线的求导与切线重算、以及 `DomainOperation` 的执行与重算管线。
- * 本轮 P0 修的"Agent 造的实体改朝向、画布却不动"正落在这条链路上，
- * 而改一处要先读完整个文件才敢确认没有第二个真源 —— 那才是真正的时间成本。
- *
- * ## 搬动纪律：**逐字照搬，不做任何"顺手整理"**
- *
- * 这一段里有像 `topologyIn` 的"模板记法优先、`fromFaces` 记法兜底"、
- * `edgesBetween` 的 `if (offset > 0)`、以及 `polyhedronSectionTopology` 用
- * `polyhedron.vertexIds.indexOf`（而不是另建一张下标表）这样看着可疑、
- * 实则是刻意为之的判据。重写一遍极可能把它们"修"坏 —— 本轮实测差点如此：
- * 手抄的第一版把 `edgesBetween` 的竖棱条件、`topologyIn` 的两种记法都抄错了。
- * 所以这个文件的内容由 `git show <base>:…/operations.ts` 的原字节区间生成，
- * 只加了这一段说明。
- *
- * `operations.ts` 仍然**原样导出**这里的一切（`export * from "./solidGeometry"`），
- * 因此跨包调用点与既有 import 一个字都不用改；本文件里未加 `export` 的私有函数
- * 只有真正被 `operations.ts` 使用的那些才需要 `export`。
- */
+/** 立体与截面的几何（从 `operations.ts` 拆出，逐字照搬）。 */
 
 export function solidSectionGeometry(primitive: Extract<PrimitiveSpec, { type: "cube" | "pyramid" | "cylinder" | "cone" }>): { vertices: Vector3[]; edges: [number, number][] } {
   if (primitive.type === "cube") {
@@ -113,20 +84,7 @@ export function polyhedronSectionTopology(polyhedron: Extract<PrimitiveSpec, { t
   return faces.length >= 4 ? { vertices, faces } : null
 }
 
-/**
- * **某个实体图元的物化拓扑**（点驱动的 `polyhedron3`）—— 这条规则**只有这一份**。
- *
- * 两种记法都认：模板物化是 `kind: "template"` + `sourceIds[0] === 实体 id`；
- * 而按数值改过顶点的模板（或改得对不上底面 + 向量的棱柱）会被翻成 `fromFaces`，
- * 归属改记在 `sourceId` 上 —— 不认这一种的话，那个实体会在截面 / 交线 / 交面里
- * **静默消失**（实测缺陷），还会给出"来源必须是实体"这种误导诊断。
- *
- * 同一实体同时存在两种记法时**参数化模板优先**：模板那一份才是参数真源。
- *
- * 导出这一个函数（而不是让调用方各写一遍）是因为"用户拖了一个顶点之后 topology 归谁"
- * 这个问题只能有一个答案：界面上的派生读数（Fix round 1 / I2）此前自己写了一遍、只认模板记法，
- * 于是拖一个顶点之后整块读数**无声消失**——两个实现迟早会分叉，而分叉的代价就是这个。
- */
+/** 某个实体图元的物化拓扑（点驱动的 `polyhedron3`）—— 这条规则只有这一份。 */
 function topologyIn(primitiveMap: Map<string, PrimitiveSpec>, entityId: string): Extract<PrimitiveSpec, { type: "polyhedron3" }> | null {
   let fallback: Extract<PrimitiveSpec, { type: "polyhedron3" }> | null = null
   for (const primitive of primitiveMap.values()) {
@@ -151,11 +109,8 @@ export function ownerOfTopology(polyhedron: Extract<PrimitiveSpec, { type: "poly
   if (!construction) return undefined
   if (construction.kind === "template") return construction.sourceIds[0]
   /**
-   * **`fromPoints` 也要有归属**（2026-09-23，与下面删除那一处同源）。
-   *
-   * `fromPoints` 是"由一串已有点构造出来的"（Agent 的正四面体就是它），`fromFaces` 是它的另一支。
-   * 漏掉 `fromPoints` 的代价实测过：那只多面体**没有归属**，于是按归属查拓扑的派生读数（体积 / 外接球…）
-   * 会无声消失 —— 与上面 `topologyOfEntity` 注释里记的那次同一类。
+   * `fromPoints` 也要有归属：`fromPoints` 是"由一串已有点构造出来的"（Agent 的正四面体就是它），
+   * `fromFaces` 是它的另一支。
    */
   if (construction.kind === "fromPoints") return construction.sourceIds[0]
   if (construction.kind === "fromFaces") return construction.sourceId

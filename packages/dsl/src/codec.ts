@@ -4,11 +4,8 @@ import { validateDocument, type DocumentValidationOptions } from "./schema"
 import type { DrawingSheetSpec, DrawingViewSpec, GeometryDocument, LayerSpec, Section3Classification, Workspace } from "./types"
 
 /**
- * **文档校验的可注入几何判据**（Fix round 2 / I6）。
- *
- * `@draw/dsl` 不能依赖 `@draw/geometry-kernel`（内核依赖 DSL，反向会成环），所以棱柱的
- * "共面 / 自交 / 零体积"由这一层注入。注入之后**创建路径与导入路径用的是同一份判据**：
- * 创建走 `compileSolidPrism`（直接调 `validatePrismInput`），导入与保存走这里。
+ * 文档校验的可注入几何判据：`@draw/dsl` 不能依赖 `@draw/geometry-kernel`（内核依赖 DSL，反向会成环），
+ * 所以棱柱的"共面 / 自交 / 零体积"由这一层注入。
  */
 const PRISM_SEMANTICS: DocumentValidationOptions = {
   prismConstructionValidator: ({ polygon, vector }) => {
@@ -83,16 +80,7 @@ export function encodeMgeo(document: GeometryDocument): string {
   return JSON.stringify({ format: "mgeo", formatVersion: "0.1", document }, null, 2)
 }
 
-/**
- * **规格 §3.2 的棱柱输入形式 → 世界顶点**（Fix round 2 / I6 + Deviation 5）。
- *
- * 规格给的是 `base.plane`（原点 + 法向）与**二维**多边形点；存储形式仍是世界顶点 ——
- * 不引入第二份几何真源（见 `PrismConstruction`）。抬升必须发生在**解析边界、校验之前**：
- * `decodeMgeo` 对不合法文档是 `throw`，顺序反了照规格写的文件会因为"缺 z"直接打不开。
- * 与 `withCircleTrackCenter` / `withSectionClassification` 是同一条流水线、同一个理由。
- *
- * 抬升是纯函数且**幂等**：已经是三维点的文档原样放行，抬过之后再存再读不再变。
- */
+/** 规格 §3.2 的棱柱输入形式 → 世界顶点：规格给的是 `base. */
 function withPrismBasePolygon(primitives: unknown): unknown {
   if (!Array.isArray(primitives)) return primitives
   return primitives.map((primitive) => {

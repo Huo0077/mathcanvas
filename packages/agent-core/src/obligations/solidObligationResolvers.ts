@@ -3,29 +3,7 @@ import { type DiagramObligation, type DiagramObligationSet } from "./obligationT
 import { radicalValue } from "./obligationParsingHelpers"
 
 /**
- * **实体的标量尺寸**（2026-10-20，联考「无核验项」审计的 A 类）。
- *
- * 这一族在卷面上就是一句话：`圆锥的底面半径为2，母线长为3`、`圆柱的底面半径为1，高为2`、
- * `圆锥的底面积为π，侧面积为2π`。它们此前**一个义务都产不出来** —— 而且主因不在读取器：
- * `planCompiler.planHasVerifiableFigure` 只认"能让题面点名拿到坐标"的动作，圆锥 / 圆柱
- * 用的是 `solid.create_template`（顶点只有模板编号），因此连解析都没发生。
- *
- * ## 归属：谁先说谁管
- *
- * 度量名（`底面半径` / `母线` / `高` / `底面积` / `侧面积`）自己**不带实体名**，所以归属靠
- * "**前面最近的那个 `圆锥` / `圆柱`**"，而且：① 距离不超过 80 字（跨段落就不再是同一句）；
- * ② 两者之间**不许再出现另一个形状名**（`圆柱和圆锥的底面半径分别为…` 这种今天不硬解）。
- *
- * ## 两条守卫
- *
- * - **只收 `底面半径`，不收裸 `半径`**：`圆锥的侧面展开图是半径为3的半圆` 里的半径属于**展开图**
- *   （扇形），读成圆锥的半径就是替题面改题。裸 `半径` 一律留给未核验。
- * - **展开图 / 内切球 / 外接球 出现在两者之间时也不收**：那些对象有自己的半径与高。
- *
- * ## 为什么这不算"拿模型自报的数给自己盖章"
- *
- * 半径确实是模型填进 `radius` 的那个数，但**母线 / 底面积 / 侧面积不是** —— 它们由 `radius` 与
- * `height` 共同决定。模型随手填个高度，母线就对不上（`joint-01` 的"半径 2、母线 3"要求 `h = √5`）。
+ * 实体的标量尺寸：这一族在卷面上就是一句话：`圆锥的底面半径为2，母线长为3`、`圆柱的底面半径为1，高为2`、`圆锥的底面积为π，侧面积为2π`。
  */
 const SOLID_SHAPE_TERM = /圆锥|圆柱/g
 /**
@@ -41,8 +19,8 @@ const SOLID_METRIC_READERS: readonly { metric: NonNullable<DiagramObligation["so
   { metric: "radius", pattern: new RegExp(String.raw`底面(?:圆)?的?直径\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g"), scale: 0.5 },
   { metric: "slantHeight", pattern: new RegExp(String.raw`母线(?:长)?\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g") },
   /**
-   * **`底面积` 与 `底面面积` 都收**（2026-10-20 实测）：联考 `joint-07` 的原文是
-   * "正六棱锥的**底面面积**为 6√3"，只写 `底面积` 会整句读不出 —— 而这不是罕见写法，
+ * `底面积` 与 `底面面积` 都收：联考 `joint-07` 的原文是
+ * "正六棱锥的底面面积为 6√3"，只写 `底面积` 会整句读不出 —— 而这不是罕见写法，
    * 卷面上两种都在用。
    */
   { metric: "baseArea", pattern: new RegExp(String.raw`底(?:面)?面积\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g") },
@@ -65,7 +43,7 @@ const SOLID_METRICS: Record<NonNullable<DiagramObligation["solid"]>["shape"], Re
   sphere: new Set(["radius", "surfaceArea", "volume"]),
   /** 长方体的两个派生球半径（外接球 / 内切球）—— 同样走专用句型。 */
   cuboid: new Set(["circumradius", "inradius"]),
-  /** 棱柱（2026-11-01）：底边与两底面垂直高分开量；侧棱长是另一件事。 */
+  /** 棱柱：底边与两底面垂直高分开量；侧棱长是另一件事。*/
   prism: new Set(["baseEdge", "height", "basePerimeter", "lateralEdge"]),
   /** 一般多面体（`polyhedron3`）：判据从网格算，不收别的度量。 */
   polyhedron: new Set(["circumradius", "inradius"])
@@ -125,9 +103,9 @@ export function resolveSolidDimensions(
       if (!SOLID_METRICS[anchor.shape].has(metric)) continue
       const between = givenText.slice(anchor.start + 2, start)
       /**
-       * **正三 / 正四棱锥的「底面边长 + 侧棱长」归解析救援**：那一组数已经把坐标构造出来了
+ * 正三 / 正四棱锥的「底面边长 + 侧棱长」归解析救援：那一组数已经把坐标构造出来了
        * （`rescueWithRegularTriangularPyramid` / `rescueWithRegularSquarePyramid`），同一句再发
-       * 一条标量义务只会把救援挡掉（救援要求复核 `passed`）。有底面边长时**不重复读**。
+ * 一条标量义务只会把救援挡掉。有底面边长时不重复读。
        */
       if (anchor.shape === "pyramid" && (anchor.sides === 3 || anchor.sides === 4) && /底面边长/.test(givenText.slice(anchor.start, anchor.start + 120))) continue
       if (NOT_THIS_SOLID_TERM.test(between)) continue
@@ -141,14 +119,9 @@ export function resolveSolidDimensions(
 }
 
 /**
- * **明确给出的球 / 棱柱条件**（2026-11-01）。
- *
- * 读取规则只有一份（`explicitSolidConditions`），这里只负责把它转成义务，并**先把原话标成已用**：
- * 否则既有的“球的半径”读取器会把同一句再读一遍，而 `1e999` / `1/2` 这类写法会被它截成 `1`
- * 再当成一条合法条件 —— 那正是本轮要消灭的“只吃一部分”。
- *
- * 读不懂 / 互相矛盾时**不产出义务**，而是落进 `unverified`；编译器再按同一份 `issues`
- * 给出 error，默认值没有机会接手。
+ * 明确给出的球 / 棱柱条件：读取规则只有一份（`explicitSolidConditions`），这里只负责把它转成义务，
+ * 并先把原话标成已用：否则既有的“球的半径”读取器会把同一句再读一遍，而 `1e999` / `1/2` 这类写法会被它截成
+ * `1`再当成一条合法条件 —— 那正是本轮要消灭的“只吃一部分”。
  */
 export function resolveExplicitSolidConditions(
   givens: DiagramObligation[],

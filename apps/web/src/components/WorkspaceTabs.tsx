@@ -6,12 +6,8 @@ import { CommandSearch } from "./CommandSearch"
 import type { SearchableCommand } from "./commandSearchModel"
 
 /**
- * 工作区标签栏。
- *
- * 2026-09-18 按用户口径：顶栏那组命令（搜索 / 文件 / 撤销重做 / 设置）**下沉到这一栏的右端**
- * —— 用户口径「把顶部的 MathCanvas 一栏中图片的内容放到下面一栏（平面几何、立体几何）的右端」。
- * 按钮的无障碍名字一个都没改（只是换了位置），所以既有的 `getByRole("button", { name })`
- * 查询与 e2e 用例不受影响。功能区折叠 / 固定两个开关留在最右，位置与语义不变。
+ * 工作区标签栏：2026-09-18 按用户口径：顶栏那组命令（搜索 / 文件 / 撤销重做 / 设置）下沉到这一栏的右端—— 用户口径「把顶部的
+ * MathCanvas 一栏中图片的内容放到下面一栏（平面几何、立体几何）的右端」。
  */
 interface WorkspaceTabsProps {
   activeWorkspace: Workspace

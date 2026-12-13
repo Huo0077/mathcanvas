@@ -18,43 +18,14 @@ import type { Vector3 } from "@draw/dsl"
 /** 世界轴名（与属性栏「朝向」那三个字段同名，避免两套叫法）。 */
 export type WorldAxis3 = "x" | "y" | "z"
 
-/**
- * **从目标距离反求折角**（Task 12，2026-10-12）的结果。
- *
- * 四档是**刻意分开**的（计划原文："把找不到根与不能证明无解分开"）：
- * - `solved`：求到了，且在允许区间内；
- * - `outside-range`：方程**有**根，但都不在允许区间（例如只有 θ=0 才对）——
- *   与"无解"是两件事，用户该看到的是"把折叠起来才行"；
- * - `unreachable`：**证明无解** —— 目标距离落在可达区间之外，并把区间**报出来**；
- * - `degenerate`：待折点就在折痕上（转多少度它都不动），没有"角"可言。
- */
+/** 从目标距离反求折角的结果：四档是刻意分开的（计划原文："把找不到根与不能证明无解分开"）。 */
 export type FoldAngleOutcome =
   | { status: "solved"; degrees: number[] }
   | { status: "outside-range"; degrees: number[] }
   | { status: "unreachable"; minimum: number; maximum: number }
   | { status: "degenerate"; detail: string }
 
-/**
- * **折角解析求解**：绕一条**任意**折痕转一个点，问"转多少度才能让 `|P(θ)Q| = d`"。
- *
- * ## 为什么是解析的
- *
- * 计划原文："对**固定点到旋转后点的距离**优先利用 `rotateAboutAxis` 所确定的三角关系解析枚举候选角"。
- * 设折痕过 `pivot`、方向 `a`（单位化），待折点 `moving`、目标点 `target`：
- *
- * ```text
- * v = moving − pivot,  v∥ = (v·a)a,  v⊥ = v − v∥,  r = |v⊥|
- * P(θ) = pivot + v∥ + cosθ·v⊥ + sinθ·(a × v⊥)
- * |P(θ) − target|² = K + A·cosθ + B·sinθ
- *   K = |w|² + r²,  w = (pivot − target) + v∥,  A = 2(w·v⊥),  B = 2(w·(a × v⊥))
- * ```
- *
- * 于是 `A·cosθ + B·sinθ = d² − K` 就是 `R·cos(θ − φ) = d² − K`（`R = √(A²+B²)`、`φ = atan2(B, A)`），
- * **闭式**给出至多两支角 —— 不需要区间搜索，也就不会把"没搜到"说成"无解"。
- *
- * **`a` 不必是单位向量**（求解器自己归一化）；`a` 取反得到的是同一个图形（旋转角取反）。
- * 折痕退化（`r = 0`，待折点就在折痕上）单独报 `degenerate`，**不许**给出一个假角。
- */
+/** 折角解析求解：绕一条任意折痕转一个点，问"转多少度才能让 `|P(θ)Q| = d`"。 */
 export function foldAnglesForTargetDistance(
   moving: Vector3,
   pivot: Vector3,

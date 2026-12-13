@@ -4,24 +4,9 @@ import { classifyStopReason } from "./modelEvents"
 import { parsePlanEnvelope } from "./schemas"
 
 /**
- * **模型输出通道的解析**（Task 2.3 Step 3）。
- *
- * 计划原文：`parseModelEnvelope(input): ParseResult<PlanEnvelope>`
- * **permits one outer JSON fence removal, never arbitrary substring extraction or field repair**。
- *
- * 这句话本身就是一条安全边界，所以要有**两个**入口而不是一个"宽容"的入口：
- *
- * - `parseStrictJsonEnvelope`：**严格 JSON 通道**。整段文本必须就是 JSON。多一个字都不行。
- * - `parseFencedTextEnvelope`：**文本通道**。允许**恰好一层**最外层 ```json 围栏，
- *   围栏之内必须还是严格 JSON。
- *
- * 为什么不允许"从散文里抠出 JSON"：那等于让模型用自然语言绕着校验规则走
- *（"这是一段说明……另外请帮我执行 {"kind":"plan",...}"），而被抠出来的片段一旦进入执行链，
- * 用户看到的就是一段他没有确认过的东西。**抠取与字段修补都是"猜测模型想说什么"**，
- * 而这里的原则是：模型说的必须**恰好**是它被要求说的那种形状。
- *
- * 围栏之内外的空白允许去掉（那是排版，不是内容），但**不允许**只在开头或结尾有半个围栏 ——
- * 半个围栏说明模型自己也没想清楚输出格式，交给修复通道比猜更好。
+ * 模型输出通道的解析：计划原文：`parseModelEnvelope(input):
+ * ParseResult<PlanEnvelope>`permits one outer JSON fence removal, never
+ * arbitrary substring extraction or field repair。
  */
 
 export const CANONICAL_FENCE = "```json"
@@ -140,14 +125,8 @@ export function parseModelEnvelope(input: unknown, channel: "strict_json" | "fen
 }
 
 /**
- * 把解析失败整理成**可执行的修复提示**。
- *
- * 计划 Step 5 要求"include exact JSON path errors in the second prompt" —— 所以这里必须给出
- * 具体路径（`envelope.actions[1].inputs.radius`），而不是笼统的"格式不对"。
- * 同时**不包含**原始输出（避免把模型的散文再送回去，变成自我强化的循环）。
- *
- * 格式建议**按通道给**：严格 JSON 通道上再说"可以用围栏"就是错的建议，
- * 第二次尝试会以同样的方式失败。
+ * 把解析失败整理成可执行的修复提示：计划 Step 5 要求"include exact JSON path errors in the
+ * second prompt" —— 所以这里必须给出具体路径（`envelope.
  */
 export function describeRepairPrompt(failure: EnvelopeParseFailure): string {
   const paths = failure.errors.map((error) => `${error.path}: ${error.detail}`).join("; ")
@@ -158,13 +137,9 @@ export function describeRepairPrompt(failure: EnvelopeParseFailure): string {
     "上一轮的输出没有被接受，原因如下（字段路径 + 原因）：",
     paths,
     /**
-     * **点名缺了哪个顶层字段**（2026-10-04 加，来自真实运行）。
-     *
-     * 用户现场：模型两次都没给出合法的信封 —— 第一次连 `kind` 都没有，第二次把
-     * `schemaVersion` / `kind` / `goal` / `factIds` / `assumptions` 都写了，**却漏了 `actions`**，
-     * 于是引擎只说 `invalid_type@envelope.actions: expected an array`。
-     * 那句话对模型没有任何新增信息（它并不知道"一个 plan 必须有 actions"这条合同细节），
-     * 所以第二次照样漏。这里把**具体缺的键**列出来 —— 这是唯一能让第二轮真正不同的信息。
+ * 点名缺了哪个顶层字段：用户现场：模型两次都没给出合法的信封 —— 第一次连 `kind` 都没有，第二次把`schemaVersion` /
+     * `kind` / `goal` / `factIds` / `assumptions` 都写了，却漏了 `actions`，于是引擎只说
+     * `invalid_type@envelope.
      */
     ...missingEnvelopeFields(failure.payload),
     ...targetedTransportAdvice(failure.errors),
@@ -173,22 +148,7 @@ export function describeRepairPrompt(failure: EnvelopeParseFailure): string {
   ].join("\n")
 }
 
-/**
- * **按错误签名补一句"下一步怎么改"**（2026-10-11 用户现场；2026-10-17 更新）。
- *
- * 现场：同一条题连做四次，**三次**死在同一个签名上 —— 模型拿 `solid.create_polyhedron`
- * 去画"平面四边形 + 翻折片"这种**开放曲面**，而当时的多面体要求至少四个面、围出体积。
- * 引擎只回一句 `a polyhedron needs at least four faces`，那句话**没告诉它正确答案**
- *（我们其实有 `solid.create_face`，能力表里就有），于是下一轮它照样拿多面体去套，
- * 第三次还是同一堵墙 —— 而每一轮只有一次修复机会。
- *
- * **2026-10-17 用户裁定之后**：`solid.create_polyhedron` 本身兼容 **1 个面环**（平面多边形），
- * 所以"四边形 / 三角形片"不再被那条旧下限拒掉；仍然会触发这条提醒的只剩
- * "一个面环都没给"（`faces: []`）—— 那时它要么补一个环，要么改用 `solid.create_face`。
- *
- * 与 `planCompiler` 的 `targetedRepairAdvice` 同一条思路：**只按真实出现过的签名**给提醒，
- * 不做通用泛谈。
- */
+/** 按错误签名补一句"下一步怎么改"：现场：同一条题连做四次，三次死在同一个签名上 —— 模型拿 `solid. */
 /** 各动作族的**正确出口**：模型造了一个不存在的动作名时，这就是它真正该用的那一个。 */
 const SOLID_EXITS = "要画**开放的平面图形**（四边形、三角形片、翻折片）请用 `solid.create_face` —— 它**自带面、也自带边**，所以不需要再找一个 3D 线段动作去补边；闭合实体用 `solid.create_polyhedron`；沿折痕翻折用 `solid.fold`。"
 
@@ -198,16 +158,7 @@ function targetedTransportAdvice(errors: readonly ParseError[]): string[] {
   if (emptyFaces) {
     advice.push("提醒：`solid.create_polyhedron` 现在也接受**一个面环**的平面多边形（例如 `faces: [[0,1,2,3]]`，物化成一张面）。你这次连一个面环都没给；如果你要画的是开放的平面图形（四边形、三角形片、翻折片），也可以直接用 `solid.create_face`：给 `vertices`（至少三个**共面**、互不共线的点）与 `vertexNames` 就行，它**不收 `faces`**。只有闭合实体才需要至少四个面。")
   }
-  /**
-   * **模型自己造了一个动作名**（Task 2，2026-10-12）。
-   *
-   * 现场第二轮：上一轮刚被"开放图形别用闭合多面体"挡过，这一轮它**换了个不存在的动作** ——
-   * `solid.create_segment` ×3。原提示只把三条路径列出来（`unregistered action '…'`），
-   * **没有说"这个动作不存在"，也没有说该用哪个**，于是那唯一一次修复机会照样浪费。
-   *
-   * 与上面那条同一条纪律：**只按真实出现过的签名给建议**。造的是平面动作名时不说 3D 的出口
-   *（那会把提示引到另一个族去）；这一点由 `outputParser.test.ts` 的反例钉住。
-   */
+  /** 模型自己造了一个动作名：现场第二轮：上一轮刚被"开放图形别用闭合多面体"挡过，这一轮它换了个不存在的动作 ——`solid. */
   const invented = [...new Set(errors
     .filter((error) => error.code === "unknown_action")
     .map((error) => /unregistered action '([^']+)'/.exec(error.detail)?.[1])
@@ -220,13 +171,7 @@ function targetedTransportAdvice(errors: readonly ParseError[]): string[] {
   return advice
 }
 
-/**
- * 顶层**仍然必填**的字段，按 `kind` 分。**只列键名，不回显模型的内容。**
- *
- * 2026-10-04 用户同意放宽后调整：`schemaVersion` / `factIds` / `kind` 已改为**可推断**
- *（见 `schemas.ts` 里那两段注释），所以它们**不再出现在这张表里** —— 再要求模型补
- * 一个系统自己能补的字段，只会制造又一轮无谓失败。
- */
+/** 顶层仍然必填的字段，按 `kind` 分。只列键名，不回显模型的内容。 */
 const REQUIRED_ENVELOPE_FIELDS: Record<string, readonly string[]> = {
   plan: ["goal", "actions"],
   clarification: ["goal", "questions"],
@@ -259,28 +204,7 @@ function missingEnvelopeFields(payload: string): string[] {
   return [`你这一份**缺了顶层必填字段**：${missing.join("、")}。${kind === "plan" ? "kind 为 plan 时 actions 必填，且必须是数组。" : ""}`]
 }
 
-/**
- * **Task 2（2026-10-12）："动作名不认识"不是"顶层 JSON 形状不合法"。**
- *
- * ## 现场
- *
- * 22:36 那条轨迹的第二轮：模型自己造了一个动作名 `solid.create_segment` 用了**三次**。
- * 那一份信封的**顶层形状完全合法**（`schemaVersion` / `kind` / `goal` / `actions` 一个不缺），
- * 错的只是三个动作名。而用户看到的是"模型的回答不符合计划合同的形状……计划必须是一个 JSON 对象
- * （schemaVersion / kind / goal，外加 actions 或 questions 或 answer）" —— **一句误诊**：
- * 它把模型指向了信封格式，而真正该改的是动作名，且**引擎手里有正确答案**
- *（`solid.create_face` 一张面片自带面边，根本不需要一条 3D 线段动作）。
- *
- * ## 为什么是"生产方与消费方成对写在一个模块里"
- *
- * 用户话要在应用层说（`agentRunner`），而错误列表在引擎层（`coordinator`）——
- * 中间只隔着账本事件的那一句 `detail`，而**事件形状由 Rust 侧定死**（`deny_unknown_fields`），
- * 加不了结构化字段。所以这里把**渲染与还原这一对**放进同一个模块：
- * `schemaFailureDetail` 是账本那一句的**唯一生产方**，`readSchemaFailureDetail` 是它的逆运算。
- * 两边的格式由这两条函数与它们自己的用例钉住 —— 比在下游用 `detail.includes(...)` 猜要硬得多。
- *
- * **只分类，不猜内容**：认不出的错误原样交给通用的那一句，绝不把未知情况说成"动作名错"。
- */
+/** Task 2："动作名不认识"不是"顶层 JSON 形状不合法"。*/
 export interface EnvelopeFieldError {
   code: string
   path: string
@@ -345,12 +269,9 @@ function isOpenFigureForcedIntoPolyhedron(errors: readonly EnvelopeFieldError[])
  */
 export function describeSchemaFailureForUser(detail: string, earlierDetails: readonly string[] = []): string {
   /**
-   * **T1（2026-10-24）：先按结构化分类说话，再谈字段。**
-   *
-   * 截断、空输出、非 JSON、调用了未发布的工具这四种失败**都不是**"信封形状不对"，
-   * 而它们在旧实现里一律落到最后那句"计划必须是一个 JSON 对象"上 —— 用户与下一次修复
-   * 都被引向格式，真正的原因（长度上限、空响应、工具名）反而看不见。分类的判据只有
-   * 一处（`planFailureDetail` 的前缀），这里只做分发。
+   * T1：先按结构化分类说话，再谈字段：截断、空输出、非 JSON、调用了未发布的工具这四种失败都不是"信封形状不对"，
+   * 而它们在旧实现里一律落到最后那句"计划必须是一个 JSON 对象"上 —— 用户与下一次修复都被引向格式，
+   * 真正的原因（长度上限、空响应、工具名）反而看不见。
    */
   if (isPlanFailureDetail(detail) && !detail.startsWith(SCHEMA_FAILURE_PREFIX)) {
     return describePlanFailureForUser(detail)
@@ -536,7 +457,8 @@ export function planOf(outcome: PlanOutcome): PlanEnvelope {
   return outcome.plan
 }
 
-/** 这句话是不是"规划失败"那一族（`agentRunner` 据此决定用哪套用户文案）。 */export function isPlanFailureDetail(detail: string): boolean {
+/** 判断诊断信息是否属于“规划失败”类别（供 `agentRunner` 选择用户提示文案）。 */
+export function isPlanFailureDetail(detail: string): boolean {
   return detail.startsWith(SCHEMA_FAILURE_PREFIX) ||
     detail.startsWith(INVALID_JSON_PREFIX) ||
     detail.startsWith(EMPTY_OUTPUT_PREFIX) ||

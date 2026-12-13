@@ -47,15 +47,8 @@ type PlanarPlacementRule =
   | { kind: "angle"; point: string; vertex: string; reference: string; degrees: number; distance: number }
   | { kind: "distances"; point: string; first: string; firstDistance: number; second: string; secondDistance: number }
   /**
-   * **SSA：角给方向、另一条到已定点的定长给距离**（Task 11，2026-10-12）。
-   *
-   * `AB=8，∠BAC=30°，BC=4` 这种"两边一对角、角不在两边之间"的题面：
-   * 角只给出一条**射线**，而 `BC` 给一个**圆** —— 射线与圆相交**最多两解**。
-   * 这正是调研 §3.2 那句"多解与边界是常态"在构造侧的落点。
-   *
-   * 在这条规则之前，这一层只会"角 + **那条臂**的定长"或"两条到已定点的定长"，
-   * 于是 SSA 被报成 `underdetermined-planar`（"缺一条定长 AC"）——
-   * **那句话是假话**：AC 由另外三条算得出来。
+   * SSA：角给方向、另一条到已定点的定长给距离：`AB=8，∠BAC=30°，BC=4`
+   * 这种"两边一对角、角不在两边之间"的题面：角只给出一条射线，而 `BC` 给一个圆 —— 射线与圆相交最多两解。
    */
   | { kind: "ray-circle"; point: string; vertex: string; reference: string; degrees: number; center: string; radius: number }
 
@@ -65,22 +58,8 @@ function planarSegmentKey(first: string, second: string): string {
 }
 
 /**
- * **由度量条件构造平面图形**（乙案 Task 3A / 设计 §4）。
- *
- * 读数在先（Task 0 的探针实测）：那句题面的五条条件按"先放 `A` 在原点、`AB` 沿 `x` 轴，
- * 再定 `D`、再定 `C`"的顺序闭式解出，逐条回代全过；`C` 由 `∠ADC=90°` 与 `CD=3` 定出**两个**解，
- * 只有 `(9, √3)` 不自交。所以这一支的规则是：
- *
- * 1. **先定形、再落位**：`A` 在原点、`AB` 沿 `+x`（坐标系的规范取法，不改变图形）；
- * 2. 之后**逐点**用 `PlanarPlacementRule` 的两条规则定出来，每条多解就**分支**；
- * 3. 每一条走到底的组合都要**按最终坐标逐条回代**（题面条件一条都不许漏）——
- *    "构造出来了" ≠ "满足题设"，构造器这一关只做自检，权威判据仍是统一核验器；
- * 4. 回代通过的组合里**只有不自交的**才可用（除相邻边外不许有边相交）—— 这正是那句题面里
- *    `C` 两个解的取舍判据（设计 §4 实测：恰好留下一个）；
- * 5. 仍有多组时取**第一组**，并把"有几组"写进 `assumptions`，不静默挑一个。
- *
- * **明确不做**（设计 §9 的红线）：不引入通用非线性求解器；闭式拿不到的条件一律**如实拒绝**，
- * 不猜一个形状出来。
+ * 由度量条件构造平面图形：读数在先：那句题面的五条条件按"先放 `A` 在原点、`AB` 沿 `x` 轴，再定 `D`、再定
+ * `C`"的顺序闭式解出，逐条回代全过；`C` 由 `∠ADC=90°` 与 `CD=3` 定出两个解，只有 `(9, √3)` 不自交。
  */
 export function constructPlanarWitness(request: PlanarFigureConstructRequest): WitnessConstructResult {
   const ring = validateNames(request.base, "图形")
@@ -89,12 +68,8 @@ export function constructPlanarWitness(request: PlanarFigureConstructRequest): W
   const names = ring.names
 
   /**
-   * **只收三类条件**（定长边、点名的角、面积）。其余（平行 / 垂直 / 等长 / 二面角…）
-   * 本层**还没有对应的构造** —— 如实说"这一族还没有构造器"、**列出它认得哪几类**，
-   * 而不是收下之后当它不存在（设计 §5 的第三种成因）。
-   *
-   * **面积是 Task 11 加进来的第三类**（2026-10-12）：它在构造里的作用是
-   * "把一条自由的臂定下来"（见 `planarRuleFromArea`），所以它**有**构造器，不该再被这一关拒掉。
+   * 只收三类条件（定长边、点名的角、面积）。其余（平行 / 垂直 / 等长 / 二面角…）本层还没有对应的构造 ——
+   * 如实说"这一族还没有构造器"、列出它认得哪几类，而不是收下之后当它不存在（设计 §5 的第三种成因）。
    */
   const unsupported = request.relations.find((relation) => relation.kind !== "segment-length" && relation.kind !== "planarAngle" && relation.kind !== "area")
   if (unsupported !== undefined) {
@@ -139,12 +114,8 @@ export function constructPlanarWitness(request: PlanarFigureConstructRequest): W
   ])
 
   /**
-   * **分支枚举**：逐点用 `planarNextStep` 找一条能把下一个点定出来的规则，多解就展开。
-   * 先序展开、选项按"正转在前"排，所以**同一份输入永远得到同一个顺序**（确定性）。
-   *
-   * 两种走不下去的形态**分开记**（Task 4 的失败三分靠它）：
-   * - 这个点**一条规则都用不上** ⇒ 条件不足以定形（欠定）；
-   * - 有规则但**一个解都没有**（两条定长的两个圆不相交）⇒ 这几条条件不可能同时成立（矛盾）。
+   * 分支枚举：逐点用 `planarNextStep` 找一条能把下一个点定出来的规则，多解就展开。先序展开、选项按"正转在前"排，
+   * 所以同一份输入永远得到同一个顺序（确定性）。
    */
   const placements: Array<Map<string, PlanarPosition>> = []
   const stalled: Array<Map<string, PlanarPosition>> = []
@@ -262,13 +233,13 @@ function planarRulesFor(
   const fromAngle = planarRuleFromAngle(point, positions, relations)
   if (fromAngle !== null) rules.push(fromAngle)
   /**
-   * **面积排在角之后、两段定长之前**（Task 11）。顺序固定 ⇒ 同一份条件永远同一个解；
+ * 面积排在角之后、两段定长之前。顺序固定 ⇒ 同一份条件永远同一个解；
    * 而"面积那条给出的正是角那条缺的那个长度"，所以它在角之后恰好补上。
    */
   const fromArea = planarRuleFromArea(point, positions, relations)
   if (fromArea !== null) rules.push(fromArea)
   /**
-   * **SSA 排在最后**（Task 11）：它是"角 + 别的点给的距离"，比前几条**弱** ——
+ * SSA 排在最后：它是"角 + 别的点给的距离"，比前几条弱 ——
    * 前几条能用时不该轮到它（顺序固定 ⇒ 同一份条件永远同一个解）。
    */
   const fromAngleAndDistance = planarRuleFromAngleAndDistance(point, positions, relations)
@@ -300,17 +271,8 @@ function planarRuleFromAngle(
 }
 
 /**
- * **规则之三：面积**（Task 11，2026-10-12）。
- *
- * `面积 = ½ · |底| · |臂| · sin(夹角)` ⇒ 已知底、已知夹角、已知面积时，**臂长唯一**：
- * `|臂| = 2·面积 / (|底| · sin(夹角))`。算出来的臂长与那个角正好是"角那一支规则"要的两样东西，
- * 所以这里**返回一条角规则**（`kind: "angle"`），而不是另造一种规则形状 ——
- * 形状只有一种，判据才不会分叉（本仓反复吃亏的那件事）。
- *
- * **为什么需要它**：题面常写"两边一角 + 面积"，而面积那一条其实**把第三条边定死了**；
- * 没有这条规则时那个点会被判成 `underdetermined-planar`（欠定），而题面给的信息明明够。
- *
- * 三处一致性检查都不省：面积与角必须说**同一只三角形**、顶点必须已落位、底不能是零长。
+ * 规则之三：面积：`面积 = ½ · |底| · |臂| · sin(夹角)` ⇒ 已知底、已知夹角、已知面积时，臂长唯一：`|臂| = 2·面积
+ * / (|底| · sin(夹角))`。
  */
 function planarRuleFromArea(
   point: string,
@@ -346,16 +308,7 @@ function planarRuleFromArea(
   return null
 }
 
-/**
- * **规则之四：SSA（角 + 另一条到已定点的定长）**（Task 11，2026-10-12）。
- *
- * 两条前提都不省：
- * - 角那条臂的**定长必须没有** —— 有的话规则二已经给出唯一解，轮不到这一条（顺序即判据）；
- * - 距离必须来自**另一个已落位点**（不是角的顶点，那又变成规则二）。
- *
- * 满足时就交给 `ray-circle`：射线与圆相交 ⇒ 0 / 1 / 2 个解，多解**照实分支**
- *（核验器随后会逐条量，选中的那一支必须自己满足全部题设）。
- */
+/** 规则之四：SSA（角 + 另一条到已定点的定长）。 */
 function planarRuleFromAngleAndDistance(
   point: string,
   positions: ReadonlyMap<string, PlanarPosition>,
@@ -390,7 +343,8 @@ function planarRuleFromAngleAndDistance(
   return null
 }
 
-/** 规则之二：到两个**已落位**点的定长（两圆交点）。 */function planarRuleFromDistances(
+/** 规则之二：到两个已落位点的定长（两圆交点）。 */
+function planarRuleFromDistances(
   point: string,
   positions: ReadonlyMap<string, PlanarPosition>,
   relations: readonly WitnessRelation[]
@@ -432,13 +386,7 @@ function planarRuleOptions(rule: PlanarPlacementRule, positions: ReadonlyMap<str
   if (rule.kind === "distances") {
     return circleIntersections(positions.get(rule.first)!, rule.firstDistance, positions.get(rule.second)!, rule.secondDistance)
   }
-  /**
-   * **SSA：射线 ∩ 圆**（Task 11）。方向与角那一支**同一套取法**（`±degrees`，正转在前），
-   * 所以两条规则的"两支"顺序口径一致，确定性不会被这条破坏。
-   *
-   * 圆与射线的交点：把圆心投到射线上得 `projection`，垂距平方 `perp²`，
-   * 则 `t = projection ± √(r² − perp²)`，只取 `t > 0`（**射线**，不是整条直线）。
-   */
+  /** SSA：射线 ∩ 圆。方向与角那一支同一套取法（`±degrees`，正转在前），所以两条规则的"两支"顺序口径一致，确定性不会被这条破坏。 */
   if (rule.kind === "ray-circle") {
     const vertex = positions.get(rule.vertex)!
     const reference = positions.get(rule.reference)!
@@ -558,7 +506,7 @@ const PLANAR_CONDITION_NAMES: Record<WitnessRelation["kind"], string> = {
   parallel: "平行",
   "equal-length": "等长",
   dihedral: "二面角",
-  /** Task 11：面积的"写出来的样子"是「△ABC 的面积」—— 与题面同一套字形。 */
+  /** Task 11：面积的"写出来的样子"是「△ABC 的面积」—— 与题面同一套字形。*/
   area: "面积",
   /** T5：这两档是**点名的辅助点**，不是平面图形能解的约束（`constructPlanarWitness` 不收）。 */
   midpoint: "中点",

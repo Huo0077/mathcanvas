@@ -19,15 +19,8 @@ export function projectionEmptyMessage(source: ProjectionSource, cadHasGeometry:
 }
 
 /**
- * **显示与导出共用的来源选择**（Task 0.6 Step 3）。
- *
- * 计划的要求是"display and export use the same scoped source context"。实测到的真实缺陷是：
- * `EngineeringDrawingView` 会按 `projectionSource` 选文档，而 `App` 生成导出内容时**永远**用当前
- * 工作区文档 —— 于是切到"投影立体几何"之后，四个视图显示立方体，导出的 SVG/DXF/PDF 里却是
- * 本图纸那份（往往是空的）内容。
- *
- * 所以这条选择只能有**一处**：显示与导出都调用它。
- * `geometry3d` 来源缺文档时回退到本图纸，与显示侧的历史行为一致（`?? document`）。
+ * 显示与导出共用的来源选择：计划的要求是"display and export use the same scoped source
+ * context"。
  */
 export function resolveProjectionSource(source: ProjectionSource, layoutDocument: GeometryDocument, spatialDocument?: GeometryDocument | null): GeometryDocument {
   return source === "geometry3d" && spatialDocument ? spatialDocument : layoutDocument
@@ -48,16 +41,8 @@ export interface ProjectionSourceDocuments {
 }
 
 /**
- * **来源解析**（Task 0.6 Step 3 后半）：把来源 id 解析成"它在不在、叫什么"。
- *
- * 这层存在的理由同样是一个真实缺陷：`sourceLabels` 与检查器的"投影来源"列表过去
- * **只查布局文档**（`document.primitives`），于是切到"投影立体几何"之后，
- * 明明看得见的空间对象会被标成**"来源已删除"**。
- *
- * `preferred` 是"当前显示的那份文档"（即 `resolveProjectionSource` 的结果）：
- * 同名的 id 在两份文档里都存在时（这正是 `SourceContext` 要解决的场景），
- * **以当前正在显示的那一份为准**，这样标签与用户眼前的内容一致。
- * 只在两份都找不到时才算 `missing` —— "看不见"与"被删了"是两件事，不能混。
+ * 来源解析：把来源 id 解析成"它在不在、叫什么"：这层存在的理由同样是一个真实缺陷：`sourceLabels`
+ * 与检查器的"投影来源"列表过去只查布局文档（`document.
  */
 export function resolveProjectionSourceEntity(id: string, preferred: GeometryDocument, documents: ProjectionSourceDocuments): { label: string; missing: boolean } {
   const candidates = [preferred, documents.layoutDocument, documents.spatialDocument].filter((candidate): candidate is GeometryDocument => Boolean(candidate))

@@ -1,27 +1,10 @@
 import { invokeDesktop, isDesktopShell, NoDesktopShellError } from "./desktopRuntime"
 
 /**
- * **多会话客户端**（Task 2 的前端那一半）。
- *
- * Rust 侧的八条命令（`create_conversation` / `list_conversations` / `read_conversation` /
- * `append_conversation_message` / `update_conversation_summary` / `update_conversation_fact` /
- * `archive_conversation` / `delete_conversation`）与它们的判据都已经在了，缺的是
- * "界面能不能用它们"。这一层是那座桥。
- *
- * ## 四条纪律
- *
- * 1. **这一层只搬运**。字段名逐字对应 Rust 侧的结构体（那些结构体带
- *    `deny_unknown_fields`：多一个字段是一次**拒绝**，不是静默削掉）。所以这里
- *    **不组装**任何 Rust 侧没有的字段 —— 尤其是推理、候选文档与图像字节，
- *    它们连位置都没有。
- * 2. **"在浏览器里"与"IPC 失败"分开报**。前者是**正常状态**（同一个 web 产物既要能当
- *    网页打开、也要能在 Tauri 里跑），后者才要给原因。混成一句"会话加载失败"会让
- *    没有桌面版这件事看起来像故障。
- * 3. **本地兜底是一个显式的边界**（`ConversationFallbackAdapter`）。浏览器里没有 SQLite，
- *    但界面仍然要能用 —— Task 3 会把 `localStorage` 那一份接在这里。桌面外壳在的时候
- *    它**一次都不许被碰**：两条路径同时活着必然互相覆盖。
- * 4. **形状不对的载荷不许伪装成一条会话**。编一个空会话比报错危险得多：
- *    界面会显示"这条会话是空的"，而用户以为他的历史丢了。
+ * 多会话客户端：Rust 侧的八条命令（`create_conversation` / `list_conversations` /
+ * `read_conversation` /`append_conversation_message` /
+ * `update_conversation_summary` / `update_conversation_fact`
+ * /`archive_conversation` / `delete_conversation`）与它们的判据都已经在了，缺的是"界面能不能用它们"。
  */
 
 /** Agent 工作区。与 Rust 侧的 `Workspace` 和 `@draw/agent-core` 的 `WorkspaceId` 同一组值。 */
@@ -131,11 +114,8 @@ export interface ConversationDetail {
 }
 
 /**
- * **浏览器里的本地兜底**。
- *
- * 每个方法对应一条命令的语义，返回**解包后**的值（不是 `ConversationResult`）：
- * 包一层结果类型是这一层的事，兜底实现只管把事做完。Task 3 的
- * `conversationRepository` 会把 `localStorage` 那一份接在这里。
+ * 浏览器里的本地兜底：每个方法对应一条命令的语义，返回解包后的值（不是 `ConversationResult`）：包一层结果类型是这一层的事，
+ * 兜底实现只管把事做完。
  */
 export interface ConversationFallbackAdapter {
   create(conversation: NewConversationInput): Promise<ConversationRecord>

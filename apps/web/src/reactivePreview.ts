@@ -2,19 +2,7 @@ import type { Coordinate, GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { reactive } from "@draw/geometry-kernel"
 import { pathConstraint } from "@draw/scene-graph"
 
-/**
- * **文档 → Reactive DAG 的适配层**（Reactive DAG 切片 Task 4）。
- *
- * 这一层只做两件事：把文档里**能进图的东西**建成节点，以及把"这一次拖动/改参数"送进图里求值。
- * 几何一行都不在这里实现 —— 绑定点、圆心、切线全部来自内核的 evaluator。
- *
- * 界面上由它驱动的是：拖动中的**临时轨迹**（`createTransientTrace`，只活在内存里、
- * 不进撤销历史）、拖动闭包的**读数与诊断**（`data-reactive-*`），以及**轨迹采样**
- * （反复驱动同一个参数节点，不做整文档重算）。
- *
- * 预览几何本身仍然走既有的 `applyOperation` + `recomputeDerivedObjects`：那一条路径已经被
- * 全部既有用例钉住，这里若再算一遍就成了第二份几何真源（规格 §1.2 禁止）。
- */
+/** 文档 → Reactive DAG 的适配层：这一层只做两件事：把文档里能进图的东西建成节点，以及把"这一次拖动/改参数"送进图里求值。 */
 
 export interface DocumentGraphOptions {
   /** 需要额外建立的驱动参数节点（例如轨迹的扫描参数在文档里并不存在时）。 */

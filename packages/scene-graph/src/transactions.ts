@@ -31,15 +31,8 @@ export function contentFingerprint(document: GeometryDocument): string {
 }
 
 /**
- * **原子事务**（计划 Task 0.4）。
- *
- * 要修的真实缺陷：手工 UI 逐项调用 `deleteObject`，于是"点 A 与依赖它的直线 AB"一起选中时，
+ * 原子事务：要修的真实缺陷：手工 UI 逐项调用 `deleteObject`，于是"点 A 与依赖它的直线 AB"一起选中时，
  * 先删点会因为"仍被引用"被拒、先删线又会把点留下 —— 谁先谁后都不对。
- * 事务把整批当作**一次**提交：先逐笔校验、再在副本上执行、最后验一次文档；
- * 任何一笔失败就返回**原文档**（要么全部执行、要么全不执行）。
- *
- * `diff` 与前后哈希是给确认界面与 run 记录用的：用户看到的"本次将改动什么"必须来自这里，
- * 而不是界面上临时算的猜测。
  */
 
 export interface TransactionInput {
@@ -91,11 +84,8 @@ function computeDiff(before: GeometryDocument, after: GeometryDocument): Documen
 }
 
 /**
- * 执行一批操作，**要么全部生效、要么原样返回**。
- *
- * 每笔操作都先过 `validatePatch`（含 Task 0.3 的未知操作守卫），再在副本上执行；
- * 这样做而不是"先全部校验再全部执行"，是为了让后续操作能看到前面操作的结果
- * （例如先建点、再删掉那个点），同时仍然保证失败时零副作用。
+ * 执行一批操作，要么全部生效、要么原样返回：每笔操作都先过 `validatePatch`，再在副本上执行；这样做而不是"先全部校验再全部执行"，
+ * 是为了让后续操作能看到前面操作的结果（例如先建点、再删掉那个点），同时仍然保证失败时零副作用。
  */
 export function commitTransaction(input: TransactionInput): CommitResult {
   const { base, operations } = input

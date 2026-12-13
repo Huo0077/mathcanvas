@@ -30,14 +30,7 @@ export function rescueWithSynthesisedFold(context: PlanCompileContext, first: Co
    */
   const flap = fold.face.match(/[A-Z](?:[′'’ʼ]+|[₀-₉]+)*/g) ?? []
   if (flap.length !== 3 || !flap.includes(fold.apex) || !flap.includes(fold.hinge.from) || !flap.includes(fold.hinge.to)) return null
-  /**
-   * **折片只能建出 `P`，所以它必须排在任何引用 `P` 的动作之前**（2026-10-17 用户现场）。
-   *
-   * 现场最后那版计划是「四边形 → `PC` 线段 → …」：线段先引用 `P`、折却排在后面（或根本没有），
-   * 于是整份计划在 `segment_reference_missing: P` 上编不过 —— 而这一遍也正是**取 A/E/F 坐标**要用
-   * 的那一遍。原先它直接读 `first.result.draftDocument`，那份是 `null`，补折救援连门都进不去。
-   * 现在先摘掉“引用 P 的动作”编一次（四边形 + E/F 都在），拿到点名；插好折之后再整体编。
-   */
+  /** 折片只能建出 `P`，所以它必须排在任何引用 `P` 的动作之前。 */
   const referencesFoldedPoint = (action: (typeof plan.actions)[number]): boolean => {
     const inputs = action.inputs as { vertexNames?: unknown } | null | undefined
     return Array.isArray(inputs?.vertexNames) && inputs.vertexNames.includes(fold.apexAs)
@@ -203,18 +196,7 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
    * 本来就是"这个点叫什么、在哪"的唯一来源，读它既准确又不必猜标签。
    */
   const plan = first.plan
-  /**
-   * **还有一条更全的取点路子：把折叠那几笔摘掉、编译一次，从那份"折之前"的文档里按点名取。**
-   *
-   * 为什么需要它（Task 13，2026-10-12）：`E`/`F` 现在可以由**前面几笔**
-   * `dynamic.create_bound_point` 按定比分点建出来 —— 那种动作**没有 `vertices` 数组**，
-   * 所以 `planPoint` 在他们身上取不到坐标。而它们的坐标本来就被算出来了：
-   * `compileOnce` 的成功路径一定会给出 `working` 文档（`draftDocument: null` 只属于**动作报错**那条路），
-   * 摘掉折叠之后那些条件本来就还不成立，所以这里**只看文档、不看结论**。
-   *
-   * 复用 `compileOnce` 而不是自己再写一遍"点在棱上的位置怎么算"：那套判据只有一份
-   *（宿主棱的朝向、平面路径的弧长），抄第二份必然分叉 —— 本轮刚因为"两边各翻一次"栽过。
-   */
+  /** 还有一条更全的取点路子：把折叠那几笔摘掉、编译一次，从那份"折之前"的文档里按点名取。 */
   const apexNames = new Set(plan.actions
     .filter((action) => action.actionId === "solid.fold")
     .map((action) => (action.inputs as { apexAs?: unknown }).apexAs)
@@ -224,10 +206,8 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
     actions: plan.actions.filter((action) => {
       if (action.actionId === "solid.fold") return false
       /**
-       * **引用 P 的动作也摘掉**（2026-10-17）：线段 `PC` 排在折之前时，
-       * 这一遍“折之前”的编译会因 `segment_reference_missing: P` 变成 `null`，
-       * 而 `at()` 随后只能退回到计划里的 `vertices`（见证替换后已经删掉了）——
-       * 于是折角反求连 A/E/F 都拿不到。摘掉引用方，拿 A/E/F 的那一遍才是干净的。
+       * 引用 P 的动作也摘掉：线段 `PC` 排在折之前时，这一遍“折之前”的编译会因 `segment_reference_missing: P`
+       * 变成 `null`，而 `at` 随后只能退回到计划里的 `vertices`（见证替换后已经删掉了）——于是折角反求连 A/E/F 都拿不到。
        */
       const inputs = action.inputs as { vertexNames?: unknown } | null | undefined
       return !(Array.isArray(inputs?.vertexNames) && inputs.vertexNames.some((name) => apexNames.has(name)))
@@ -290,15 +270,9 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
       const outcome = foldAnglesForTargetDistance(moving, pivot, axisVector, target, obligation.expected)
       if (outcome.status !== "solved") continue
       /**
-       * **允许区间之外的那一支要说出来**（Task 12 的边界「两支角合法时另一支未披露」，2026-10-14）。
-       *
-       * `A·cosθ + B·sinθ = d² − K` 闭式**至多两支**角：`solved` 那一档只返回**允许区间内**的候选，
-       * 另一支（`360° − θ`，也就是"朝折痕另一侧折"）被区间过滤掉了 —— 而**它同样满足题面那个距离**
-       *（用户那道题：`C` 在底面内，`P(−θ)` 与 `P(θ)` 关于底面镜像，到 `C` 的距离一样）。
-       * 只披露一支，用户会以为"折角只有这一个解"。
-       *
-       * 判据不新写：**拿同一个求解器、把区间放开**再问一次，差集就是那些"合法但没取"的支
-       *（`a` 取反是同一个图形，所以放开区间不会造出假的支）。
+       * 允许区间之外的那一支要说出来：`A·cosθ + B·sinθ = d² − K` 闭式至多两支角：`solved`
+       * 那一档只返回允许区间内的候选，另一支（`360° − θ`，也就是"朝折痕另一侧折"）被区间过滤掉了 ——
+       * 而它同样满足题面那个距离（用户那道题：`C` 在底面内，`P(−θ)` 与 `P(θ)` 关于底面镜像，到 `C` 的距离一样）。
        */
       const widened = foldAnglesForTargetDistance(moving, pivot, axisVector, target, obligation.expected, { minimumDegrees: -360, maximumDegrees: 360 })
       const extras = widened.status === "solved"
@@ -307,10 +281,8 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
 
       const actionIndex = first.plan.actions.indexOf(fold)
       /**
-       * **没取的那一支也要说出来**（Task 12 的边界「两支角合法时另一支未披露」，2026-10-14）：
-       * `A·cosθ + B·sinθ = d² − K` 闭式**至多两支**角，而 `solved` 那一档只返回**允许区间内**的候选 ——
-       * 另一支（"朝折痕另一侧折"）被区间过滤掉了。它**同样满足**题面那个距离，所以必须披露，
-       * 否则用户会以为"折角只有这一个解"。
+       * 没取的那一支也要说出来：`A·cosθ + B·sinθ = d² − K` 闭式至多两支角，而 `solved` 那一档只返回允许区间内的候选
+       * ——另一支（"朝折痕另一侧折"）被区间过滤掉了。它同样满足题面那个距离，所以必须披露，否则用户会以为"折角只有这一个解"。
        */
       for (const degrees of outcome.degrees) {
 
@@ -323,7 +295,7 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
         const second = compileOnce(patched, context)
         if (!second.result.ok || second.result.draftDocument === null || second.result.diagramVerification?.status !== "passed") continue
         /**
-         * **没取的那些支也要说出来**（Task 12 的边界「两支角合法时另一支未披露」，2026-10-14）：
+ * 没取的那些支也要说出来：
          * 写上"另外还有 N 支（…）同样满足题面那个距离（差别只在朝折痕另一侧折），系统没有取它们"。
          * 不说出来，用户会以为"折角只有这一个解"。
          */
@@ -352,30 +324,20 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
 }
 
 /**
- * **折片题的规范重建**（2026-10-19，稳定性复跑）：不再依赖模型把“四边形 + E/F + fold”
- * 写对，而是用平面见证搜索构造 A–D，再按题面比例建 E/F、按题面补折、剪角、反求折角。
- *
- * 处理“四边形 + 单折片或有依赖的连续折片”；别的结构仍走原有救援。
+ * 折片题的规范重建：不再依赖模型把“四边形 + E/F + fold”写对，而是用平面见证搜索构造 A–D，再按题面比例建
+ * E/F、按题面补折、剪角、反求折角。
  */
 export function rescueWithFoldConstruction(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.diagramVerification?.status === "passed" || first.plan === null || first.obligations === null || context.prompt === undefined) return null
   /**
-   * **模型画了一条"折不起来的折"时不许重建**（2026-10-25）：
-   * 这是与"题面说要折、计划里没有折"**不同**的失败 —— 前者是模型给了一张错的图，
-   * 后者是模型漏了一步。把前者也重建掉，等于替模型把错误折角换成对的，
-   * 而用户与核验都再也看不到"模型画错了"这件事（`planCompiler.foldNegatives` 守的就是这条）。
+   * 模型画了一条"折不起来的折"时不许重建：这是与"题面说要折、计划里没有折"不同的失败 —— 前者是模型给了一张错的图，后者是模型漏了一步。
+   * 把前者也重建掉，等于替模型把错误折角换成对的，而用户与核验都再也看不到"模型画错了"这件事（`planCompiler.
    */
   if (first.result.diagnostics.some((diagnostic) => diagnostic.code === "fold_not_rigid")) return null
   const prompt = normalizeGeometryPrompt(context.prompt)
   const fold = readFoldTransformations(prompt).find((entry) => entry.motion !== "rotate")
   if (fold === undefined) return null
-  /**
-   * **多条折叠但链不可解时不许只补第一条**（T6，2026-10-24）。
-   *
-   * `foldChain` 判成 `unsupported`（引用没串起来）说明不能可靠追加这条折叠链。
-   * 那时只按第一条补折，会让"题面说要折两次"被静默吞成一次 —— 而核验可能仍然通过，
-   * 用户看到的就是一张少折了一刀的图被判"已通过"。宁可不救，也不吞题设。
-   */
+  /** 多条折叠但链不可解时不许只补第一条：`foldChain` 判成 `unsupported`（引用没串起来）说明不能可靠追加这条折叠链。 */
   const chain = buildFoldChain(prompt)
   if (readFoldTransformations(prompt).length > 1 && chain.status !== "sequential_resolvable" && chain.status !== "coupled") return null
   const quad = /四边形\s*([A-Z])([A-Z])([A-Z])([A-Z])/.exec(prompt)
@@ -417,12 +379,7 @@ export function rescueWithFoldConstruction(context: PlanCompileContext, first: C
       }
     } as unknown as (typeof first.plan.actions)[number]
   })
-  /**
-   * **连续折叠的依赖链**（T6，2026-10-24）。
-   *
-   * 明确角度的链直接构造；`coupled` 链先填试算角，稍后必须联合求解与整题复核。
-   * 只有依赖关系明确的链才在第一笔折之后追加动作，多条独立折叠仍不在这里拼接。
-   */
+  /** 连续折叠的依赖链：明确角度的链直接构造；`coupled` 链先填试算角，稍后必须联合求解与整题复核。 */
   const chainSteps = chain.status === "sequential_resolvable" || chain.status === "coupled" ? chain.steps : []
   const explicitAngle = chain.status === "single" || chain.status === "sequential_resolvable" || chain.status === "coupled" ? chain.steps[0]?.angleDegrees : undefined
   const foldAction = {
@@ -464,15 +421,7 @@ export function rescueWithFoldConstruction(context: PlanCompileContext, first: C
   const verificationContext = { ...context, prompt: expandExamShorthand(prompt) }
   const compiled = compileOnce(prepared, verificationContext)
   let result = compiled.result
-  /**
-   * **折角是"题面给的"、"反求出来的"、还是"只是示意选的"**（T5，2026-10-24）。
-   *
-   * 三种情形不能混成一句话：
-   * - 题面明确写了折角 ⇒ 用题面的值；
-   * - 题面给了终态约束（如 `PC=4√3`）⇒ 由 `rescueWithSolvedFoldAngle` 反求；
-   * - **两者都没有** ⇒ 静态示意也要有个角，但那**不是**题设结论。旧实现在这里悄悄用 90°，
-   *   而 assumption 的文字还写着"折角反求"——用户会以为 90° 是题面算出来的。
-   */
+  /** 折角是"题面给的"、"反求出来的"、还是"只是示意选的"：三种情形不能混成一句话。 */
   let solvedFoldAngle = false
   if (chain.status === "coupled" || result.diagramVerification?.status !== "passed" || !result.ok || result.draftDocument === null) {
     const solved = rescueWithSolvedFoldAngle(context, { ...first, plan: prepared, result })

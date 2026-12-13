@@ -1,20 +1,8 @@
 /**
- * **密钥客户端**（Task 1.2 Step 4，前端那一半）。
- *
- * 计划原文：`saveSecret(profileId, value): Promise<SecretState>`、
- * `removeSecret(profileId): Promise<void>`、`hasSecret(profileId): Promise<boolean>`；
- * **none returns plaintext**。
- *
- * ## 三条纪律
- *
- * 1. **明文只有一个方向**：只有 `saveSecret` 收它，且**收完就调用方负责清空** ——
- *    这里提供 `clearSecretInput()` 让"清空"成为一个**函数**而不是一句口号
- *    （口号会忘，函数可以被测试）。
- * 2. **没有 `getSecret`**。这个模块**不导出**任何能取回明文的函数，类型上也没有
- *    `string` 的明文出口。要"用一次密钥"，将来走 Rust 侧的回环代理（Task 1.5），
- *    密钥根本不需要到前端来。
- * 3. **不在浏览器里跑时如实说"没有桌面外壳"**，而不是抛异常 ——
- *    同一个 web 产物既要能当网页开、也要能在 Tauri 里跑（与 `desktopRuntime.ts` 同一口径）。
+ * 密钥客户端：计划原文：`saveSecret(profileId, value):
+ * Promise<SecretState>`、`removeSecret(profileId):
+ * Promise<void>`、`hasSecret(profileId): Promise<boolean>`；none returns
+ * plaintext。
  */
 
 import { invokeDesktop, NoDesktopShellError } from "./desktopRuntime"

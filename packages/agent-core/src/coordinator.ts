@@ -14,23 +14,8 @@ import { classifyPlanDiagnostics, createRepairStagnationTracker } from "./reliab
 import { createTargetedRepairTracker } from "./repairProgress"
 
 /**
- * **协调器**（Task 2.1）。
- *
- * 它是"谁在什么时候能做什么"的唯一裁决者，而它自己**不做任何 IO** ——
- * 模型、场景、编译提交、只读工具全部是注入的端口（见 `coordinatorPorts.ts`）。
- *
- * 五条纪律，逐条都有用例：
- * 1. **模型输出永远不可信**：`plan` 端口回来的东西必须过 `parsePlanEnvelope`，落草稿前还要过
- *    六层编译管线。**两个阶段共用那一次"可见的修复机会"**（计划 Task 2.3/2.4 的 repair 通道）：
- *    修形状还是修字段由失败的位置决定，用完仍是失败则整次运行 `failed` ——
- *    而且**没有修复请求就不再问模型**（无请求的重试只是一次盲目的重复）。
- * 2. **缺事实不许猜**：计划信封引用的 `factId` 必须在观察结果里。缺了就走 `waiting`
- *    （**不是**失败）—— 问用户比编一个数字好。
- * 3. **写入只有一条路**：`CommitterPort.commit`，且必须带 `ConsentToken`。协调器**不构造**同意凭据，
- *    只把它从调用方传下去。
- * 4. **取消可传播**：一个 `AbortController` 贯穿所有端口；取消后**不再发出任何事件**，
- *    也就不会有迟到结果写进账本（计划 Step 5）。
- * 5. **预算是闸不是装饰**：每一步之前 `budget.consume(...)`，被拒即停止；预算被拒**不改文档**。
+ * 协调器：它是"谁在什么时候能做什么"的唯一裁决者，而它自己不做任何 IO ——模型、场景、编译提交、只读工具全部是注入的端口（见
+ * `coordinatorPorts.
  */
 
 export interface CoordinatorDependencies {
@@ -62,13 +47,7 @@ export interface CoordinatorDependencies {
    */
   contextLimits?: { facts?: number; refs?: number; derived?: number }
   /**
-   * **会话上下文的来源**（对话切片 Task 4；规格 §5.3）。
-   *
-   * 函数而不是值：宿主拿它的时候要现读会话（消息、摘要、已确认事实），
-   * 而"哪条会话"由宿主自己钉住 —— 协调器只管**一次运行取一次**。
-   *
-   * 缺省（不传）时协调器用运行自述造一份最小的：绑定来自 `RunContext`，
-   * 历史、摘要、事实都是空的。这样"端口形状"不因为老调用方而变成可空。
+   * 会话上下文的来源：函数而不是值：宿主拿它的时候要现读会话（消息、摘要、已确认事实），而"哪条会话"由宿主自己钉住 —— 协调器只管一次运行取一次。
    */
   conversation?: () => ConversationContextSource
   /**
@@ -116,7 +95,7 @@ export interface StartRequest {
   run: RunContext
   userMessage: string
   /**
-   * **这一轮用的 feature flag 状态**（计划 N4）。由 app 侧给 —— 开关是**应用层**持有的，
+ * 这一轮用的 feature flag 状态。由 app 侧给 —— 开关是应用层持有的，
    * agent-core 不去读它。缺省 = 没接线：trace 里如实留空，不编一个"全关"。
    */
   nextPhaseFlags?: RunNextPhaseFlags
@@ -129,11 +108,7 @@ export interface StartRequest {
    */
   acceptance?: readonly AcceptanceCheck[]
   /**
-   * **这一轮用的系统提示词版本**（Phase 6 / Task 6.1）。
-   *
-   * 由调用方给，而不是协调器自己编：提示词由 app 侧组装
-   *（`apps/web/src/agent/systemPrompt.ts`），只有它知道用的是哪一版。
-   * 缺省为空 —— 如实留空，而不是写一个看起来像版本号的字符串。
+   * 这一轮用的系统提示词版本：由调用方给，而不是协调器自己编：提示词由 app 侧组装（`apps/web/src/agent/systemPrompt.
    */
   promptVersion?: string
   /** 用户在预览里点了确认；没有它协调器不会尝试提交。 */
@@ -149,11 +124,8 @@ export interface AgentCoordinator {
   /** 供宿主在取消/中断之后查询账本（计划 Step 5 的 "unless commit status is queried by idempotency key"）。 */
   ledger(): readonly RunEvent[]
   /**
-   * **这次运行的结构化工具痕迹**（Phase 6 / Task 6.1）。
-   *
-   * 与 `ledger()` 分开暴露，因为两者的消费者不同：账本是"走到哪一步"（人读），
+   * 这次运行的结构化工具痕迹：与 `ledger` 分开暴露，因为两者的消费者不同：账本是"走到哪一步"（人读），
    * 痕迹是"执行过哪几个工具、成功还是失败、各花多久"（评测与缺陷报告按 `toolId`/`status` 聚合）。
-   * 宿主落库时两者都要，所以两个访问器都要有。
    */
   toolTraces(): readonly ToolCallTrace[]
   phase(): RunEvent["phase"]
@@ -184,35 +156,14 @@ export interface AgentCoordinator {
  * 或者反过来"修复额度说 0 但这里还在问"。修复**共用运行预算**，不另开配额（见 `budget.ts`）。
  */
 /**
- * **每个模型往返的最多次数**（2026-10-10，2026-10-11 调整）：一次原始尝试 +
- * **信封类一次 + 编译类两次**（两类各有自己的额度，见 `schemaRepairs` / `compileRepairs`，
+ * 每个模型往返的最多次数：一次原始尝试 +
+ * 信封类一次 + 编译类两次（两类各有自己的额度，见 `schemaRepairs` / `compileRepairs`，
  * 理由写在 `MAX_COMPILE_REPAIR_ATTEMPTS`）。
  */
-/**
- * **一轮运行最多向模型要几次计划**：第一次 + 信封类修复 + 编译类修复。
- *
- * **导出是为了让预算能对着它算**（2026-10-14）：每一次尝试在正常情况下要花
- * **两次生成**（一次提问 + 一次"带着工具结果再问"），所以 `DEFAULT_BUDGET_LIMITS.generation`
- * 的下界就是它乘二 —— 那两个数字曾经各写各的（计划里的 4 代 vs 这里的 3 次尝试），
- * 结果是"读一次场景就把修复额度用光"（用户 2026-10-14 现场）。挂上之后谁改这里，
- * `budget.test.ts` 里那条不变量会立刻红。
- */
+/** 一轮运行最多向模型要几次计划：第一次 + 信封类修复 + 编译类修复。 */
 export const MAX_PLAN_ATTEMPTS = 1 + MAX_REPAIR_ATTEMPTS + MAX_COMPILE_REPAIR_ATTEMPTS
 
-/**
- * **"上下文这一笔预算被拒了"** —— 只在 `buildPlanRequest` 的计费回调与它的调用点之间传递。
- *
- * ## 为什么需要它（N4d 抽出请求构造之后）
- *
- * `buildPlanRequest` 在 `buildContext` 之后、`buildConversationContext` 之前给出一个
- * 同步的计费时机（`reportContextSpend`），而**拒绝的方式**必须是"这一轮到此为止"。
- * 那个函数是普通函数，不是生成器 —— 它没法 `yield` 一条 `stop()` 事件。所以回调抛这个私有
- * 标记，调用点接住之后走**原来那条** `stop("budget_context")` 路径：
- * 文档不变、账本如实、事件形状与从前逐字相同。
- *
- * 为什么不用一个裸 `Error` 加字符串比较：那样"预算被拒"与"组装真的抛了"就分不开，
- * 而后者必须继续往上传播（它是一次真失败，不是一次干净的停止）。
- */
+/** "上下文这一笔预算被拒了" —— 只在 `buildPlanRequest` 的计费回调与它的调用点之间传递。 */
 class BudgetStop extends Error {
   constructor(readonly stopReason: string) {
     super(stopReason)
@@ -230,11 +181,8 @@ class BudgetStop extends Error {
  */
 
 /**
- * **这次运行是在哪几个版本下跑的**（Phase 6 / Task 6.1）。
- *
- * 四个值各有来源，**都不在这里新造**：提示词版本由调用方给（它才组装提示词），
- * 工具目录与动作 schema 是这一层自己的常量，能力修订号来自 `RunContext`。
- * 缺一样就如实留空 —— 编一个假版本号会让"这份读数能不能复现"变成无法回答的问题。
+ * 这次运行是在哪几个版本下跑的：四个值各有来源，都不在这里新造：提示词版本由调用方给（它才组装提示词），工具目录与动作 schema
+ * 是这一层自己的常量，能力修订号来自 `RunContext`。
  */
 function runRevisions(request: StartRequest): RunRevisions {
   return {
@@ -289,23 +237,8 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
 
       // ---- 组装模型这一次能看到的一切（上下文 + 按阶段发布的工具） --------------
       /**
-       * 两件事都在**发请求之前**做，而且**只做一次**：两次尝试（含那次修复）必须看到
-       * 同一份上下文与同一批工具 —— 否则"第二次机会"其实换了题目，事后没法判断是模型改好了
-       * 还是条件变了。
-       *
-       * ## 这一段现在是 `buildPlanRequest` 的调用，不再是手写的组装（N4d）
-       *
-       * 请求**长什么样**只有 `coordinatorPorts.ts` 的 `buildPlanRequest` 一处定义
-       * （它调的是这个包自己的 `buildContext` / `buildConversationContext` /
-       * `createToolRegistry().forModelPhase`，顺序与这里从前逐字相同）。这样做是因为
-       * 同一份形状还被另两处需要 —— 旧 8 题夹具通道与应用内的题集 planning 通道 ——
-       * 而"模型能看到什么"的归属地按 `PlanRequest.model` 的注释是协调器。
-       * 手写第二份的下场已经发生过一次：旧通道写成 `{ userMessage } as never`，
-       * 于是**那条会花钱的通道（agent 工具环，两个会花钱的入口之一）从来没有真正工作过**。
-       *
-       * 留在这里的只有**协调器自己的那几件事**（它们是"这一次运行为什么这样走"，
-       * 不是"模型看到什么"）：预算的 token 折算与 `budget_context` 判断、账本那一行、
-       * 以及只读工具端口在不在（它同时决定 `readToolsAvailable` 与 `executeTool`）。
+       * 两件事都在发请求之前做，而且只做一次：两次尝试（含那次修复）必须看到同一份上下文与同一批工具 —— 否则"第二次机会"其实换了题目，
+       * 事后没法判断是模型改好了还是条件变了。
        */
       const registry: ToolRegistry = dependencies.toolRegistry ?? createToolRegistry()
       let planRequest: PlanRequest
@@ -338,30 +271,9 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
           readToolsAvailable: dependencies.tools !== undefined,
           toolRegistry: registry,
           /**
-           * **上下文预算真的计费**（外部审查 M2）。
-           *
-           * `buildContext` 一直收着 `budget` 却**从不使用**它，`estimatedCharacters` 也算了出来
-           * （它的注释就写着"供调用方核对预算"）却没人核对 —— 于是 `context` / `time` / `geometry`
-           * 三类永远扣不了费，`budget.exhausted()` 的那三段判断**永远不可能为真**，
-           * 而比上限还长的场景摘要照样发出去。预算模块自己的文档把这种情况叫"装饰"。
-           *
-           * ## 为什么除以 4（这一步是量纲，不是凑数）
-           *
-           * `BudgetKind` 的文档把 `context` 写成"上下文 **token** 估算"，而 `estimatedCharacters`
-           * 是**字符数** —— 直接拿字符去扣是把两种量纲混在一起。实测：这条路径上一个
-           * "13 只立体、读数已经夹到上限"的**正常**场景就已经是 **79,293 字符**，
-           * 拿它去扣 32,000 的额度会把一次完全正常的运行判成预算耗尽 —— 那说明 32,000 这个数
-           * 不可能是字符。按通行的 ~4 字符/token 折算之后它约 19.8k token，落在额度之内。
-           *
-           * 这也让这条额度回到"真正的安全阀"的位置：默认 32k token 对应约 128k 字符，
-           * 只有异常膨胀的上下文才会撞上它 —— 而不是每次正常运行都撞。
-           *
-           * ## 为什么它在这里而不是在 `buildPlanRequest` 里
-           *
-           * 它决定的是"**这一次运行为什么停下**"（`budget_context`），不是"模型看到什么"。
-           * 计时点仍然是"上下文组装完那一刻、会话上下文组装之前" —— 由构造器在
-           * `buildContext` 之后、`buildConversationContext` 之前回调（`reportContextSpend`），
-           * 顺序与从前逐字相同。
+           * 上下文预算真的计费（外部审查 M2）：`buildContext` 一直收着 `budget` 却从不使用它，
+           * `estimatedCharacters` 也算了出来（它的注释就写着"供调用方核对预算"）却没人核对 —— 于是 `context` /
+           * `time` / `geometry`三类永远扣不了费，`budget.
            */
           reportContextSpend: (estimatedTokens) => {
             if (estimatedTokens > 0 && !spend(budget, "context", estimatedTokens)) throw new BudgetStop("budget_context")
@@ -402,35 +314,16 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
       let stagedVerification: VerificationReport | null = null
       let lastDetail = ""
       /**
-       * `requestId` / `attemptId` 在**第一次往返之后**才知道，而 `planning` 事件在往返之前就发出来了。
+ * `requestId` / `attemptId` 在第一次往返之后才知道，而 `planning` 事件在往返之前就发出来了。
        * 所以这里把它们挂到"计划已到手"的那条事件上（`ledger.record` 的 patch 会累积到后续事件），
        * 这样"哪个请求、哪次尝试产生了这份计划"始终可查 —— 计划 Step 4 要的正是这个。
        */
       let lastAttemptIds: { requestId: string; attemptId: string } | null = null
-      /**
-       * 上一次尝试的失败，供**第二次尝试**带上（Task 2.3 Step 5："Include exact JSON path
-       * errors in the second prompt"）。
-       *
-       * 没有它，"一次性修复"只是把同一份请求再发一遍 —— 模型没有任何理由换个答案。
-       *
-       * 它有两个**来源**，但只有一份真源 `RepairRequest`（`reason` / `errors` /
-       * `allowedChanges` / `attempt`）：
-       * - 传输解析失败 → `repairRequestFor(解析错误, attempt)`，提示用 `describeRepairPrompt`；
-       * - **编译阶段失败 → `compilePlan` 已经造好的那一份**，经 `CommitterPort.stage`
-       *   的失败结果原样带回来，提示用 `describeCompileRepairPrompt`。
-       */
+      /** 上一次尝试的失败，供第二次尝试带上：没有它，"一次性修复"只是把同一份请求再发一遍 —— 模型没有任何理由换个答案。 */
       let repair: PlanRequest["repair"]
       /**
-       * **两类失败各自的修复次数**（整次运行**每类一次**）。
-       *
-       * 计划 Global Constraints："Repair is limited to one request and shares the run budget."
-       * 计数放在协调器而不是各端口里：只有它同时知道"这一次是原始尝试还是修复"与"预算还剩多少"。
-       *
-       * **2026-10-10 改：两类不再共用同一个计数**（用户现场）。现场是模型第一次交的计划**连信封都不合法**
-       *（它把第二只多面体写成少于四个顶点）⇒ 用掉了那唯一一次修复；第二次交的计划能编译、但
-       * `平面 ABD⊥平面 BCD` **实测 0.27735**（坐标自己算错）⇒ 编译期发现时**没有额度了**，运行直接失败。
-       * 两次失败是**两类**：一次"JSON 形状写错"、一次"几何算错"，让前者的笔误吃掉后者唯一的机会，
-       * 用户看到的就是"没有完成"。现在各给一次：`schemaRepairs` 管信封，`compileRepairs` 管编译。
+       * 两类失败各自的修复次数（整次运行每类一次）：计划 Global Constraints："Repair is limited to one
+       * request and shares the run budget.
        */
       let schemaRepairs = 0
       let compileRepairs = 0
@@ -492,14 +385,8 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
             const event = ledger?.record(`read tool ${call.toolId}: ${result.status}`, { toolCallId: call.toolCallId, toolId: call.toolId })
             if (event) pendingToolEvents.push(event)
             /**
-             * **结构化痕迹**（Phase 6 / Task 6.1）。
-             *
-             * 与人读的那句话分开记：这条要能按 `toolId` / `status` 聚合、能算耗时分布，
-             * 而塞进 `detail` 字符串会立刻丢掉结构 —— 结构化正是它存在的理由。
-             *
-             * 三样东西**刻意不写进来**，因为写了就是泄漏或噪声：
-             * 完整参数体（只留摘要）、完整结果体（只留摘要与计数）、
-             * 验证报告的逐条正文（只留状态与条数）。
+             * 结构化痕迹：与人读的那句话分开记：这条要能按 `toolId` / `status` 聚合、能算耗时分布，而塞进 `detail`
+             * 字符串会立刻丢掉结构 —— 结构化正是它存在的理由。
              */
             ledger?.recordToolTrace({
               toolCallId: call.toolCallId,
@@ -528,14 +415,8 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         ledger.record(`plan attempt ${attempt} returned`, { ...lastAttemptIds, toolCallId: null, toolId: null })
 
         /**
-         * **失败是结构化的**（T1，2026-10-24）：不再把失败伪装成计划。
-         *
-         * 规划器成功时 `plan` 仍是**不可信**的模型原值，必须在下面过 `parsePlanEnvelope`；
-         * 失败时带着分类、字段错误、结束原因与**解出来的对象**。这里按分类组装修复请求：
-         * 字段错误照旧走 `repairRequestFor`（允许改哪几处仍由同一个算法给），
-         * 而截断 / 空响应 / 非 JSON 的提示是另一种说法（由 `describePlanFailureRepair` 给）。
-         *
-         * 修复名额**仍只有一类、一次**：这些失败都属于"形状"，与几何修复各自计数。
+         * 失败是结构化的：不再把失败伪装成计划：规划器成功时 `plan` 仍是不可信的模型原值，必须在下面过 `parsePlanEnvelope`；
+         * 失败时带着分类、字段错误、结束原因与解出来的对象。
          */
         if ("failure" in outcome) {
           const failure = outcome.failure
@@ -571,19 +452,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
           const next = repairRequestFor(result.errors, schemaRepairs + 1)
           if (schemaRepairs >= MAX_REPAIR_ATTEMPTS || next.attempt > MAX_REPAIR_ATTEMPTS) break
           schemaRepairs += 1
-          /**
-           * **把被拒的那份东西本当"证据"传下去**（2026-10-04，来自真实运行）。
-           *
-           * 这里原先写的是 `payload: ""`。更麻烦的是：协调器拿到的是**解析后的对象**
-           *（文本通道下由 `parseModelEnvelope` 解析，工具通道下由 `modelPlanner` 交过来），
-           * 所以**两条路都拿不到原始文本** —— `describeRepairPrompt` 因此永远无法说出
-           * "你缺了哪个键"，只能回一句 `invalid_type@envelope.actions: expected an array`。
-           * 而那句话对模型没有新增信息（它不知道"plan 必须有 actions"这条合同细节），
-           * 于是用户现场**第二次照样漏**。
-           *
-           * 这里把它重新序列化一遍：`missingEnvelopeFields` 只读**键名**，不引用内容，
-           * 所以与"不回显模型原话"那条纪律不冲突。
-           */
+          /** 把被拒的那份东西本当"证据"传下去：这里原先写的是 `payload: ""`。 */
           const rejected = JSON.stringify(outcome.plan)
           repair = { ...next, hint: describeRepairPrompt({ ok: false, reason: "schema_invalid", errors: result.errors, payload: rejected, channel: "fenced_text" }) }
           continue
@@ -650,13 +519,8 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         // 编译之前给宿主一次准备机会（例如切到这条计划需要的工作区）。
         // 放在编译**之前**是必须的：工作区不匹配的动作会被编译器直接拒。
         /**
-         * **这一轮自己切了工作区吗**（2026-10-11）。
-         *
-         * 切工作区 = 换文档（`epoch` 变），而草稿绑在文档上 —— 适配器必须能分辨
-         * "是这一轮为了执行计划换的"与"是用户自己换的"，只有前者可以重建草稿。
-         *
-         * **每次尝试都重新取值**，只报**这一次**的真实情况：`prepare` 是逐次调用的，
-         * 上一次切过不代表这一次也切过（目标工作区是按这条计划的动作族现算的）。
+         * 这一轮自己切了工作区吗：切工作区 = 换文档（`epoch` 变），而草稿绑在文档上 ——
+         * 适配器必须能分辨"是这一轮为了执行计划换的"与"是用户自己换的"，只有前者可以重建草稿。
          */
         let runSwitchedWorkspace = false
         if (dependencies.prepare) {
@@ -670,17 +534,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         }
 
         const actionCount = plan.actions.length
-        /**
-         * **每次暂存之前重置"单次暂存的动作数"**（外部审查 M1）。
-         *
-         * `Budget.beginStage()` 的文档写着"进入下一次暂存：重置 `actions_per_stage`"，
-         * 而它在整个仓库里**没有任何调用方**（只有 `budget.test.ts` 调过）——
-         * 于是这个"每次暂存重置"的名额退化成了**第二个整次运行计数器**，修复那一次也来分它。
-         * 实测（审计探针）：20 个动作的计划、committer 失败一次并给出修复请求之后，
-         * 这一轮会以 `budget exhausted: budget_actions_per_stage` 结束 ——
-         * 而 `actions_per_run` 还剩 108，每一次暂存也都没超过 32。
-         * 它报了一次**没有发生**的预算耗尽，还丢掉了那唯一一次修复机会。
-         */
+        /** 每次暂存之前重置"单次暂存的动作数"（外部审查 M1）。 */
         budget.beginStage()
         if (!spend(budget, "actions_per_stage", actionCount)) return yield* stop("budget_actions_per_stage")
         if (!spend(budget, "actions_per_run", actionCount)) return yield* stop("budget_actions_per_run")
@@ -689,7 +543,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         if (compiling.ok) yield compiling.event
 
         // 用户原话随暂存一起下去：参数审计的三条判据（符号参数 / 从原话读数字 / 采样≠证明）
-        // 都在编译这一层，而原话只有协调器手里有（Fix round 1 / C3）。
+        // 都在编译这一层，而原话只有协调器手里有。
         const replaceExistingScene = dependencies.autoClearExistingScene === true && shouldAutoClearSceneForPrompt(request.userMessage, planRequest.model.context.selectedRefs.length > 0)
         const stagedScopeId = request.selectedScopeId ?? outcome.selectedScopeId
         const stagedResult = await dependencies.committer.stage({ run: request.run, actionCount, actions: plan.actions, ...(plan.relations === undefined ? {} : { relations: plan.relations }), ...(plan.normalisations === undefined ? {} : { normalisations: plan.normalisations }), userMessage: request.userMessage, signal, ...(runSwitchedWorkspace ? { runSwitchedWorkspace } : {}), ...(request.acceptance === undefined ? {} : { acceptance: request.acceptance }), ...(stagedScopeId === undefined ? {} : { selectedScopeId: stagedScopeId }), ...(replaceDraftNext ? { replaceDraft: true } : {}), ...(replaceExistingScene ? { replaceExistingScene: true } : {}) })
@@ -797,17 +651,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         const detail = `${stagedResult.reason}${stagedResult.detail ? `: ${stagedResult.detail}` : ""}`
         lastDetail = detail
         ledger.record(`plan attempt ${attempt} was refused by the compiler: ${lastDetail}`)
-        /**
-         * **编译阶段的那一次修复**（Agent DSL 切片 Task 4 的接线缺口）。
-         *
-         * 判据只有一条：**编译器给了修复请求**（`compilePlan` 的 `repair`）。
-         * 没有请求就**不再问模型** —— 那只是一次盲目的重复；"用户能回答的澄清问题"
-         * 正是这种形状（规格 §7：无安全默认时返回 clarification，问用户比让模型重发好）。
-         *
-         * `attempt` 由协调器写死成**几何这一类**自己的计数：两类的额度**各自**算
-         *（`MAX_REPAIR_ATTEMPTS` 管信封、`MAX_COMPILE_REPAIR_ATTEMPTS` 管编译），
-         * 不再与"形状写错"共享。编译器那一份给的是 1，两处在这里对齐。
-         */
+        /** 编译阶段的那一次修复：判据只有一条：编译器给了修复请求（`compilePlan` 的 `repair`）。 */
         const compileRepair = stagedResult.repair
         if (stagedResult.reason === "compile_failed" && compileRepair !== undefined && compileRepair.attempt <= MAX_COMPILE_REPAIR_ATTEMPTS && compileRepairs < MAX_COMPILE_REPAIR_ATTEMPTS) {
           const candidateHash = JSON.stringify(plan.actions)
@@ -851,29 +695,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
         if (validating.ok) yield validating.event
       }
 
-      /**
-       * **验收门禁**（Phase 3 / Task 3.3）。
-       *
-       * 计划的判据："没有验证证据时，Agent 只能停在修复、等待或失败，**不能报告完成**。"
-       * 以及 "Forbid inferring task success from revision growth, draft stage success,
-       * or model text claims." —— 上面刚发生的正是"草稿暂存成功了"，那不是证据。
-       *
-       * ## 什么时候才拦
-       *
-       * **只有调用方声明了验收条件时**（`request.acceptance !== undefined`）。
-       * 那之前的运行没有声明过任何条件，因此也没有"报告"可言；在这里一律拦下，
-       * 等于让"没接线"从一个如实缺口变成一次运行失败。判据留在 `verificationGate`
-       * 一处（"什么算证据"），这里只决定"要不要问它"。
-       *
-       * 拦下时**落到 `failed`，而不是 `waiting`**：`waiting` 是"等用户回答一个问题"，
-       * 而这里没有可回答的问题，只有一个没有证据的结论。转移表也从反面证实了这一点 ——
-       * `validating` 的合法下一步只有 `awaiting_confirmation` / `compiling` / `failed`
-       *（没有 `waiting`），所以"等用户"在这里根本不是一个可到达的状态。
-       *
-       * 不落 `compiling`（不发起修复）的理由：门禁拿不到"允许改哪几处"
-       *（那是编译器的 `RepairRequest`，只有编译失败时才有），没有请求的重试
-       * 只是一次盲目的重复 —— 与协调器别处那条判据同源。
-       */
+      /** 验收门禁：计划的判据："没有验证证据时，Agent 只能停在修复、等待或失败，不能报告完成。 */
       if (request.acceptance !== undefined || stagedVerification !== null) {
         const gate = verificationGate(stagedVerification)
         if (!gate.proceed) {
@@ -927,18 +749,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
     return budget.consume(kind, amount).ok
   }
 
-  /**
-   * 预算被拒：**什么都不做**（不改文档），如实落到 failed 并说明是哪一项额度用尽。
-   *
-   * **Task 4（2026-10-12）：预算不是"最有用"的那句话 —— 原始错误与余量都要一起留下。**
-   *
-   * 现场读数：22:36 的第 6 次尝试死在 `budget exhausted: budget_repair`，而它**真正**的失败
-   * 是编译期那句几何诊断。那一句被盖掉之后，用户与下一次修复都看不到"到底哪儿画错了"，
-   * 只能看到一个关于额度的内部词 —— 而这正是"错误停止时保留最有用的原始错误"要挡的事。
-   *
-   * 余量由**调用点**传进来（那里 `budget` 就在手边），而不是在这个闭包里现取：
-   * 取法只有一处，读起来也不依赖闭包外还有哪些名字活着。
-   */
+  /** 预算被拒：什么都不做（不改文档），如实落到 failed 并说明是哪一项额度用尽。 */
   function* stop(reason: string, lastError = "", remaining?: { generation: number; network: number }): Generator<RunEvent> {
     const quota = remaining === undefined
       ? []

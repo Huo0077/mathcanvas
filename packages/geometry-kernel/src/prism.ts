@@ -1,27 +1,6 @@
 import { areCoplanar, crossVector3, dotVector3, extentOf, hasDistinctPoints, hasNonZeroArea, lengthVector3, modelSpan, normalizeVector3, subtractVector3, type Vector3 } from "./geometry3d"
 
-/**
- * **棱柱的纯拓扑构造**（Solid/Prism 切片 Task 2；设计规格 §3.3）。
- *
- * 规格给定的公式只有三行：
- *
- * ```text
- * Ti = Bi + vector
- * 底面 = [B0 ... Bn-1]
- * 顶面 = [Tn-1 ... T0]
- * 侧面 i = [Bi, B(i+1), T(i+1), Ti]
- * ```
- *
- * 这个文件就实现这三行 —— 不碰文档、不分配 id、不写全局状态、也不"猜"缺失的输入。
- * 用户级引用永远指向 Solid（`SolidPolyhedron`），子对象名由调用方按 Solid ID 派生（规格 §3.3），
- * 所以这里返回的是**下标**而不是 id：命名策略属于文档层，不属于几何层。
- *
- * ## 为什么侧面必须是**生成**的，而不是"三个/四个面拼起来"
- *
- * 侧面 `[Bi, B(i+1), T(i+1), Ti]` 的两条对边逐分量相等（`B(i+1) - Bi == T(i+1) - Ti == v - v`），
- * 所以它**天然共面且是平行四边形**。规格 §7 明令禁止"把散面拼成 Prism"：拼出来的面只要有一个
- * 顶点没对齐，画布上就是一只"侧面拧着"的棱柱，而且截面 / 交线全都会跟着错。
- */
+/** 棱柱的纯拓扑构造：规格给定的公式只有三行。 */
 
 /** 一条棱：两个顶点在 `SolidTopology.vertices` 里的下标，加上它归属的两个面。 */
 export interface PrismEdge {
@@ -150,14 +129,7 @@ function dotProduct(first: Vector3, second: Vector3): number {
   return first.x * second.x + first.y * second.y + first.z * second.z
 }
 
-/**
- * **文档导入路径的几何语义判据**（Fix round 2 / I6）。
- *
- * 输入是已经抬成世界顶点的底面与向量；输出是**结构化诊断**（路径与文案由调用方拼）。
- * 存在的理由是分层：`@draw/dsl` 不能依赖内核（内核依赖 DSL），所以 schema 不自己实现
- * "共面 / 自交 / 零体积"，而是由 codec 把这个判据注入文档校验 —— 于是**创建路径与导入路径
- * 用的是同一份规则**，不会像评审指出的那样一处在、一处不在。
- */
+/** 文档导入路径的几何语义判据：输入是已经抬成世界顶点的底面与向量；输出是结构化诊断（路径与文案由调用方拼）。 */
 export function validatePrismSolidConstruction(polygon: readonly Vector3[], vector: Vector3): PrismValidation {
   return validatePrismInput(polygon, vector)
 }

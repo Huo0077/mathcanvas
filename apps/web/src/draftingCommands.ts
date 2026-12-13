@@ -6,20 +6,8 @@ import { guidanceFor } from "./guidance"
 import { createBoundPointCreationOperations, findNearestCurveTarget } from "./curveBinding"
 
 /**
- * **2D 绘图的创建流程**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 三步：开始创建（`startCreation`）→ 画布点击（`handleCanvasClick`，按模式落点）→
- * 折线以双击收尾（`handleCanvasDoubleClick`）。`handleCanvasCreationClick` 只是转发。
- *
- * ## 四条写在这里的口径
- *
- * 1. **3D 工作区里这几个"模式"另有含义**：直线 / 线段 / 射线在那里分别转发给
- *    空间直线 / 平面 / 面的创建命令；预置条件不足时给的是**左下角指引**（"还要选几个点"），
- *    不是一条不知道该怎么办的报错。
- * 2. **两点太近就不建**（< 0.05）：误触产生的退化图元（零长线段、零半径圆）之后会变成
- *    一堆"看不见但删不掉"的东西。
- * 3. **折线的重复点要去掉**：双击收尾时那一击的位置往往与最后一个点几乎重合。
- * 4. **图元落在当前图层上**（`cadLayerFields`）—— 由调用方注入，平面工作区里它是空的。
+ * 2D 绘图的创建流程：三步：开始创建（`startCreation`）→ 画布点击（`handleCanvasClick`，
+ * 按模式落点）→折线以双击收尾（`handleCanvasDoubleClick`）。
  */
 
 export type CreationMode = "point" | "line" | "segment" | "ray" | "polyline" | "circle" | "arc" | null

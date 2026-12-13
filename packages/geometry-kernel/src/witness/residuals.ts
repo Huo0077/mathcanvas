@@ -1,22 +1,6 @@
 /**
- * **见证候选的纯几何残差 / 退化 / 尺度判据**（N2 子任务 2a；计划 N2 的 Ownership 约定）。
- *
- * ## 这一层**不是**题设验收（控制器 R15）
- *
- * "这组坐标是否满足题面" 的权威判据只有两个，都在 `agent-core` / 内核既有代码里：
- * `verifyDiagramObligations`（逐条题设 + 残差）与 `buildFromPoints`（拓扑构造）。
- * 本文件只回答一个更小的问题：**这组候选坐标本身作为一张图，形状和尺度能不能用** ——
- * 零长边、共线 / 不共面的底面、退化面、量级不可表示的坐标、极端长宽比。
- *
- * 所以这里既不认识 `GeometryObligation`，也不返回"满足题设"的结论：
- * 把题设判据复制一份到这里，就会立刻出现"内核算合格、验证器算不合格"的双份真源。
- *
- * ## 两条纪律
- *
- * 1. **拒绝是值不是异常**：所有判据都收集进 `diagnostics`，调用方（2b 的搜索编排）要拿
- *    `reason.code` 做分类与排序，抛异常会把"这条候选不好"变成"整个搜索崩了"。
- * 2. **容差与模型尺度同源**（与 `prism.ts` 的 `extentOf` / `sphere.ts` 的 `RELATIVE_TOLERANCE`
- *    同一套思路）：绝对阈值在 1e-3 量级的模型上放过真退化，在 1e6 量级上把浮点噪声读成退化。
+ * 见证候选的纯几何残差 / 退化 / 尺度判据："这组坐标是否满足题面" 的权威判据只有两个，都在 `agent-core` /
+ * 内核既有代码里：`verifyDiagramObligations`（逐条题设 + 残差）与 `buildFromPoints`（拓扑构造）。
  */
 
 import { areCoplanar, crossVector3, distanceVector3, lengthVector3, normalizeVector3, subtractVector3, type Vector3 } from "../geometry3d"
@@ -168,12 +152,10 @@ function ringEdges(count: number): Array<[number, number]> {
 }
 
 /**
- * 环是否退化到"一条线"：所有顶点共线（或全部重合）。
- *
- * 尺度取**整只环的直径**（第一对不重合的点给出方向），叉积模长与 `diameter · RELATIVE_TOLERANCE`
- * 比较 —— `cross(unit, p−p0)` 是**长度**量纲，阈值也必须是长度量纲（复核 round 1 Minor 5：
- * 早先用 `diameter² · 1e-9`，`diameter ≈ 1e5` 时阈值涨到 1e1，一个合法的 1e5×1 三角形会被误判共线）。
- * 方向仍取"整只多边形"的稳健方向（`baseNormal` 那条教训：别看头三个点）。
+ * 环是否退化到"一条线"：所有顶点共线（或全部重合）：尺度取整只环的直径（第一对不重合的点给出方向），叉积模长与 `diameter
+ * ·RELATIVE_TOLERANCE`比较 —— `cross(unit, p−p0)` 是长度量纲，阈值也必须是长度量纲（复核 round
+ * 1Minor 5：早先用 `diameter² · 1e-9`，`diameter ≈ 1e5` 时阈值涨到 1e1，一个合法的
+ * 1e5×1三角形会被误判共线）。
  */
 function isDegenerateCollinear(points: readonly Vector3[], diameter: number): boolean {
   if (points.length < 3) return true
@@ -250,13 +232,7 @@ function emptyMetrics(vertexCount: number): WitnessResidualMetrics {
   }
 }
 
-/**
- * 点集的形状 / 尺度摘要。纯量测，不下结论。
- *
- * 共面容差是**长度**量纲（`areCoplanar` 用单位法向算点到平面的距离），所以阈值取
- * `max(diameter, 1) · RELATIVE_TOLERANCE` —— 复核 round 1 Minor 5：早先写成 `max(diameter², 1) · 1e-9`，
- * 相对容差退化成 `diameter · 1e-9`，`diameter = 1e6` 时容忍 1000 单位的离面顶点，守卫等于失明。
- */
+/** 点集的形状 / 尺度摘要。 */
 function metricsFor(points: readonly Vector3[], edges: readonly (readonly [number, number])[], closedRing: boolean): WitnessResidualMetrics {
   const spread = pointSpread(points, edges)
   const edgeLengths = closedRing ? ringEdgeLengths(points) : edges.map(([first, second]) => distanceVector3(points[first], points[second]))
@@ -308,12 +284,10 @@ export function polygonResiduals(points: readonly Vector3[]): { diagnostics: Wit
 }
 
 /**
- * **完整候选**（点集 + 可选面环）的残差报告。
- *
- * 没给面环时按点集判（并额外要求"存在不共线的三点"）；给了面环时：先按**拓扑**判
- * （量级、边长），再**逐个面环交给 `polygonResiduals`** 判共线 / 共面 / 长宽比 ——
- * 复核 round 1 Minor 6：早先这里手写了一个"只查共线"的循环，于是给了面环的路径不查共面，
- * 与 `polygonResiduals` 的导出口径不一致（那个 `non-coplanar` 用例也只走了无面环的路径）。
+ * 完整候选（点集 + 可选面环）的残差报告：没给面环时按点集判（并额外要求"存在不共线的三点"）；给了面环时：先按拓扑判（量级、边长），
+ * 再逐个面环交给 `polygonResiduals` 判共线 / 共面 / 长宽比 ——复核 round 1
+ * Minor6：早先这里手写了一个"只查共线"的循环，于是给了面环的路径不查共面，与 `polygonResiduals`
+ * 的导出口径不一致（那个`non-coplanar` 用例也只走了无面环的路径）。
  */
 export function candidateResiduals(candidate: {
   points: readonly Vector3[]
@@ -337,7 +311,7 @@ export function candidateResiduals(candidate: {
   const metrics = metricsFor(points, edges, false)
   /**
    * 量级守卫与 `pointSetResiduals` 对齐：`max` 与 `min` 都要看（复核 round 1 Minor 4）。
-   * 早先只看 `metrics.max`，于是 `x ∈ {−1e140, 0}` 这种候选在**面路径**（构造器实际走的那条）
+ * 早先只看 `metrics.max`，于是 `x ∈ {−1e140, 0}` 这种候选在面路径（构造器实际走的那条）
    * 能溜过 `magnitude-unrepresentable`。
    */
   const largest = Math.max(

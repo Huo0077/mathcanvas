@@ -2,16 +2,7 @@ import type { CurveRotation, GeometryDocument, Point3Primitive, PrimitiveSpec, S
 import { composeEuler3, rotatePointAboutAxis3, rotateVectorAboutAxis3, templateSolidPivot, type WorldAxis3 } from "@draw/geometry-kernel"
 import { curveRotationOf } from "./curveRotation"
 
-/**
- * **图元的三维变换与可编辑性判据**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 平移与旋转怎么落到文档上，以及"这个对象能不能被拖动 / 绕定点旋转"。三条口径随代码搬过来：
- *
- * 1. **模板实体与它的物化拓扑必须一起动**：只改参数化图元会让"下一次重算"把子对象拉回旧位置；
- * 2. **棱柱的构造描述可能不再成立**（拖走一个顶点、底面被拉得不共面）：那时要改记成显式面环，
- *    而不是继续宣称"我是按底面 + 向量拉伸出来的"（`prismMatchesVertices` / `realignPrismDescriptor`）；
- * 3. **旋转的判据是"有自己的一族点"**（`centroidOfOwnedPoints`）：没有点的对象绕谁转都没有意义。
- */
+/** 图元的三维变换与可编辑性判据：平移与旋转怎么落到文档上，以及"这个对象能不能被拖动 / 绕定点旋转"。 */
 
 /** 二维图元的包围盒（模板实体与它物化出来的子对象共用同一只）。 */
 export interface PrimitiveBounds { minX: number; maxX: number; minY: number; maxY: number }
@@ -68,14 +59,8 @@ export function translatePrimitive(primitive: PrimitiveSpec, x: number, y: numbe
  */
 
 /**
- * **棱柱的构造描述是否仍然与实际顶点一致**（Fix round 2 / I4）。
- *
- * 判据就是 `PrismConstruction` 自己的定义：前 `n` 个顶点是底面、`T_i = B_i + vector`。
- * 只要有一条不成立，这份描述就不再是这只实体的真相（拖走一个顶点、把底面拉得不共面……），
- * 那时必须改记成显式面环，而不是让文档继续宣称"我是按底面 + 向量拉伸出来的"。
- *
- * 判据用**相对容差**（按模型尺度），与 `validatePrismInput` 同一套口径：绝对容差在
- * 1e-6 量级的模型上会把合法的整只平移判成"变了"。
+ * 棱柱的构造描述是否仍然与实际顶点一致：判据就是 `PrismConstruction` 自己的定义：前 `n` 个顶点是底面、`T_i =
+ * B_i + vector`。
  */
 export function prismMatchesVertices(
   polyhedron: Extract<PrimitiveSpec, { type: "polyhedron3" }>,
@@ -101,21 +86,7 @@ export function prismMatchesVertices(
   return true
 }
 
-/**
- * **整只实体被搬动之后，让棱柱的构造描述跟上顶点**（外部审查 M1）。
- *
- * `prismMatchesVertices` 那道检查原先只在 `updatePrimitive` 的 `point3` 分支里跑 ——
- * 于是拖动 / 旋转**整只**实体之后，文档继续宣称"我是由这个底面加这个向量拉伸出来的"，
- * 而顶点已经不是了（实测：平移 `(5,0,0)` 之后描述符里的底面还在原点，顶点已经走到 x=5）。
- * 规格 §1.2 的口径是"构造描述是真源、顶点是确定性派生拓扑"，那就不能让它说假话。
- *
- * **做法是从顶点反推描述**，而不是直接降级成 `fromFaces`：搬动是**刚体变换**，
- * 所以"前 n 个顶点是底面、后 n 个是 `Ti = Bi + v`"这条结构仍然成立 ——
- * 取新的底面顶点、再取 `v = T₀ − B₀`，就得到与新顶点**完全一致**的描述。
- * 这比"整体降级"更好：保留了棱柱记法这条信息（降级会把它丢掉）。
- * 反推之后仍然用 `prismMatchesVertices` 复核一次；万一对不上（不是刚体搬动），
- * 就按同一条既有策略降级为 `fromFaces` + `sourceId`。
- */
+/** 整只实体被搬动之后，让棱柱的构造描述跟上顶点（外部审查 M1）。 */
 export function realignPrismDescriptor(primitive: PrimitiveSpec, primitives: readonly PrimitiveSpec[]): void {
   if (primitive.type !== "polyhedron3" || primitive.construction?.kind !== "prism") return
   const count = primitive.construction.base.polygon.length

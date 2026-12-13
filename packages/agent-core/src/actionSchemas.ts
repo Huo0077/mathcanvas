@@ -24,7 +24,7 @@ export interface JsonSchema {
   minItems?: number
   maxItems?: number
   /**
-   * 数组元素必须互不相同（2026-10-15）：`vertexNames` 按下标与 `vertices` 一一对应，
+ * 数组元素必须互不相同：`vertexNames` 按下标与 `vertices` 一一对应，
    * 而校验器（`actionInputs.ts`）在棱柱 / 多面体 / 面片 / 折面四处都判重名 —— 发布出去也必须写上。
    */
   uniqueItems?: boolean
@@ -126,7 +126,7 @@ const tangentAnchorSchema: JsonSchema = {
     { type: "object", properties: { kind: { type: "string", enum: ["point"] }, pointId: textLeafSchema }, required: ["kind", "pointId"], additionalProperties: false },
     { type: "object", properties: { kind: { type: "string", enum: ["parameter"] }, parameter: { type: "number" }, branch: { type: "integer" } }, required: ["kind", "parameter"], additionalProperties: false },
     /**
-     * **过曲线外一点**（2026-10-16）：`branch` 选第几条切线（一个点最多两条）。
+ * 过曲线外一点：`branch` 选第几条切线（一个点最多两条）。
      * 发布出去的 schema 与真正接受的载荷必须是同一种东西 —— 这条与 `patches.ts` 的校验、
      * `scene-graph` 的锚点类型是同一份契约的三处落点，缺一处模型就会"看得到却写不进去"。
      */
@@ -150,23 +150,16 @@ function schemaForField(field: string, spec: ActionSpec, actionId: ActionId): Js
 }
 
 /**
- * **逐动作的字段下限**（2026-10-15 用户现场）。
- *
- * 通用的字段种类给的是"这一类字段最常见的那条线"，而少数动作的**真下限**与它不同 ——
- * 发通用下限就等于对模型说错话，而模型只能一轮踩一条、修复机会用完就整轮停
- *（现场那份计划两次被拒：`a planar face needs at least three vertices` 与
- * `vertex name 'F' is used twice`，两句话校验器一直在执行、schema 里一条都没写）。
- *
- * 表里每一条都**逐条对应** `actionInputs.ts` 的校验器；`actionSchemas.test.ts` 有一条
- * 枚举全部动作的守卫，改了一边不改另一边就会红。这是本仓的老规矩：
- * **发布出去的 schema 与真正接受的载荷必须是同一种东西**。
+ * 逐动作的字段下限：通用的字段种类给的是"这一类字段最常见的那条线"，而少数动作的真下限与它不同 ——发通用下限就等于对模型说错话，
+ * 而模型只能一轮踩一条、修复机会用完就整轮停（现场那份计划两次被拒：`a planar face needs at least three
+ * vertices` 与`vertex name 'F' is used twice`，两句话校验器一直在执行、schema 里一条都没写）。
  */
 const FIELD_MIN_ITEMS: Record<string, number> = {
   // 面片可以是三角形（`平面 PAD` 就是），通用 `vertexList` 的 4 是**闭合多面体**的下限。
   "solid.create_face.vertices": 3,
   "solid.fold.vertices": 3,
   /**
-   * **`solid.create_polyhedron` 兼容 1 个面**（2026-10-17 用户裁定）：1 个面环 = 平面多边形，
+ * `solid.create_polyhedron` 兼容 1 个面：1 个面环 = 平面多边形，
    * 3 个顶点就够；`faces` 的下限因此是 1（闭合体仍要求 ≥4，那条由编译层按面数分流）。
    */
   "solid.create_polyhedron.vertices": 3,
@@ -187,18 +180,8 @@ function baseSchemaForField(field: string, spec: ActionSpec, actionId: ActionId)
   const reference = spec.references?.find((entry) => entry.field === field && entry.nested === undefined)
   if (reference?.list) return { type: "array", items: reference.kind === "scoped" ? scopedReferenceSchema : textLeafSchema }
   /**
-   * **单个 `id` 引用：两种写法都发布**（2026-10-10 真实 provider 现场）。
-   *
-   * 解析层收两种（裸 id 字符串，或草稿作用域对象 `{scope:"draft",alias}` ⇒ 收成 `draft:<alias>`，
-   * 见 `schemaReaders.readIdReference`），所以**发布出去的也必须是这两种** —— 这条纪律在这个文件里
-   * 就写着（"发布出去的 schema 与真正接受的载荷必须是同一种东西"）。
-   *
-   * 为什么不是只发布字符串：模型在切线那条路径上**真的**写了对象（`dynamic.create_bound_point.host`
-   * 与 `derived.*.solidId` 就是对象，技能自述里也这么教），结果整轮以
-   * `invalid_type@envelope.actions[1].inputs.sourceId: expected a string` 收场。
-   * 发布两种写法，模型就不必在同一个动作表里猜"这个字段是对象还是字符串"。
-   *
-   * `parameter` 引用（`parameter.set.id`）**不在其中**：参数不是草稿别名，`draft:` 前缀对它没有意义。
+   * 单个 `id` 引用：两种写法都发布：解析层收两种（裸 id 字符串，或草稿作用域对象 `{scope:"draft",alias}` ⇒ 收成
+   * `draft:<alias>`，见 `schemaReaders.
    */
   if (reference !== undefined && reference.kind === "id") return idReferenceSchema
   const kind = declaredFieldKind(spec, field)
@@ -213,12 +196,8 @@ function baseSchemaForField(field: string, spec: ActionSpec, actionId: ActionId)
     case "vectorList": return { type: "array", items: vectorSchema, minItems: 3 }
     case "vertexList": return { type: "array", items: vectorSchema, minItems: 4 }
     /**
-     * **名字表：`uniqueItems` 是必须发布的**（2026-10-15 用户现场）。
-     *
-     * `vertexNames` 与 `vertices` **按下标一一对应**，所以重名没有意义、校验器一律拒
-     *（`duplicate_name`，棱柱 / 多面体 / 面片 / 折面四处都判）。而原先发布的只有
-     * "这是一个字符串数组" —— 模型于是写出 `F` 出现两次的那份计划，整轮停在信封上。
-     * 发布 `uniqueItems` 之后，"同一个名字只用一次"就是**它看得见**的规矩。
+     * 名字表：`uniqueItems` 是必须发布的：`vertexNames` 与 `vertices` 按下标一一对应，
+     * 所以重名没有意义、校验器一律拒（`duplicate_name`，棱柱 / 多面体 / 面片 / 折面四处都判）。
      */
     case "stringList": return { type: "array", items: textLeafSchema, uniqueItems: true }
     case "faceRings": return { type: "array", items: { type: "array", items: { type: "integer", minimum: 0 }, minItems: 3 }, minItems: 4 }

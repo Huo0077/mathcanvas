@@ -1,15 +1,4 @@
-/**
- * 解析二次曲面层：把圆柱 / 圆锥 / 平面写成对称 4×4 二次型，并做**精确**的平面求交。
- *
- * 用户口径："我不要一个逼近的圆，我需要一个真的圆，这个曲面的相交太难受了。"
- *
- * 于是这里不碰多边形近似：`segments` 字段对本模块的任何结果都没有影响（它降级为渲染 LOD 提示）。
- * 平面与二次曲面的交线是圆锥曲线，做法与 GeoGebra 的 `AlgoIntersectPlaneQuadric` 一致——
- * 一次矩阵乘法 `C = PᵀQP`，再按不变量表分类（见
- * `docs/superpowers/specs/2026-09-17-analytic-quadrics-design.md` §5.2）。
- *
- * 本模块是纯函数、零依赖（不引 three.js）：模型层不许读渲染几何。
- */
+/** 解析二次曲面层：把圆柱 / 圆锥 / 平面写成对称 4×4 二次型，并做精确的平面求交。 */
 import type { ConePrimitive, Conic3, Conic3Coefficients, Conic3Frame, Conic3Kind, Conic3Line, CylinderPrimitive, PrimitiveSpec } from "@draw/dsl"
 
 import { addVector3, crossVector3, dotVector3, normalizeVector3, scaleVector3, subtractVector3, type Plane3, type Vector3 } from "./geometry3d"
@@ -114,14 +103,7 @@ function coneLocalMatrix(radius: number, height: number): number[] {
  */
 function buildSolidQuadric(kind: "cylinder" | "cone", matrix: number[], center: Vector3, radius: number, height: number, rotation: Vector3 | undefined): Quadric3 {
   const pivotLocal = { x: 0, y: 0, z: height / 2 }
-  /**
-   * **一律走刚体共轭这条路径**（没有旋转时 `M = I`）：局部矩阵必须搬到 `center` 去。
-   *
-   * 这里曾经有一个"无旋转就直接返回局部矩阵"的捷径，它让**平移到别处的**圆柱 / 圆锥的二次型
-   * 留在原点：实测 `center = (3,0,0)` 的圆柱，真正的表面点 `(5,0,1)` 代回去得 **21**（应为 0），
-   * 平面 `z=1` 切出来的圆心是 `(0,0,1)` 而不是 `(3,0,1)`——画布上那圈解析截面会画在离实体很远的地方。
-   * 而应用默认的圆柱就建在 `center=(3,0,0)`，所以这不是边角情形（A2 实现时由探针抓出）。
-   */
+  /** 一律走刚体共轭这条路径（没有旋转时 `M = I`）：局部矩阵必须搬到 `center` 去。 */
   const linear = eulerRotationMatrix3(rotation ?? { x: 0, y: 0, z: 0 })
   const linearTransposed = [
     linear[0], linear[3], linear[6],

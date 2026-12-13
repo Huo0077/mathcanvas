@@ -1,41 +1,16 @@
 import type { ParseResult } from "./contracts"
 
 /**
- * **Provider 配置契约**（Task 1.3）。
- *
- * 计划给的接口是 `ProviderProfile { id; name; protocol; dialect; baseUrl; modelId;
- * secretRef?; capabilities; networkPolicy; revision }`，并逐条点名要校验的东西：
- * "required fields, HTTPS rules, duplicate names/IDs, **secret omission**, custom Base URL
- * normalization, and profile revision increments"。
- *
- * ## 三条纪律
- *
- * 1. **配置里永远没有密钥，只有引用**。`secretRef` 指向凭据库里的条目（Task 1.2），
- *    而 `secret` / `apiKey` 这类字段**出现即拒绝**（不是"忽略掉"）。忽略会让调用方以为
- *    自己刚刚把密钥存进去了 —— 那比报错糟得多。
- * 2. **协议与方言都是闭集**。`protocol` 决定用哪个适配器，`dialect` 决定"同一个协议下的
- *    不同实现"（"OpenAI 兼容"不是一个东西：有的支持工具、有的不支持流式、有的两边都不支持）。
- *    说"官方支持 OpenAI 兼容"是不诚实的，所以方言必须显式选。
- * 3. **明文只允许去本地**。非 `local` / `lan` 的端点**必须** HTTPS —— 否则密钥会以明文
- *    走过网络。这不是可配置项，是判据：`http://` + `networkPolicy: "cloud"` 直接拒绝。
- *
- * ## 为什么校验在 `agent-core` 而不是在设置界面里
- *
- * 因为**同一个 profile 会被两处用到**：界面（用户编辑）与适配器（发请求）。
- * 校验写在界面里，适配器就只能"相信界面已经查过了" —— 而配置也可以从文件导入。
+ * Provider 配置契约：计划给的接口是 `ProviderProfile { id; name; protocol; dialect;
+ * baseUrl; modelId;secretRef?; capabilities; networkPolicy; revision }`，
+ * 并逐条点名要校验的东西："required fields, HTTPS rules, duplicate names/IDs, secret
+ * omission, custom Base URLnormalization, and profile revision increments"。
  */
 
 export const PROVIDER_PROTOCOLS = ["openai_compatible", "anthropic", "ollama"] as const
 export type ProviderProtocol = (typeof PROVIDER_PROTOCOLS)[number]
 
-/**
- * **方言**：同一协议下的不同实现。
- *
- * 为什么需要它：计划 Task 1.4 Step 3 要求 "Implement OpenAI-compatible path selection as an
- * explicit dialect. **Do not assume every compatible service supports the same tools, JSON,
- * vision, or streaming shape.**" 所以方言不是标签，而是"这个端点到底支持什么"的声明，
- * 适配器据此决定发什么形状的请求。
- */
+/** 方言：同一协议下的不同实现：为什么需要它。 */
 export const PROVIDER_DIALECTS = ["openai_native", "deepseek", "moonshot", "generic_compatible", "anthropic_messages", "ollama_native"] as const
 export type ProviderDialect = (typeof PROVIDER_DIALECTS)[number]
 
@@ -57,7 +32,7 @@ export const DIALECTS_BY_PROTOCOL: Record<ProviderProtocol, readonly ProviderDia
 export const NETWORK_POLICIES = ["cloud", "lan", "local"] as const
 export type NetworkPolicy = (typeof NETWORK_POLICIES)[number]
 
-/** 能力证据的状态。`declared` **不算**已验证（计划 Task 1.4 Step 5）。 */
+/** 能力证据的状态。`declared` 不算已验证。*/
 export const PROVIDER_CAPABILITY_STATUSES = ["unknown", "declared", "verified", "failed"] as const
 export type ProviderCapabilityStatus = (typeof PROVIDER_CAPABILITY_STATUSES)[number]
 
@@ -79,7 +54,7 @@ export interface ProviderProfile {
   dialect: ProviderDialect
   baseUrl: string
   modelId: string
-  /** **只有引用**：真正的密钥在系统凭据库里（Task 1.2）。 */
+  /** 只有引用：真正的密钥在系统凭据库里。*/
   secretRef?: string
   capabilities: ProviderCapabilityEvidence[]
   networkPolicy: NetworkPolicy
@@ -206,12 +181,7 @@ function readCapabilities(value: unknown, errors: ReturnType<typeof fail>[]): Pr
   return out
 }
 
-/**
- * **解析并校验一份 profile**。
- *
- * `existing` 用来做两件事：**id / 名字重复检测**，以及**修订号递增**
- *（计划 Step 1 点名的 "duplicate names/IDs" 与 "profile revision increments"）。
- */
+/** 解析并校验一份 profile：`existing` 用来做两件事：id / 名字重复检测，以及修订号递增。 */
 export function parseProviderProfile(input: unknown, existing: readonly ProviderProfile[] = []): ParseResult<ProviderProfile> {
   const errors: ReturnType<typeof fail>[] = []
   if (!isRecord(input)) return { ok: false, errors: [fail("invalid_type", "profile", "expected an object")] }
@@ -270,13 +240,7 @@ export function parseProviderProfile(input: unknown, existing: readonly Provider
       errors.push(fail("invalid_base_url", "profile.baseUrl", normalized.reason))
     } else {
       baseUrl = normalized.url
-      /**
-       * **HTTPS 规则**（计划 Step 1 点名的 "HTTPS rules"）。
-       *
-       * 非 `local` / `lan` 必须 HTTPS。反过来，`cloud` 策略下**私网地址一律拒绝** ——
-       * 那是最常见的 SSRF 形状：让服务端去访问 `169.254.169.254` 拿云元数据。
-       * 想连私网就得显式把策略改成 `lan` —— 那是**用户的选择**，不是默认放开。
-       */
+      /** HTTPS 规则：非 `local` / `lan` 必须 HTTPS。 */
       const parsed = new URL(normalized.url)
       const host = parsed.hostname
       if (networkPolicy === "cloud") {
@@ -368,13 +332,7 @@ export function containsSecretField(value: unknown, depth = 0): boolean {
   })
 }
 
-/**
- * **能力证据能不能被采信**（Task 1.4 Step 5）。
- *
- * 两条判据：
- * 1. `verified` 才作数 —— `declared` 是"文档里说支持"，不是"我们验过"；
- * 2. 证据必须属于**当前修订号** —— 配置改过之后，旧证据可能已经无效。
- */
+/** 能力证据能不能被采信。 */
 export function isCapabilityVerified(evidence: readonly ProviderCapabilityEvidence[], feature: string, profileRevision: number, health: ProviderHealth | undefined): boolean {
   if (!health || health.profileRevision !== profileRevision) return false
   // Legacy `json` proved prompt compliance, not support for response_format.

@@ -31,13 +31,7 @@ export function evaluatePointMetricObligation(
     return { actual: length(at(0), coordinate), expected: 0, tolerance: distanceTolerance(coordScale) }
   }
   if (item.kind === "rectangle") {
-    /**
-     * **矩形判据**（A3，2026-10-26）：四个点必须同时满足
-     * ① 非退化（面积 > 0）；② 顶点闭合（`A+C = B+D`，即平行四边形）；③ 共面；
-     * ④ 四个角都是直角。**只查"相邻边垂直"是不够的** —— 三维里斜四边形也能凑出三个直角。
-     *
-     * 返回值分两类：角不对时给**归一化点积**（无量纲），结构与共面不对时给**长度残差**。
-     */
+    /** 矩形判据：四个点必须同时满足。 */
     if (vertices.length < 4) return null
     const [a, b, c, d] = vertices as [Vector3, Vector3, Vector3, Vector3]
     const sideLengths = [length(a, b), length(b, c), length(c, d), length(d, a)]
@@ -96,25 +90,7 @@ export function evaluatePointMetricObligation(
   if (item.kind === "segmentRatio") {
     if (numeric === undefined) return null
     const [d, e, eAgain, a] = vertices as Vector3[]
-    /**
-     * **同一个 kind 装两种写法**（2026-10-10 用户现场）：
-     * - `DE=2EA` —— **一个点把一条线段分开**：targets `[D,E,E,A]`（中间那个点名重复），判 `DE/EA`，
-     *   而且要求 E **在线段 DA 上**（只看比值会把"斜着放在旁边"也判过）；
-     * - `AD=2AB` —— **两条不同线段的倍数**：targets `[A,D,A,B]`（不重复），判 `|AD|/|AB|`。
-     *
-     * 判据原先只有第一支（`e !== eAgain` 直接 `return null`），于是第二支**永远核不了** ——
-     * 只要题面里写了「AD=2AB」这种"两条线段成倍数"，门禁就永远不放行。抽取器早就把两种形状
-     * 编得不一样（重复 / 不重复），缺的只是判据这一支。
-     *
-     * **2026-10-27 补：形状重复不等于"点分线段"**（§4.7 缺陷）。`AB=2BC=4` 与 `DE=2EA` 的
-     * targets 一字排开都是 `[X,Y,Y,Z]`，但前者是矩形两条**边**的长度比（`B` 不在 `AC` 上），
-     * 后者才是定比分点。旧判据拿"中间点名重复"当唯一线索 ⇒ 矩形上要求 `|AB|+|BC|=|AC|`
-     * ⇒ 残差 1.5279 ⇒ 整题 `diagram_condition_failed`。于是改成读**读取器写下的来源**：
-     * `item.splitPoint === false` ⇒ 只比长度比；其它（`true` / 缺省）⇒ 两件事一起判。
-     * 缺省时仍按形状推断，只为兼容手工构造的旧义务（不走读取器的那条路）。
-     * **`splitPoint` 只在"中间重复"这种形状上才有意义** —— 例如链式 `AE=2/5 AD`
-     *（targets `[A,E,A,D]`）说的是 `AE/AD`，共享点在**两端**，那时永远走比值支。
-     */
+    /** 同一个 kind 装两种写法。 */
     const sharedMiddle = e !== undefined && e === eAgain
     // 裸比例不推断共线：仅当明确标明 splitPoint: true 时才校验共线与线段内；常规位置约束由 pointOnSegment 承担。
     const split = sharedMiddle && item.splitPoint === true
@@ -179,24 +155,7 @@ export function evaluatePointMetricObligation(
     if (length(at(1), at(2)) <= 1e-10) return null
     return { actual: length(middle, average), expected: 0, tolerance: distanceTolerance(length(at(1), at(2))) }
   }
-  /**
-   * **点在线段上**（2026-10-15 用户现场，Rt△ABC 折起那道题）：`D 为 AC 上一点`。
-   *
-   * 与 `pointOnConic` **只差一个字**，但它是**两件事**，而且**必须分开说** ——
-   * 因为它们不是同一种错：
-   * ① **共线**：点到这条**直线**的距离必须为 0 ⇒ 不为 0 就是「**根本不在 `AC` 这条线上**」；
-   * ② **在线段内**：参数 `t = (D−A)·(C−A)/|AC|²` 必须落在 `[0,1]` ⇒ `t<0` / `t>1` 是
-   *    「**在延长线上**」。题面写的是「`AC` 上一点」，而「`AC` 的延长线上一点」是**另一件事** ——
-   *    把这两种读错法说成同一句，用户不知道该改哪里。
-   *
-   * 残余取两者的**较大值**（等价于「点到这条线段的距离」）：`expected = 0`，
-   * 容差用**长度那把尺子**并按 `|AC|` 缩放（与上面 `midpoint` 同一条约定 —— 所以 IR 那一侧
-   * **不给**一个固定容差，见 `obligationIR.toleranceFor` 的说明）。
-   * 点名缺失（图上没有 `D`/`A`/`C`）时返回 `null`，由调用方如实报「点名缺失：X」。
-   *
-   * **位置提醒（本轮踩到）**：这一支必须排在 `at` 的**定义之后**（`const at = …` 在下面）——
-   * 早先挨着 `pointOnConic` 放，运行时 `ReferenceError: Cannot access 'at' before initialization`。
-   */
+  /** 点在线段上：`D 为 AC 上一点`：与 `pointOnConic` 只差一个字，但它是两件事，而且必须分开说 ——因为它们不是同一种错。 */
   if (item.kind === "pointOnSegment") {
     const [name, from, to] = [item.targets[0], item.targets[1], item.targets[2]]
     if (name === undefined || from === undefined || to === undefined) return null
@@ -327,12 +286,7 @@ export function evaluatePointMetricObligation(
    * 三点里有重合（方向向量退化为 0）时返回 `null`（如实"未核验"，而不是把一个 0/0 说成一个角）。
    */
   if (item.kind === "chordCenterDistance") {
-    /**
-     * **弦心距**（2026-10-20）：圆心到弦 `AB` 那条**直线**的距离。
-     *
-     * 用的是图上那个圆的圆心（`figures.circle`），不是题面里可能出现的 `O` ——
-     * 那条义务的 `targets` 只有弦的两个端点，圆心是"问图"得来的。
-     */
+    /** 弦心距：圆心到弦 `AB` 那条直线的距离：用的是图上那个圆的圆心（`figures. */
     const circle = figures.circle
     if (circle === null || numeric === undefined || item.targets.length !== 2) return null
     const [first, second] = [at(0), at(1)]
@@ -350,12 +304,7 @@ export function evaluatePointMetricObligation(
     }
   }
   if (item.kind === "arcLength") {
-    /**
-     * **弧长**（2026-10-20）：`r · θ`，`θ` 是两条半径之间的夹角。
-     *
-     * **取劣弧**（`θ ∈ [0, π]`）：题面写「优弧」时读取器就不收（`(?<!优)`），
-     * 所以这里没有"选哪条弧"的余地 —— 一条义务只对应一条弧。
-     */
+    /** 弧长：`r · θ`，`θ` 是两条半径之间的夹角：取劣弧（`θ ∈ [0, π]`）：题面写「优弧」时读取器就不收（`(?<! */
     const circle = figures.circle
     if (circle === null || numeric === undefined || item.targets.length !== 2) return null
     const [first, second] = [at(0), at(1)]
@@ -379,10 +328,8 @@ export function evaluatePointMetricObligation(
   }
   if (item.kind === "midline") {
     /**
-     * **中位线**（2026-10-20）：题面不说"哪两条边"，所以判据**不猜** —— 三条边各算一个中点，
-     * 问 `D`、`E` 是不是**恰好落在两个不同的中点**上（存在性，与"旁心是三个之一"同一种读法）。
-     *
-     * 残余取"最近的那一对"里较大的那个偏差；两端落在**同一个**中点时不算（那不是中位线）。
+     * 中位线：题面不说"哪两条边"，所以判据不猜 —— 三条边各算一个中点，问 `D`、`E` 是不是恰好落在两个不同的中点上（存在性，
+     * 与"旁心是三个之一"同一种读法）。
      */
     if (item.targets.length !== 5) return null
     const [first, second, a, b, c] = [at(0), at(1), at(2), at(3), at(4)]

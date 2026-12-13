@@ -177,20 +177,8 @@ export function useInspectorModel(props: InspectorModelInput) {
   const applySceneOperation = useSceneStore((state) => state.apply)
 
   /**
-   * **选中对象的派生读数**（规格 §3.4；Solid/Prism 切片 Task 5 的后半）。
-   *
-   * `solidStatusReport` 对**已提交的文档**逐个实体调内核那三个求解器，所以这里是
-   * "文档现在长什么样"的实时读数（顶点被拖动、截面转了角度，下一帧就变）。
-   *
-   * 三点刻意的取舍：
-   * - **按选中对象过滤，而且只在选中实体 / 截面时才算**：一份画了三十只立体的图纸里，
-   *   每帧把每一只都算一遍是白花的（内切球那条是迭代求解）。过滤用的是文档里既有的
-   *   归属关系（`topologyOfEntity` / `ownerOfTopology`，与场景图同一份规则），不是重新算几何。
-   * - **选中的是截面时只显示这一刀自己的读数**：`App.addSection` 会把选择切到新建的截面上，
-   *   所以这不是边角情形（Fix round 1 / M2）。读数带 `sourceId`，归属是**精确**的 ——
-   *   不去猜"哪一行是哪一刀"，也不把整只实体的球体读数堆到截面面板上。
-   * - `useMemo` 的依赖是**文档对象与选中图元**：`useSceneStore` 每次提交都换新对象，
-   *   所以不会读到过期读数，也不会每渲染都重算一遍。
+   * 选中对象的派生读数：`solidStatusReport` 对已提交的文档逐个实体调内核那三个求解器，
+   * 所以这里是"文档现在长什么样"的实时读数（顶点被拖动、截面转了角度，下一帧就变）。
    */
   const derivedReadings = useMemo(() => {
     if (!selectedPrimitive) return []

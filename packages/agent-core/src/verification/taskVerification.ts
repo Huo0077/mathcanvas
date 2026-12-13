@@ -1,33 +1,7 @@
 import type { VerificationCheck, VerificationReport } from "../contracts"
 import { parseVerificationReport } from "../toolContracts"
 
-/**
- * **任务级语义验证**（Phase 3 Task 3.2 的第一片）。
- *
- * ## 为什么需要它
- *
- * 在这之前，"这一步做完了吗"没有任何确定性判据。可用的信号只有三种，而它们
- * **都不是证据**：
- * - 动作编译成功（`compilePlan` 回 `ok`）—— 那只说明**计划合法**，不说明画对了；
- * - 草稿版本号涨了（`draftVersion += 1`）—— 那只说明**暂存发生了**；
- * - 模型在文本里说"已完成" —— 那是模型的自述。
- *
- * 计划 Task 3.1 的原话是："**Do not treat a tool receipt, draft creation, or revision increase
- * as success.**" 所以这一层要回答的是一个**不同**的问题：对着候选文档，
- * "用户要的那个东西真的在那里、而且是那个尺寸吗"。
- *
- * ## 这一层只做确定性判定，没有模型参与
- *
- * 每个 check 都是一次可复现的读取与比较。判据刻意**只有三态**（外加两个"我判断不了"）：
- * `passed` / `failed` / `unknown`（信息不足以判定）—— 并且**含糊一律算 failed 或 unknown，
- * 绝不算 passed**。"验证通过"必须是强判据，否则它会让整个门禁变成形式。
- *
- * ## 与 `not_supported` 的区别
- *
- * 遇到**这一层还不支持**的 check 类型时如实返回 `not_supported`，
- * 而不是当成 `passed` —— 计划 Task 3.1 Step 3 的原话是
- * "视觉能力不可用时，必须有本地布局验证结果或明确 `not_supported`"。
- */
+/** 任务级语义验证：在这之前，"这一步做完了吗"没有任何确定性判据。 */
 
 /** 一个待验证的断言。`not_supported` 的判据由 `kind` 决定（见下）。 */
 export type TaskCheck =

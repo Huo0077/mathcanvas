@@ -42,27 +42,15 @@ export function loadWorkbenchPreferences(): WorkbenchPreferences | null {
 
 export function saveDraft(document: GeometryDocument): void {
   if (typeof localStorage === "undefined") return
-  /**
-   * **先编码，再写盘**（Fix round 1，Reactive DAG worker 报的缺陷）。
-   *
-   * `encodeMgeo` 会校验文档：文档已经非法时它抛错。以前编码与写盘共用一个 `catch {}`，
-   * 于是"文档非法"被当成"存不下（配额 / 隐私模式）"静默吞掉 —— 画布上是新内容、
-   * 磁盘上还是旧的，用户看不到任何提示（`App.tsx` 那层 `try/catch` 永远收不到这个错误）。
-   *
-   * 两者的处置**不同**：配额是"这次存不下"（可接受降级），文档非法是"你画的东西本身不合法"
-   *（必须让用户知道）。所以编码放在 try 外面，写盘失败照旧吞掉。
-   */
+  /** 先编码，再写盘：`encodeMgeo` 会校验文档：文档已经非法时它抛错。 */
   const serialized = encodeMgeo(document)
   try {
     localStorage.setItem(draftKey(document.workspace), serialized)
     localStorage.setItem(activeWorkspaceKey, document.workspace)
     /**
-     * **记住"这一世用的是哪份文档"**（2026-09-22 修 / 外部审查 X1）。
-     *
-     * 启动时的仓储探测必须用**这个** id：Rust 侧 `read_head` 按 `(project_id, document_id)`
-     * 过滤，而 `createEmptyDocument()` 每次都给一个新随机 id —— 没有这份记忆，
+     * 记住"这一世用的是哪份文档"：启动时的仓储探测必须用这个 id：Rust 侧 `read_head` 按 `(project_id,
+     * document_id)`过滤，而 `createEmptyDocument` 每次都给一个新随机 id —— 没有这份记忆，
      * 每次启动都必然未命中，仓储里那份真正的内容永远读不回来。
-     * 与草稿写在同一个 `try` 里：两者都是"记住本地状态"，配额满了就一起降级。
      */
     localStorage.setItem(lastDocumentIdKey, document.metadata.id)
   } catch {

@@ -2,16 +2,9 @@ import type { ToolResult, ToolDiagnostic } from "../contracts"
 import type { SceneEntitySummary, SceneObservation } from "../sceneObservation"
 
 /**
- * **场景工具**（Task 2.4）。
- *
- * 计划原文："Read tools call observation services" 并且 Step 2 要求测
- * **ambiguous label resolution**、**missing source document**、**unsupported primitive/action responses**。
- *
- * 这一层很薄，但薄得有理由：它把 `SceneObservation`（Task 2.2 的纯观察层）包成
- * **带 `ToolResult` 信封的工具**，并且做三件观察层不该管的事：
- * 1. **把 `ambiguous_label` 变成一次"去问用户"**，而不是让模型自己挑一个；
- * 2. **把缺文档 / 缺实体转成 `next_actions`**，让模型知道下一步该做什么；
- * 3. **带上文档来源**（`documentId`）—— 平台有两份文档，答案不说清来自哪一份就没法用。
+ * 场景工具：计划原文："Read tools call observation services" 并且 Step 2 要求测ambiguous
+ * label resolution、missing source document、unsupported primitive/action
+ * responses。
  */
 
 export interface SceneTools {

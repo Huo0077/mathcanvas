@@ -26,7 +26,7 @@ import {
 } from "./planCompilerTypes"
 
 /**
- * **渲染级退化提示**（2026-10-19，P4-4）：标记点近重合、标签碰撞风险、全部共线。
+ * 渲染级退化提示：标记点近重合、标签碰撞风险、全部共线。
  * 只发警告，不阻止出图；相机参数不在编译期，暂不判断。
  */
 export function renderDegeneracyWarnings(document: GeometryDocument): PlanDiagnostic[] {
@@ -312,7 +312,7 @@ export function validateGeometry(action: DraftAction, index: number, document: G
     const basePolygon = Array.isArray(inputs.basePolygon) ? (inputs.basePolygon as { x: number; y: number; z: number }[]) : []
     const vector = isRecord(inputs.vector) ? (inputs.vector as { x: number; y: number; z: number }) : undefined
     /**
-     * `vector` 缺失在这里**不再可能**（Fix round 1 / I13）：它登记了安全默认，审计会回填；
+ * `vector` 缺失在这里不再可能：它登记了安全默认，审计会回填；
      * 回填不了时 `auditPlan` 会清空动作并走 `parameter_completion`。原来的兜底分支是死代码。
      * 直接调用 `compilePlan` 之外的人（例如手工构造 `DraftAction`）由动作编译器拒绝。
      */
@@ -338,9 +338,9 @@ export function validateGeometry(action: DraftAction, index: number, document: G
   }
 
   /**
-   * 注：棱上参数的 `[0, 1]` 判据**只在审计那一层**（`parameterAudit` 的 `parameter_out_of_domain`）。
+ * 注：棱上参数的 `[0, 1]` 判据只在审计那一层（`parameterAudit` 的 `parameter_out_of_domain`）。
    * 这里曾经又判一遍，是同一事实的两份实现，而且因为审计先跑并清空动作，这一份永远跑不到
-   *（Fix round 1 / I13）。判据收敛到一处之后，"越界参数"只有一个错误码、一句文案。
+ *。判据收敛到一处之后，"越界参数"只有一个错误码、一句文案。
    */
 
   // 未使用的文档参数：`document` 这一层留着是为了将来判"截面是否真的切到实体"，
@@ -349,16 +349,7 @@ export function validateGeometry(action: DraftAction, index: number, document: G
   return { diagnostics }
 }
 
-/**
- * **这份计划是怎么被验证的**（规格 §8.2/§10）。
- *
- * 出现"不变量表达式"（`parameter.set_expression`）时**必须**说清是数值采样：
- * 表达式由参数求值器算出来，我们能给的是**采样验证**，不是形式证明。
- * 把它说成"已验证/已证明"就是把采样当成证明 —— 规格 §10 明令不许。
- *
- * 判据复用 `isInvariantRequest`（Fix round 1 / M3）：以前这里另写了一份只认中文的关键词表，
- * 于是英文题面（"for all"/"arbitrary"）会被判成"需要精确证明"，给出一句假的 formal。
- */
+/** 这份计划是怎么被验证的（规格 §8.2/§10）：出现"不变量表达式"（`parameter. */
 export function verifyPlan(actions: readonly DraftAction[], prompt: string | undefined): PlanVerification {
   const hasInvariantExpression = actions.some((action) => action.actionId === "parameter.set_expression")
   if (hasInvariantExpression) {
@@ -390,35 +381,14 @@ export function describeSectionDraft(document: GeometryDocument, sectionId: stri
 /** 修复上限：与 `contracts.MAX_REPAIR_ATTEMPTS` 同一份声明（这里只是让调用方少 import 一次）。 */
 export const PLAN_REPAIR_LIMIT = MAX_REPAIR_ATTEMPTS
 
-/**
- * **编译阶段失败时给模型的修复提示**（Agent DSL 切片 Task 4 的接线）。
- *
- * 传输解析失败的提示由 `outputParser.describeRepairPrompt` 生成（它按**通道**给格式建议）。
- * 编译阶段的失败不是格式问题：计划已经是一个合法的 JSON 信封，错的是字段里说的东西
- *（悬空别名、退化几何、越界参数）。所以这一份提示换了个说法，并且必须回答**卡在哪一层** ——
- * 规格 §6.2 把六层各自的名字当成排障的第一个问题，而"计划不成立"是没用的。
- *
- * 层名来自诊断本身（`PlanDiagnostic.stage`），不在这里重算：诊断说 `geometry_validation`，
- * 提示就写 `geometry_validation`。`allowedChanges` 原样来自 `RepairRequest` ——
- * "这次只允许改这几处"是编译器的判断，不是提示文案自己推的。
- *
- * 与 `describeRepairPrompt` 一样，**绝不回显模型的原话**（那会把散文再送回去，
- * 形成自我强化的循环）。
- */
+/** 编译阶段失败时给模型的修复提示：传输解析失败的提示由 `outputParser. */
 export function describeCompileRepairPrompt(repair: RepairRequest, diagnostics: readonly PlanDiagnostic[] = []): string {
   const failed = diagnostics.filter((entry) => entry.severity === "error")
   const lines = failed.length > 0
     ? failed.map((entry) => `${entry.stage}/${entry.code}@${entry.path}: ${entry.detail}`)
     : repair.errors.map((error) => `${error.code}@${error.path}: ${error.detail}`)
   const layers = [...new Set(failed.map((entry) => entry.stage))]
-  /**
-   * **按错误路径补一句"下一步怎么改"**（2026-10-04，来自真实运行）。
-   *
-   * 只按签名给针对性提醒，不做通用泛谈。三条签名都来自真实运行里出现过的失败：
-   * ① 平面动作带了 `z`（模型建完立体后想用 `planar.*` 补几条边）；
-   * ② `kind` 为 plan 却塞了 `answer`/`toolResultRefs`；
-   * ③ 信封层失败时重申顶层合同。
-   */
+  /** 按错误路径补一句"下一步怎么改"：只按签名给针对性提醒，不做通用泛谈。 */
   const targeted = targetedRepairAdvice(failed.length > 0 ? failed : repair.errors)
   return [
     layers.length > 0 ? `上一份计划没有通过编译管线，卡在：${layers.join(" / ")}。` : "上一份计划没有通过编译管线。",
@@ -459,21 +429,17 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
     advice.push("请直接把 `kind`、`goal` 及对应分支的字段放在工具参数的顶层，移除多余的 `arguments` 包装。")
   }
   /**
-   * **引用没写作用域**（2026-10-17 评测现场）：模型把 `dynamic.create_bound_point.host`
+ * 引用没写作用域：模型把 `dynamic.create_bound_point.host`
    * 写成了裸别名 `"quad"`，传输层回 `a reference must declare scope`。修复必须给出
-   * **完整形状**，否则模型下一轮还会写字符串。
+ * 完整形状，否则模型下一轮还会写字符串。
    */
   const unscoped = errors.some((error) => error.code === "unscoped_reference")
   if (unscoped) {
     advice.push('提醒：`host` / `target` 这类引用必须是**作用域对象**，不能写裸别名：同一份计划里刚建的用 `{"scope":"draft","alias":"quad"}`，场景里已有的用 `{"scope":"scene","ref":{"documentId":"…","entityId":"…"}}`。')
   }
   /**
-   * **宿主引用指向不存在的实体**（2026-10-19 联考 `joint-06`）。
-   *
-   * 现场读数：计划后两笔引用了 `solid-1:e0` —— 一个**不存在的别名**，编译期报 `host_not_found`，
-   * 整题 0 图元。这是**计划侧**错误（模型凭空拼了一个 id），不是几何能力不足；只把读数的
-   * `no host …` 回给它，下一轮它大概率还会拼一个新的 id。所以修复提示要说清**别名从哪来**：
-   * 必须是**前面某一笔真的给出的**名字；找不到就补"建出那个宿主"的那一笔，或换成已有点名。
+   * 宿主引用指向不存在的实体：现场读数：计划后两笔引用了 `solid-1:e0` —— 一个不存在的别名，编译期报
+   * `host_not_found`，整题 0 图元。
    */
   const hostNotFound = errors.some((error) => error.code === "host_not_found")
   if (hostNotFound) {
@@ -484,47 +450,24 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
     advice.push("提醒：`kind` 为 `plan` 时顶层必须有 `goal` 与 `actions`（数组，至少一项）。")
   }
   /**
-   * **信封被包成字符串**（2026-10-15 用户现场，翻折那道题）：读数
-   * `expected the plan envelope object, got a string — the envelope must be a JSON object,
-   * not text that contains one`。引擎那侧的强制转换（`coerceEnvelopeArgument`）**只在
-   * "解出来确实是对象"时才用**，所以这一句出现意味着**解析失败**（写坏/被截断）或**解出来不是对象**；
-   * 两种情形下模型该做的是同一件事：**把字段直接写进对象里**，而不是先把整份计划拼成一段文字。
+   * 信封被包成字符串：读数`expected the plan envelope object, got a string — the
+   * envelope must be a JSON object,not text that contains one`。
    */
   const envelopeWasText = errors.some((error) => error.path === "envelope" && /not text that contains one/.test(error.detail))
   if (envelopeWasText) {
     advice.push("提醒：`plan_set_plan` 的那个参数必须是**对象本身**，不是**装着 JSON 的字符串** —— 请把 `goal` 与 `actions` 作为对象的字段**直接给出**，不要先把整份计划拼成一段文字再传（拼出来的那段还容易被写坏或被截断）。")
   }
-  /**
-   * **线段引用的点还没建出来**（2026-10-15 用户现场，同一道翻折题第二次读数）。
-   *
-   * 现场：模型**已经在用** `solid.create_segment`，但它把连线段放在了**建出 `E`、`F` 之前** ——
-   * 同一份计划**按顺序**执行，于是两端都找不到。拒绝是对的，可**修复提示必须把"调换顺序"
-   * 说成一个动作**：只说"必须是已经建出来的点"，模型两轮都在改名字（它没读成"移到后面"）。
-   */
+  /** 线段引用的点还没建出来：现场：模型已经在用 `solid. */
   const segmentReferenceMissing = errors.some((error) => error.code === "segment_reference_missing")
   if (segmentReferenceMissing) {
     advice.push("提醒：`solid.create_segment` 的两端必须**在这份文档里已经存在** —— 同一份计划**按顺序**执行，所以**建出这些点的笔要排在前面**（带 `vertexNames` 的实体 / 面片、`dynamic.create_bound_point`、`solid.fold` 都会建点）。修法是**把连线段的那几笔移到它们之后**（这是顺序问题，不是名字问题）；如果那个点确实没有任何一笔建它，就先补一笔。")
   }
-  /**
-   * **线段的 `vertexNames` 写空了 / 写错了个数**（2026-10-15 用户现场，第三次读数）。
-   *
-   * 那一轮模型在"改结构"（同时被多面体那两条错带着跑），交上来的修复稿里
-   * `solid.create_segment` 的 `vertexNames` 是**空数组**。传输层已说清"要两个、给了 0 个"，
-   * 但修复提示里再给一个**具体的例子**更省事 —— 这一栏是它最容易漏的。
-   */
+  /** 线段的 `vertexNames` 写空了 / 写错了个数：那一轮模型在"改结构"（同时被多面体那两条错带着跑），交上来的修复稿里`solid. */
   const segmentNamesWrong = errors.some((error) => /\.inputs\.vertexNames$/.test(error.path) && /segment connects exactly two named points|two point names this segment connects/.test(error.detail))
   if (segmentNamesWrong) {
     advice.push('提醒：`solid.create_segment` 的 `vertexNames` 必须是**恰好两个点名**、写成数组，例如 `["E","F"]`（就是你要连的那两个点）—— 不能留空、也不收坐标。这两个点由**前面几笔**建出来（同一份计划按顺序执行）。')
   }
-  /**
-   * **开放曲面被强行“封口”成闭合体**（2026-10-17 用户现场）。
-   *
-   * 用户加了一句「画立体图形」，模型就把「平面四边形 + 翻折片」拿
-   * `solid.create_polyhedron` 去封成体，内核逐条回：顶点共面 / 每条棱不在恰好两个面里 /
-   * 体积为零。它需要知道的是**题面本身是开放曲面**，不是再补一个面。
-   *
-   * 判据只认内核这三句真几何诊断（`degenerate_polyhedron`）—— 别的拒因不往这条上引。
-   */
+  /** 开放曲面被强行“封口”成闭合体：用户加了一句「画立体图形」，模型就把「平面四边形 + 翻折片」拿`solid. */
   const unsupportedFaceCount = errors.some((error) => error.code === "unsupported_face_count")
   if (unsupportedFaceCount) {
     advice.push("提醒：内核只收**1 个面**（平面片）或**至少 4 个面**（闭合多面体）。2–3 个面是**开放壳** —— 请拆成多笔 `solid.create_face` **逐面建**（每笔给 vertices 与 vertexNames），不要再用 `solid.create_polyhedron` 的闭合形态去套，也不要为了凑 4 面硬加一个不存在的面。")
@@ -535,10 +478,8 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
     advice.push("提醒：这是**平面四边形 + 翻折片**的**开放曲面**，不是闭合多面体 —— 不要用 `solid.create_polyhedron` 把平面片强行封成体（内核会因共面 / 棱不成对 / 体积为零拒绝）。正确结构是：`solid.create_face` 建平面四边形（给 `vertices` 与 `vertexNames`）、`dynamic.create_bound_point` 建 E / F、`solid.fold` 沿 EF 折出 P，`solid.create_segment` 只给两个点名连线段。「画立体图形」指在三维工作区显示这个折后形状，**不要求闭合体**；如果上一版已经是这个结构，只改坐标，不要再换形状。")
   }
   /**
-   * **面片点数不够**（2026-10-15 用户现场，四棱锥那道题）：模型想给「线段 EF」建一笔面片，
-   * 只给两个点 ⇒ `a planar face needs at least three vertices`。它需要的不是"再试一次"，
-   * 而是知道**它真正想做的事没有对应的动作**：立体几何里没有"画线段"的动作，
-   * 实体的棱已经画出来了。这句话写进提醒里，才不至于下一轮再拿面片去凑。
+   * 面片点数不够：模型想给「线段 EF」建一笔面片，只给两个点 ⇒ `a planar face needs at least three
+   * vertices`。
    */
   const shortFace = errors.some((error) => error.path.includes(".inputs.vertices") && error.detail.includes("at least three vertices"))
   if (shortFace) {
@@ -550,13 +491,11 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
     advice.push("提醒：`vertexNames` 里**每个名字只能用一次**（它按下标与 `vertices` 一一对应）。想让同一个点在一笔动作里出现两次是做不到的 —— 去掉重复的那一个，或拆成两笔动作。")
   }
   /**
-   * **面塌了**（2026-10-11 用户现场，第三堵墙）：`face ring [0,1,5] has zero area …
-   * these vertices are collinear`。那句话很准，但**没告诉模型为什么塌** —— 现场是模型一直在拿
-   * `solid.create_polyhedron` 去拼一只**开放**的图形（平面四边形 + 翻折片），而拼闭合体时
-   * 最容易造出来的就是三点共线的面。所以这里与"多面体面数 / 顶点数不够"那一条说**同一件事**。
+   * 面塌了：`face ring [0,1,5] has zero area …these vertices are collinear`。
+   * 那句话很准，但没告诉模型为什么塌 —— 现场是模型一直在拿`solid.
    */
   /**
-   * **折片被画成共线三角面**（2026-10-19 稳定性复跑）。模型有时把 AEF 又平放成一张
+ * 折片被画成共线三角面。模型有时把 AEF 又平放成一张
    * 面片，三点共线；如果只让它“改坐标”，修复轮会继续微调。这里直接说结构：
    * 删掉面片，用 bound point E/F 建在宿主边上，再用 fold 折起来。
    */
@@ -572,51 +511,27 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
   if (collapsedFace) {
     advice.push("提醒：有一只**面塌了**（三个点共线、面积为零）。要画**开放的**平面图形（四边形、三角形片、翻折片）就**不要**把它们拼成一只闭合多面体 —— 用 `solid.create_face` **一张一张**建（每张给 `vertices` 与 `vertexNames`，它不收 `faces`）。硬拼闭合体时，最容易造出来的就是三点共线的面。")
   }
-  /**
-   * **面环不共面**（2026-10-19 联考 `joint-13`）：`face ring [0,1,4,3] is not coplanar: deviation 1.73`。
-   *
-   * 内核拒得对 —— 四个顶点根本不在同一个平面上。但只回这一句，模型下一轮还会按同样的坐标再拼一次
-   * （它只有一次修复机会）。所以这支提示不说读数，只说**改哪里**：每个面环必须是**同一平面**上的
-   * 那几个顶点；拼组合体时不要把两只立体的点混进同一圈。
-   */
+  /** 面环不共面：`face ring [0,1,4,3] is not coplanar: deviation 1.73`。 */
   const nonPlanarFaceRing = errors.some((error) => error.code === "degenerate_polyhedron" && /is not coplanar/i.test(error.detail))
   if (nonPlanarFaceRing) {
     advice.push("提醒：有一张面环的顶点**不在同一个平面**里（内核给了最大偏差）。一只多面体的**每一圈面环都必须共面** —— 拼组合体时不要把两只不同立体的顶点混进同一圈；每一圈只写**同一个平面上的那几个顶点**，并按绕行顺序排。如果这一笔本来就是**平面片**，用 `solid.create_face`（它按平面片物化），不要用 `solid.create_polyhedron` 的闭合形态去套。改坐标时只动**这一圈**用到的顶点，别为了凑共面去移动已经建好的实体。")
   }
-  /**
-   * **面环自交**（2026-10-19 联考 `joint-11`）：`face ring [0,1,5,4] self-intersects`。
-   *
-   * 这是**顺序**问题，不是坐标问题：四个点可能都在同一平面上，但这一圈的下标顺序交叉了。
-   * 修复提示必须把"沿边界顺序绕一圈"说成一个动作，否则模型会去挪坐标（越挪越坏）。
-   */
+  /** 面环自交：`face ring [0,1,5,4] self-intersects`。 */
   const selfIntersectingFaceRing = errors.some((error) => error.code === "degenerate_polyhedron" && /self-intersects/i.test(error.detail))
   if (selfIntersectingFaceRing) {
     advice.push("提醒：有一张面环的**绕行顺序交叉了**（自交）。这是**顺序**问题，不是坐标问题 —— 把这一圈的下标改成沿边界**顺序绕一圈**：相邻两个下标在图上必须是相邻顶点；两个面共用一条棱时，那条棱的两个端点在同一圈里也必须是相邻的。不要靠挪坐标去「解开」交叉。")
   }
   /**
-   * **关系 / 题设核验没过**（2026-10-15 用户第三现场，四棱锥那道题）。
-   *
-   * 这一次**合同全过了**（信封、字段、名字都对），死在几何上：模型把顶点放在了**底面中心上方**，
-   * 于是 `PD` 成了一条体对角线 —— 垂直残差 `0.81650 = √(2/3)`、`PD` 量出 `3.4641 = 2√3`
-   *（`D=(0,0,0)`、`P=(2,2,2)` 给出的正是这两个数）。它**看得到**实测值（修复请求里带着），
-   * 但"该怎么摆"没人告诉它，两次几何修复都没改对。
-   *
-   * 所以这条提醒不复述读数，而是说清**那句话的几何含义**：`棱 ⊥ 平面` 是"这条棱沿平面的法向"，
-   * 长度条件由**坐标差**决定，两者一起才把点钉死。这是定义层面的澄清，不是替它算答案。
+   * 关系 / 题设核验没过：这一次合同全过了（信封、字段、名字都对），死在几何上：模型把顶点放在了底面中心上方，于是 `PD` 成了一条体对角线
+   * —— 垂直残差 `0.
    */
   const relationFailed = errors.some((error) => error.code === "relation_not_satisfied" || error.code === "diagram_condition_failed")
   if (relationFailed) {
     advice.push("提醒：你给的坐标**不满足题面写下的关系**。`某条棱 ⊥ 平面` 的意思是那条棱**沿着平面的法向**：先把底面摆好（例如四个底面点都取同一个 `z`），再让那个顶点落在**垂足正上方** —— 顶点坐标 = 垂足 + 法向 × 棱长。**不要把顶点放在底面中心或别的顶点的正上方**（那会让这条棱变成斜线，残差与长度都不对）。`PD = 2` 这样的长度由两点的**坐标差**决定，与垂直关系**一起**才把这个点钉死；只满足其中一条，另一条就会实测出别的数。")
   }
   /**
-   * **折的引用不在片上**（2026-10-15 用户现场，翻折那道题）—— 这一类错误此前**一条提示都没有**，
-   * 而它恰恰是**约定**错误（不是几何算错）：现场读数「这片上有 `P、E、F`」说明模型把**折后**的
-   * 名字写进了 `vertexNames`，而契约要的是**折前**的名字加 `apex`/`apexAs`。
-   *
-   * 提示分两半：① 这一笔的**约定**（折前名字、`apex` 是折前那个点、`apexAs` 是它折后叫什么、
-   * 折痕两端也必须是这片上的点名）；② 这类题的**正确形状**（一张 `solid.create_face` 建折前的
-   * 平面片 + 一笔 `solid.fold` 折它）—— 因为现场那两条错是**一起**出现的：模型在拼一只
-   * "折后的闭合体"，于是既塌了面、又把折后的名字当成了片上的点名。
+   * 折的引用不在片上—— 这一类错误此前一条提示都没有，而它恰恰是约定错误（不是几何算错）：现场读数「这片上有
+   * `P、E、F`」说明模型把折后的名字写进了 `vertexNames`，而契约要的是折前的名字加 `apex`/`apexAs`。
    */
   const foldReferenceMissing = errors.some((error) => error.code === "fold_reference_missing")
   if (foldReferenceMissing) {
@@ -627,53 +542,12 @@ export function targetedRepairAdvice(errors: readonly { code: string; path: stri
 
 /** Code gate for unambiguous dimensions in the user's original cube request. */
 /**
- * **关系核验**（设计 2026-10-03 §5.3/§5.5）。
- *
- * 与 `validateGeometry` 是同一类东西 —— 都是"这批动作产出的几何对不对"，所以 stage 同样用
- * `geometry_validation`，失败也走同一条一次性修复回路。
- *
- * **这一层才是真正解掉用户报障的地方**：题面只给关系、不给数值时（"在四棱锥 P-ABCD 中，
- * PA ⊥ 平面 ABCD，BC ∥ AD，AB ⊥ AD"），模型得自己算出一组坐标；而"它算的到底对不对"
- * 过去**没有任何检查**，只有内核那套退化判据（共面 / 自交 / 零体积 / 绕向）。
- *
- * 两件事，顺序不能反：
- * ① **覆盖度** —— 原话点名了 ⊥/∥/共面 而计划一条都没声明 → `relation_not_declared`。
- *    没有这一条，模型只要"不声明"就能绕过全部核验，而系统照样宣布关系成立。
- * ② **残差** —— 声明了的每条，用 `relations.ts` 的判据逐条算（那里是唯一真源）。
- *
- * **顶点名用下标约定** `v0`、`v1`…（执行前的裁定 2）：`solid.create_polyhedron` 的
- * `inputs` 今天没有顶点名字段，所以判据侧只能按下标认。取名不对会走"取不到顶点"这条
- * 失败路径（`relation_not_satisfied`），**不是静默通过**。
+ * 关系核验：与 `validateGeometry` 是同一类东西 —— 都是"这批动作产出的几何对不对"，所以 stage
+ * 同样用`geometry_validation`，失败也走同一条一次性修复回路。
  */
 /**
- * **关系核验**（设计 2026-10-03 §5.3/§5.5，2026-10-03 追加方案 C）。
- *
- * 与 `validateGeometry` 是同一类东西 —— 都是"这批动作产出的几何对不对"，所以 stage 同样用
- * `geometry_validation`，失败也走同一条一次性修复回路。
- *
- * ## 为什么关系由**系统从原话里抽**，而不是要模型声明
- *
- * 第一版让模型在计划里声明一张 `relations` 表，系统只做覆盖度校对 + 残差核验，想法是
- * "判据精确、模型也没法糊弄过去"。**真实应用推翻了它**（2026-10-03 用户现场）：
- * 发「在四棱锥 P-ABCD 中，PA垂直 平面 ABCD，BC平行 AD，AB垂直AD，画出P-ABCD」，
- * 模型两次都没给出 `relations` —— 即使系统明确告诉它「这次只允许改这几处：envelope.relations」、
- * 并把缺的那两条（perpendicular / parallel）逐条列出来，它仍然只是把同一份计划又发了一遍。
- *
- * 于是那条门禁变成了**模型满足不了的关卡**：一份几何完全正确的计划，会因为"没有自证"被判失败。
- * **质量门禁不能依赖被测方主动配合** —— 所以关系改由系统自己从原话里读（方案 C）。
- *
- * ## 点位怎么对上
- *
- * 抽取器的 targets 是**下标名** `v0`、`v1`…，而下标按**原话里点名的出现顺序**定：
- * 「在四棱锥 P-ABCD 中…」里的 `P`、`A`、`B`、`C`、`D` 依次是 `v0`…`v4`。
- * 这与 `solid.create_polyhedron` 的 `vertices` 顺序是同一个约定（模型的顶点数组也按题面点名的
- * 顺序给）。**名字对不上就不抽**（抽取器自己处理），抽不出来的那条不进核验、也不会被当成"通过"。
- *
- * ## 忠实于能验的部分
- *
- * 只核验**抽得出来**的关系；抽不出来的（写法不认识、点名不在计划里）不会让计划失败，
- * 但也**不会被说成"已核验"**。已知局限：这些"未核验"目前只写进编译期日志，还没有一路
- * 显示到用户面前 —— 那需要新增一条面向用户的通道，不在本次范围内。
+ * 关系核验：与 `validateGeometry` 是同一类东西 —— 都是"这批动作产出的几何对不对"，所以 stage
+ * 同样用`geometry_validation`，失败也走同一条一次性修复回路。
  */
 export function validateRelations(plan: PlanEnvelope, prompt: string | undefined): PlanDiagnostic[] {
   const diagnostics: PlanDiagnostic[] = []
@@ -782,13 +656,7 @@ export function explicitConditionDiagnostics(prompt: string | undefined): PlanDi
   )
 }
 
-/**
- * **目标实体本身也是题设**（2026-11-01）：用户要一只球 / 一只棱柱时，
- * “计划缺少目标实体 / 生成错误类型 / 一只都没画 / 画了多只”都不算完成。
- *
- * 这里看**最终候选图**，不看动作自报：动作可能被补全、被救援替换，最终物化出来的
- * 才是用户会看到的那张图。
- */
+/** 目标实体本身也是题设：用户要一只球 / 一只棱柱时，“计划缺少目标实体 / 生成错误类型 / 一只都没画 / 画了多只”都不算完成。 */
 /**
  * **用户是不是在直接要一只球 / 一只特定棱柱**。
  *
@@ -812,9 +680,9 @@ export function verifyExplicitSolidRequest(
     && !priorIds.has(primitive.id)
   ).length
   /**
-   * **对象归属不清**（2026-11-01 泛化验收）：用户直接要一只球 / 一只棱柱时，
+ * 对象归属不清：用户直接要一只球 / 一只棱柱时，
    * 最终图里出现第二只实体（例如“正确的球 + 多余的立方体”）不是“顺手多画一个”，
-   * 而是无法判断哪一只才是用户要的。这里按**最终实体图元**数，不按动作数。
+ * 而是无法判断哪一只才是用户要的。这里按最终实体图元数，不按动作数。
    */
   const newSolidCount = candidate.primitives.filter((primitive) =>
     (primitive.type === "cube" || primitive.type === "pyramid" || primitive.type === "cylinder"

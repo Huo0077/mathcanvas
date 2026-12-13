@@ -1,26 +1,6 @@
 import type { ToolResult } from "../contracts"
 
-/**
- * **交互工具**（Task 2.4 的 `interaction.*`）。
- *
- * 计划原文：
- * - "`interaction.ask_clarification` transitions the run to `waiting_input`"
- * - "`interaction.propose_view` calls ViewService after UI policy"
- * - "`interaction.propose_export` calls ExportPlan preflight"
- *
- * ## 这一层的共同点：它们都**只提议，不执行**
- *
- * 三个工具没有一个会改文档或直接产出文件。`ask_clarification` 把运行交给用户回答、
- * `propose_view` 只建议视角（改不改由 UI 策略决定）、`propose_export` 只把预检结论摆出来。
- * 计划那句 "No tool function returns a fake `changed: true`" 在这里同样是硬约束。
- *
- * ## `propose_export` 为什么**消费**预检而不是自己算
- *
- * 导出预检（`apps/web/src/services/exportService.ts` 的 `buildExportPlan`）已经完整实现了
- * "哪些来源会被略过 / 哪些字会被写坏 / 哪些格式被阻止"，而且它才是导出时**真正**会用的那份。
- * 在这里再算一遍的结果必然是**建议与执行不一致** —— 用户按 Agent 的说法确认，拿到的文件却不是那样。
- * 所以工具收的是预检结果，只负责把它**如实且有限地**讲给模型。
- */
+/** 交互工具。 */
 
 export interface ExportPreflightSummary {
   format: string

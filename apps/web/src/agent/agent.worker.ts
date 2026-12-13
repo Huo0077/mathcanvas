@@ -1,33 +1,6 @@
 import { WORKER_SCHEMA_VERSION } from "./workerContracts"
 
-/**
- * **Agent worker 入口：按决定禁用**（Phase 5 / Task 5.1）。
- *
- * Task 5.1 要求在这两条之间做一个**明确**决定：实现真实的 Worker 协调器，
- * 或者明确禁用这个入口。这里选后者，完整判据见
- * `docs/decisions/2026-09-28-agent-worker-strategy.md`，摘要三条：
- *
- * 1. **重的那一半已经搬出去了。** 真正会卡主线程的是几何编译 —— 实测在约 2800 图元的
- *    真实文档上要 **73 ms**，而它已经在 `geometry.worker.ts` 里跑（产物 298.8 kB，
- *    见 `build-check/`）。协调器本身是状态机 + 账本，没有同等量级的计算。
- * 2. **搬协调器的代价是第二份真源。** 运行账本 / 撤销 / 预算 / 一次性同意目前都在主线程的
- *    `agentRunner` 里；搬进 Worker 要么把这些状态也搬过去（两份状态机），
- *    要么把每次工具调用都过一遍消息边界 —— 而后者的收益没有任何读数支持。
- * 3. **这个文件从来没有进过构建产物。** 没有任何模块 import 它，`build-check/` 里只有
- *    `geometry.worker-*.js`。也就是说它今天既不是生产路径，也没有被构建。
- *
- * ## 为什么保留代码而不是删掉
- *
- * 消息边界（五个信封字段、未知 kind 丢弃并诊断、失败一律回响应）是**已经定好并有测试**的
- * 契约，而它是"模型侧与文档侧被一条消息边界隔开"这条安全性质的落点。
- * 删掉等于删掉那份契约；保留它、并把"不可用"如实说出来，是更小也更安全的一步。
- *
- * ## 判据（由 `agentWorker.test.ts` 钉住）
- *
- * 真协调器落地之前：`AGENT_WORKER_READY` 必须是 `false`，且 `handleAgentRequest` 只能回
- * `agent.unavailable`。谁把标志翻成 `true`，谁就必须同时让这个函数真的干活 ——
- * 否则 UI 会去广告一个**每次都失败**的能力，而"声明了却没接上"比没有这个声明更危险。
- */
+/** Agent worker 入口：按决定禁用。 */
 
 export const AGENT_WORKER_READY = false
 

@@ -4,18 +4,9 @@ import { curveRotationPivotId } from "./curveRotation"
 import { isPlaceableConic, isSourceIdConstruction } from "./primitiveKinds"
 
 /**
- * **依赖图**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 这一族回答"改一个图元，谁要跟着重算、按什么顺序"：`primitiveDependencies` 算一个图元的直接依赖，
+ * 依赖图：这一族回答"改一个图元，谁要跟着重算、按什么顺序"：`primitiveDependencies` 算一个图元的直接依赖，
  * `templateRelations` 补上"实体 ↔ 物化子对象"两个方向，`getDependencyIndex` 汇总成索引，
  * `getAffectedPrimitiveIds` 取传递闭包，`topologicalRecomputeOrder` 给出拓扑序。
- *
- * 两条**实测出来**的口径随代码一起搬过来（别删）：
- * 1. 依赖图原先只有"多面体依赖它的点 / 棱 / 面 + 模板源"这一个方向，于是"实体 → 子对象"这条边
- *    根本不存在 —— 把点绑在立方体的某个面上再移动立方体时，**绑定点留在原地**（实测现场，
- *    见 `templateRelations` 的注释）；
- * 2. 截面 / 交面 / 交线的来源写的是**实体本身**，而实体的几何全在物化拓扑里 —— 只声明依赖实体，
- *    按数值改一个顶点就无法让它们重算（`recomputeConsistency.test.ts` 抓到过旧截面残留）。
  */
 
 function primitiveDependencies(primitive: PrimitiveSpec, relations?: { owners: Map<string, string>; topologies: Map<string, string> }): string[] {

@@ -3,33 +3,8 @@ import { POINT_NAME_SUFFIXES, splitPointNames } from "@draw/geometry-kernel"
 import type { PlanRelation, PlanRelationKind, PlanRelationTarget } from "./contracts"
 
 /**
- * **从用户原话里抽关系**（设计 2026-10-03 的方案 C，2026-10-03 追加）。
- *
- * ## 为什么最后还是走了这条路
- *
- * 原设计（方案一）让**模型**声明一张 `relations` 表，系统只做覆盖度校对 + 残差核验，
- * 想法是"判据精确、模型也没法糊弄过去"。**实测推翻了它**：用户在真实应用里发
- * 「在四棱锥 P-ABCD 中，PA垂直 平面 ABCD，BC平行 AD，AB垂直AD，画出P-ABCD」，
- * 模型两次都没给出 `relations` —— 即使系统明确告诉它「这次只允许改这几处：envelope.relations」、
- * 并把缺的那两条（perpendicular / parallel）逐条列给它，它仍然只是把同一份计划又发了一遍。
- *
- * 于是那条覆盖度门禁变成了**模型满足不了的关卡**：一份几何完全正确的计划，会因为"没有自证"
- * 而被判失败。这不是 bug，是设计缺陷 —— **质量门禁不能依赖被测方主动配合**。
- *
- * 结论：关系由**系统自己**从原话里读，模型只负责给出满足这些关系的坐标。
- *
- * ## 抽取纪律
- *
- * 1. **只认高精度写法**。`角`（"一角 60°"）、`比`（"比如"）这类噪声词一律不认 —— 踩过：
- *    宽口径直接打红了两个既有夹具。
- * 2. **点名必须真的存在**。名字→下标由调用方给的 `indexOf` 决定；对不上就**不抽**
- *   （宁可少验一条，也不拿错的 targets 去判"关系不成立"）。
- * 3. **抽不到不阻塞**，由调用方把"未核验"如实报出来 —— 空说"已全部核验"是这里最容易犯的错。
- *
- * ## 名字怎么传下去
- *
- * targets 一律写成**下标名** `v0`、`v1`…（与 `relations.ts` / `solid.create_polyhedron` 的
- * `vertices` 口径一致）。名字→下标这一次翻译由本层负责，判据层不再认中文点名。
+ * 从用户原话里抽关系：原设计（方案一）让模型声明一张 `relations` 表，系统只做覆盖度校对 + 残差核验，
+ * 想法是"判据精确、模型也没法糊弄过去"。
  */
 
 /**
@@ -64,23 +39,7 @@ export interface RelationExtraction {
   unverified: string[]
 }
 
-/**
- * **点名块**：以一个大写字母开头、由字母/数字与**后缀字形**组成的极大串
- * （`PA`、`ABCD`、`AA′`、`A₁B₁`）。几何里点名就是这个形状。
- *
- * ## 为什么后缀字形必须进块，而数字必须留在块里
- *
- * 字母表里的后缀取自 `pointNames.ts` 的 `POINT_NAME_SUFFIXES`（**不在这里重抄一份** ——
- * S1 的教训正是同一个判断分叉到三处）。ASCII 撇 `'` 是 `′` 的另一种字形，一并收进来，
- * 归一由 `splitPointNames` 负责。
- *
- * 而**数字必须留在块里**：`A1B1` 这类 ASCII 下标要**整块**交给 `splitPointNames` 去否掉
- * （S1 契约：`A1` 不是点名，不许凑合成 `A₁`）。块一旦在数字处断开，`AA1` 会被读成 `AA`
- * —— 也就是**线段 A–A**（退化线段），于是"读不出"被悄悄升级成"读成了一个错的"。
- * 那正是 S3.4 阻塞的成因：`AA′` 里的 `′` 不在旧字母表里，`AA′` 被切成 `AA`，
- * 关系核验拿到 `v0,v0,…` ⇒ 残差算不出来 ⇒ 计划被判 `relation_not_satisfied`（失败），
- * 吃掉唯一一次修复，题面驱动的棱柱在界面上永远到不了确认面板。
- */
+/** 点名块：以一个大写字母开头、由字母/数字与后缀字形组成的极大串（`PA`、`ABCD`、`AA′`、`A₁B₁`）。几何里点名就是这个形状。 */
 const POINT_NAME_BLOB = `[A-Z][A-Z0-9${POINT_NAME_SUFFIXES.join("")}']*`
 
 const POINT_NAME_BLOB_RUN = new RegExp(POINT_NAME_BLOB, "g")
@@ -118,14 +77,8 @@ function asShape(run: string, known: (name: string) => boolean): Shape | null {
 
 export function extractRelations(text: string, indexOf: (name: string) => number): RelationExtraction {
   /**
-   * **在「求证 / 证明」处截断**（2026-10-10 用户现场）：那之后是**要证的结论**，不是题设。
-   *
-   * 实测的代价：`（1）证明：BD⊥平面 PAC；` 里的目标被当成一条**必须成立的关系**，而它在题面给的
-   * 数值下根本不成立（`BD·AC = 1 ≠ 0`）⇒ 任何计划都过不了门禁，用户永远画不出这张图。
-   * 题设那一层早就是这么做的（`diagramObligations` 的 `/(?:求证|证明)/` 边界），这里对齐它 ——
-   * 两个方向不一致正是本仓最忌讳的"同一个判断两处写法"。
-   *
-   * 下面函数体里所有 `prompt.…` 读的都是**截断后**这一份，所以后面的抽取逻辑一行都不用改。
+   * 在「求证 / 证明」处截断：那之后是要证的结论，不是题设：实测的代价：`（1）证明：BD⊥平面 PAC；` 里的目标被当成一条必须成立的关系，
+   * 而它在题面给的数值下根本不成立（`BD·AC = 1 ≠ 0`）⇒ 任何计划都过不了门禁，用户永远画不出这张图。
    */
   const boundary = /(?:求证|证明)/.exec(text)
   const prompt = boundary === null ? text : text.slice(0, boundary.index)
@@ -195,7 +148,7 @@ export function extractRelations(text: string, indexOf: (name: string) => number
         // **允许前缀与点名之间有空白**（`平面 ABD`、`面 BCD`）—— 第一版写成 `(平面|面)\s*` 之后
         // 紧跟名字，实测在真实题面上**完全失效**：`平面 ABD⊥平面 BCD` 这类写法里
         // `平面` 与 `ABD` 之间有空格，正则匹配不上，于是 `right` 为空、整条垂直关系被丢掉，
-        // 而它**不会报错**（只进 unverified）。用户现场那一句正是这种写法。
+        // 而它不会报错（只进 unverified）。用户现场那一句正是这种写法。
         const planePrefix = PLANE_PREFIX.exec(rightText)
         const trailing = planePrefix ? planePrefix[1] : pointRuns(rightText).at(0)
 
@@ -252,14 +205,7 @@ export function extractRelations(text: string, indexOf: (name: string) => number
         }
 
         if (entry.kind === "midpoint") {
-          /**
-           * **先认"X 为/是 YZ 的中点"这个固定句型**，认不出才退回"词左侧的名字对"。
-           *
-           * 实测（2026-10-04，用户第二句 `O为 BD的中点`）：只取左侧窗口的最后两段是**错的** ——
-           * 窗口里可能还留着前一句的 `AB=AD`，于是 `.at(-2)` 落到一个**不是点名**的串上，
-           * `leftRuns` 为空、整条中点关系丢掉，而且**不报错**。中点的写法在几何题里高度固定
-           *（`O为BD的中点` / `M是AD中点`），所以直接认这个句型最可靠。
-           */
+          /** 先认"X 为/是 YZ 的中点"这个固定句型，认不出才退回"词左侧的名字对"。 */
           const pattern = MIDPOINT_BEFORE.exec(prompt.slice(Math.max(0, at - 20), at + word.length + 2))
           const pointName = pattern ? pattern[1] : null
           const segmentRun = pattern ? pattern[2] : null

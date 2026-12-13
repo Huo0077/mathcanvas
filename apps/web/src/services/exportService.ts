@@ -7,12 +7,8 @@ import { isUnexportableType } from "./unexportableTypes"
 export { isUnexportableType }
 
 /**
- * **导出预检**（Task 0.6 Step 4）。
- *
- * 计划的要求是"在产出文件**之前**说清损失"：不支持的来源类型、3D 直接导出、WinAnsi 字符丢失、
- * 不可投影拓扑，全部显式列出；**有损失就必须由用户确认**（计划 G0.5 的 Gate 之一）。
- *
- * 为什么必须显式：用户拿到一个"悄悄少了几个对象"的 DXF，比拿到一句"这 2 个对象无法导出"糟糕得多。
+ * 导出预检：计划的要求是"在产出文件之前说清损失"：不支持的来源类型、3D 直接导出、WinAnsi 字符丢失、不可投影拓扑，全部显式列出；
+ * 有损失就必须由用户确认。
  */
 
 export type ExportFormat = "svg" | "dxf" | "pdf" | "png"

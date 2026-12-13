@@ -17,7 +17,7 @@ export interface DiagramCheck {
   expected?: number
   actual?: number
   /**
-   * **这条读数是怎么来的**（Task 15）：函数族的判据必须把证据等级写出来，
+ * 这条读数是怎么来的：函数族的判据必须把证据等级写出来，
    * 因为"采样折线上的比较"（`plot-only`）与"独立数值求导 + 回代"（`verified-numeric`）
    * 是两种完全不同的可信度，混成一个 `passed` 就等于把它们拉平了。
    */
@@ -27,13 +27,7 @@ export interface DiagramVerificationReport {
   status: DiagramCheckStatus
   checks: DiagramCheck[]
   sampleValues: string[]
-  /**
-   * **这一轮核验的证据范围**（Task 15）。
-   *
-   * `figure-instance`：核的是一个图形实例；`parameter-instance`：图上还带了参数取值。
-   * 两者都**不是**全称结论 —— 这个字段存在的意义就是让下游没法把"图上成立"
-   * 悄悄读成"对所有参数成立"。
-   */
+  /** 这一轮核验的证据范围：`figure-instance`：核的是一个图形实例；`parameter-instance`：图上还带了参数取值。 */
   proofScope: "figure-instance" | "parameter-instance"
   /**
    * 全称主张的证据状态。今天**只有** `"not-proven"` 这一个取值：
@@ -58,14 +52,8 @@ export interface DiagramVerificationReport {
 }
 
 /**
- * 核验的可选项。
- *
- * **`obligationIR` 必须显式为 `true` 才产出 IR**（控制器裁决 R6）：缺省 / `undefined` / `false`
- * 一律返回**旧形状**的报告 —— 没有那个字段，而不是"值是 undefined"。
- *
- * R6 之前这里是"缺省 `true`"。那样写的代价不是形式问题：生产调用方根本没传过这个参数，
- * 于是开关**事实上从不生效**，"默认关闭的新能力"这条约束在这条路上是空的。
- * 保守方向才是对的：旧路径是缺省，IR 由显式决定产生。
+ * 核验的可选项：`obligationIR` 必须显式为 `true` 才产出 IR：缺省 / `undefined` /
+ * `false`一律返回旧形状的报告 —— 没有那个字段，而不是"值是 undefined"。
  */
 export interface DiagramVerificationOptions {
   obligationIR?: boolean
@@ -96,22 +84,13 @@ export type ConicDescription =
 /** 候选图里那条圆锥曲线。**不含"是否满足题设"的结论** —— 那是 `calculate` 的事。 */
 export type FigureConic = ConicDescription & { primitive: PlanarConic }
 
-/**
- * **候选图里那条新画的圆锥 / 圆柱 / 正 N 棱锥**（2026-10-20，实体标量尺寸）。
- *
- * 只留判据真正要用的那几个数。圆锥 / 圆柱给 `radius` 与 `height`（图元里就有）；正 N 棱锥
- * 图元里**没有**这两个数（物化成一整组点 + 棱 + 面），所以它的度量是**从坐标量出来的**：
- * 底边长 / 底面周长 / 底面积 / 侧棱长 / 高。
- */
+/** 候选图里那条新画的圆锥 / 圆柱 / 正 N 棱锥：只留判据真正要用的那几个数。 */
 export type FigureSolid =
   | { shape: "cone" | "cylinder"; radius: number; height: number }
   | { shape: "sphere"; radius: number; center: Vector3 }
   /**
-   * **棱柱**（2026-11-01）：底面边长与**两底面之间的垂直高度**分开量。
-   *
-   * `height` 只取拉伸向量在底面法向上的分量，**不是** `|vector|`（侧棱长）；
+   * 棱柱：底面边长与两底面之间的垂直高度分开量：`height` 只取拉伸向量在底面法向上的分量，不是 `|vector|`（侧棱长）；
    * 斜棱柱上两者不相等，把侧棱长当高会放过一张高度错了的图。
-   * 底面不是正多边形时 `baseEdge` 为 `null`，此时“底面边长”落未核验，但高度仍可量。
    */
   | {
     shape: "prism"
@@ -128,8 +107,8 @@ export type FigureSolid =
   /** 长方体的**三条棱**（外接球 / 内切球半径是它们的函数）。 */
   | { shape: "cuboid"; sizeX: number; sizeY: number; sizeZ: number }
   /**
-   * **一般多面体**（2026-10-20）：判据从**网格**算 —— `volume` / `surfaceArea` 由散度定理与
-   * 面面积求和得到，`circumsphere` 是"到所有顶点等距"的最小二乘解（附带**残差**：
+ * 一般多面体：判据从网格算 —— `volume` / `surfaceArea` 由散度定理与
+ * 面面积求和得到，`circumsphere` 是"到所有顶点等距"的最小二乘解（附带残差：
    * 顶点是不是真的共球）。
    */
   | {
@@ -157,7 +136,7 @@ export interface FigureTangent {
   x: number
   /** 图元里存着的斜率。**判据不直接信它** —— 见 `derivativeAt` 与 `verifyTangentLine`。 */
   slope: number
-  /** 图元里存着的切点。**也不直接信** —— 它可能根本不在曲线上（Task 15 的错切点反例）。 */
+  /** 图元里存着的切点。也不直接信 —— 它可能根本不在曲线上。*/
   pointY: number
   /** 来源函数那条曲线；没有就是"切线的来源不是函数"，算不出导数 ⇒ 未核验。 */
   source: { expression: string; domain: [number, number] } | null
@@ -197,29 +176,13 @@ export interface FigureContext {
   tangent: FigureTangent | null
   commonTangents: readonly FigureCommonTangent[]
   curve: FigureFunction | null
-  /**
-   * **候选图里带点名的平面点**（`point` 图元的 `label` 就是点名）。
-   *
-   * 为什么不用 `candidatePoints` 那张表：它只从**多面体 / 面片**的 `vertexNames` 建出来，
-   * 而圆锥曲线文档里没有那些动作 ⇒ 表是空的。"图上有没有这个交点"必须问**候选图自己**，
-   * 不能问一张按别的图形建的映射表（2026-10-12 实测：拿那张表会把"两条都画对了"判成"丢了两个交点"）。
-   */
+  /** 候选图里带点名的平面点（`point` 图元的 `label` 就是点名）。 */
   planarPoints: readonly { name: string; x: number; y: number }[]
-  /**
-   * **候选图里那条新画的圆锥 / 圆柱**（2026-10-20，实体标量尺寸）。
-   *
-   * 与 `conic` 同一条纪律：问**候选图自己**，不在计划里猜。`solidDimension` 的判据要量的是
-   * "这条实体的这个度量"，而度量全都能从实体自己的 `radius` / `height` 算出来。
-   */
+  /** 候选图里那条新画的圆锥 / 圆柱：与 `conic` 同一条纪律：问候选图自己，不在计划里猜。 */
   solid: FigureSolid | null
   solids?: readonly FigureSolid[]
   prism?: FigureSolid | null
-  /**
-   * **候选图里那条新画的圆**（2026-10-20，弦心距 / 弧长）。
-   *
-   * 弦心距与弧长问的都是"**这个圆**"：圆心到弦的距离、半径与圆心角。圆心与半径都在圆图元里
-   *（`planar.create_circle` 物化成 `circle`），所以判据不必要求题面把 `⊙O` 的 `O` 建成点名。
-   */
+  /** 候选图里那条新画的圆：弦心距与弧长问的都是"这个圆"：圆心到弦的距离、半径与圆心角。 */
   circle: FigureCircle | null
   /** 候选图中的二维直线/线段，供独立直线方程 `lineEquation` 核验。 */
   lines?: readonly { a: { x: number; y: number }; b: { x: number; y: number } }[]

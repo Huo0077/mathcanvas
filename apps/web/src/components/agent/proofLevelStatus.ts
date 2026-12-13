@@ -1,41 +1,6 @@
 import { PROOF_BACKEND_REVIEW_FIELDS, PROOF_BACKEND_REVIEWS, WIRED_PROOF_BACKENDS, type ClaimEvidenceStatus, type ProofCheckStatus, type ProofReviewVerdict } from "@draw/agent-core"
 
-/**
- * **「证明级别」这一档今天到底是什么状态**（N5a 第二件事；只读，不生产任何东西）。
- *
- * ## 为什么这段文案必须**推导**
- *
- * 界面上最容易腐烂的一句话是"当前不支持形式证明"。它在写下的那一天是真的，在接上后端的那一天
- * 变成**谎话**，而且不会有任何东西提醒 —— 没有断言、没有用例、没有编译错误。
- * 所以这里不写结论，只写**规则**：事实（`WIRED_PROOF_BACKENDS` / `PROOF_BACKEND_REVIEWS`）
- * 变了，句子跟着变。配套用例里那条最要紧的判据是"注入一个假后端之后文案必须出现它的名字"——
- * 一个把结论写死的实现会在那里红。
- *
- * **"推导"到底推到什么程度**（这条边界上一版写错过一次，复核 I1 抓的就是它）：
- * - **数字与名单**（后端个数、后端名、审查栏数、审查记录条数）一律**从值推导**；
- * - **词**（`formally_proved` / `verified` / `passed`）**用类型钉住**（见下面三个常量）——
- *   词表里改了名，`typecheck` 会红，而不是让界面继续说旧词；
- * - **一句也不许把结论写死**。"今天恰好为真的数字"与"写死的结论"是同一类东西：
- *   它们都会在事实变了之后变成界面上的一句错话，而**没有任何东西会提醒**。
- *
- * ## 这里**不**做"产物正文查看器"（明确不做，不是漏了）
- *
- * **2026-10-06 更正（这条理由变了，事实必须跟着改）**：原文写的是"`ProofArtifact` 一族在 proof 模块之外**零引用**
- * ⇒ **今天没有任何代码会生产 proof artifact**" —— **那句已经过期**：N5b（提交 `051e5fe`）接上了第一个真实后端，
- * `packages/agent-core/src/proof/lean4Adapter.ts` 的**显式调用**路径**真的产出了 artifact**，闭环用例里它升到了 `formally_proved`。
- * **但查看器仍然不做**，理由换成了两条事实（而不是"没有生产者"）：
- * ① **默认路径不调用它** —— 设计上证明后端不参与普通静态图的默认运行；
- * ② **没有任何通道把产物送进界面** —— 没有 store、没有 run event、没有面板入口。
- * ⇒ 今天要做查看器，仍然只能给一条**界面上走不到**的路径写组件，用**注入的假数据**测 —— 按本仓口径那是**弱证据**：
- * 它证明的是"组件能渲染假数据"，不是"用户能看到他的证明"。
- * 等 ① 或 ② 有一条变了（把适配器接进某条产品路径、或给出一个真实的产物通道）再做 —— 这条边界也写在
- * `docs/current-status.md` §四 F。
- *
- * ## 单独成模块的两个理由（与 `confirmationCounts.ts` 同一条纪律）
- *
- * 1. `ConfirmationPanel.tsx` / `ProofLevelNotice.tsx` 只导出组件，`react-refresh` 才能正确热替换；
- * 2. 这段判断要能**单独测** —— 它决定了界面上会说哪几句话，而那本身就是产品判断。
- */
+/** 「证明级别」这一档今天到底是什么状态：界面上最容易腐烂的一句话是"当前不支持形式证明"。 */
 
 /**
  * 界面上要说的三个**词**。
@@ -52,14 +17,7 @@ const REVIEW_PASSED: ProofReviewVerdict = "passed"
 export interface ProofLevelFacts {
   /** 真正接进这个构建的后端名（`WIRED_PROOF_BACKENDS`）。 */
   wired: readonly string[]
-  /**
-   * 交过审查记录的后端条数（`PROOF_BACKEND_REVIEWS.length`）—— 不等于"接上了几个"。
-   *
-   * **不变量：`reviewedCount >= wired.length`。** 接上的名单是从审查记录里**过滤**出来的，
-   * 所以"接上 1 个、交过审查记录 0 条"在生产里不可能出现。注入面是两个独立的字段，
-   * 类型上强制不了它，但**用例只渲染可达的组合**（见 `proofLevel.test.tsx` 的 `renderWired`），
-   * 免得拿一个生产里不存在的读数当事实（复核 M2）。
-   */
+  /** 交过审查记录的后端条数（`PROOF_BACKEND_REVIEWS.length`）—— 不等于"接上了几个"。 */
   reviewedCount: number
 }
 
@@ -88,12 +46,8 @@ export const PROOF_LEVEL_CURRENT: ProofLevelFacts = {
 }
 
 /**
- * 把事实说成人话。
- *
- * **这里没有任何一个数字或名字是手写下来的**：要么来自 `facts`（后端个数、后端名、
- * 审查记录条数），要么来自包根那份审查栏契约的**长度**（`PROOF_BACKEND_REVIEW_FIELDS.length`，
- * 也就是"十栏"那个数字 —— 它上一版是写死的，复核 I1 抓到之后改成推导）。
- * 唯一的例外是三个**词**，它们由上面的类型常量钉住，不走推导（词不是值）。
+ * 把事实说成人话：这里没有任何一个数字或名字是手写下来的：要么来自 `facts`（后端个数、后端名、审查记录条数），
+ * 要么来自包根那份审查栏契约的长度。
  */
 export function describeProofLevel(facts: ProofLevelFacts): ProofLevelStatus {
   const wiredCount = facts.wired.length

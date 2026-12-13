@@ -1,15 +1,7 @@
 import type { GeometryDocument, Workspace } from "@draw/dsl"
 import type { DomainOperation } from "../operations"
 
-/**
- * 动作层的**类型契约**（Task 0.5）。
- *
- * 设计规格 §7.3 定的命名是 `family.verb`（`planar.create_point`、`solid.create_template`…），
- * §7.4 定了职责边界：**手工按钮与 Agent 调用同一个编译器**，不存在一份 Agent 专用语义。
- *
- * 本层只做两件事：把**类型化动作**翻译成 `DomainOperation[]`，以及给出**语义检查**
- *（如"至少需要两个点"）。它不碰 React、不改输入文档、也不自己执行几何。
- */
+/** 动作层的类型契约。 */
 
 /** 一个"新对象"在草稿内的名字；重试同一草稿不会因此产生重复对象。 */
 export type DraftAlias = string
@@ -27,14 +19,8 @@ export interface ActionContext {
 }
 
 /**
- * 幂等的 id 分配器。
- *
- * 计划 Step 4 的要求："Test retrying the same draft does not duplicate IDs"。
- * 实现要点是**按 alias 记忆**：同一个 alias 再来一次就返回同一个 id，
- * 而不是每调一次就新造一个 —— 否则"重试一次动作"会在文档里留下两个对象。
- *
- * 还有一条同样硬的要求：**不许发出目标文档里已经存在的 id**。占用集在构造时传入
- * （`createIdAllocator(taken)`），因为只有调用方知道这次要落在哪份文档上。
+ * 幂等的 id 分配器：计划 Step 4 的要求："Test retrying the same draft does not
+ * duplicate IDs"。
  */
 export interface IdAllocator {
   /** 为某个草稿别名取得（或创建）一个稳定 id，且该 id 不在构造时传入的占用集里。 */
@@ -50,12 +36,9 @@ export interface ActionBase {
 // ---------------------------------------------------------------- 动作判别联合（按动作族分组）
 
 /**
- * **平面创建动作**（坐标只有 x/y）。
- *
- * **三维工作区里走另一条物化**（2026-10-17 用户现场）：点 / 线段 / 直线 / 射线 / 折线 / 圆
- * 会变成 z = 0 的 `point3` / `segment3` / `line3` / `ray3` / 线段链 / `circle3` ——
- * 画得出来、也进得了题设核验的点名表。`planar.create_arc` 在三维侧**明确拒绝**
- *（三维图元里没有圆弧，硬折成折线会悄悄改掉形状）。
+ * 平面创建动作（坐标只有 x/y）：三维工作区里走另一条物化：点 / 线段 / 直线 / 射线 / 折线 / 圆会变成 z = 0 的
+ * `point3` / `segment3` / `line3` / `ray3` / 线段链 / `circle3`
+ * ——画得出来、也进得了题设核验的点名表。
  */
 export interface PlanarCreateAction extends ActionBase {
   actionId:
@@ -109,14 +92,7 @@ export interface SolidCreatePrismAction extends ActionBase {
     basePolygon: Array<{ x: number; y: number; z: number }>
     /** 拉伸向量：直棱柱平行底面法向，斜棱柱带水平分量。 */
     vector: { x: number; y: number; z: number }
-    /**
-     * **点名**（Task 13，2026-10-12）：底面环的 n 个名字 + 顶面环的 n 个名字，**按顺序一一对应**
-     *（题面写 `ABC-A′B′C′` 就是这个顺序）。
-     *
-     * **可以省略** —— 省了顶点就叫 `P1…P6`（模板自己的顺序编号）。但那种棱柱**题面点不到它**：
-     * 核验器按点名查表，`AB=2` 这类条件一条都拿不到坐标（实测 `ok=true；核验=[]`，静默通过）。
-     * 给了名字就**必须**与顶点数一致（底面 + 顶面），否则当场拒绝。
-     */
+    /** 点名：底面环的 n 个名字 + 顶面环的 n 个名字，按顺序一一对应（题面写 `ABC-A′B′C′` 就是这个顺序）。 */
     vertexNames?: string[]
     label?: string
   }
@@ -262,40 +238,16 @@ export interface SolidCreatePolyhedronAction extends ActionBase {
     alias: DraftAlias
     /** 顶点（世界坐标）：闭合体至少 4 个；**单面平面多边形**至少 3 个。 */
     vertices: Array<{ x: number; y: number; z: number }>
-    /**
-     * 面环：每个面是**至少 3 个顶点下标**（0 起、互异；同一面共面、整只实体绕向一致）—— 由内核校验。
-     *
-     * **1 个面环 = 平面多边形**（2026-10-17 用户裁定）：物化成 `face3`，与 `solid.create_face` 同一出口；
-     * 环必须用上每一个顶点。2–3 个面是开放壳、明确拒绝；≥4 个面才走内核的闭合体构造。
-     */
+    /** 面环：每个面是至少 3 个顶点下标（0 起、互异；同一面共面、整只实体绕向一致）—— 由内核校验。 */
     faces: number[][]
-    /**
-     * **可选的点名**，与 `vertices` 一一对应（例如 `["P","A","B","C","D"]`）。
-     *
-     * 为什么需要它（2026-10-03）：关系是**系统从题面里抽**的，抽出来的目标按下标认顶点；
-     * 而下标要跟题面的点名对上**只有模型知道**。没有这个字段时只能假设
-     * "`vertices` 的顺序 = 题面点名顺序"—— 顺序一乱判据就指错顶点，于是画对了也被判不满足。
-     */
+    /** 可选的点名，与 `vertices` 一一对应（例如 `["P","A","B","C","D"]`）。 */
     vertexNames?: string[]
     open?: boolean
     label?: string
   }
 }
 
-/**
- * **在立体工作区里建一个"平面多边形 / 面片"**（2026-10-10 用户现场）。
- *
- * 为什么需要它：`geometry3d` 原先只能建**闭合多面体**（`solid.create_polyhedron` 要求至少 4 个面、
- * 内核还要体积），而题面里常见"平面四边形 ABCD + 一个翻折片"这种**开放曲面** —— 模型只能去套多面体，
- * 于是**必然**被信封拒掉（现场原话：`a polyhedron needs at least four faces`，用户看到的则是
- * `budget exhausted: budget_repair`）。
- *
- * 而图元层**早就有** `face3`（手工工具「绘制空间面」用的就是它，渲染 / 拾取 / 面板 / 导出全都通）——
- * 缺的只是"**agent 能建它**"。
- *
- * 三项校验与手工工具**同口径**（至少三个互异顶点、不共线、共面）：
- * 同一件事的第二个入口，口径分叉就等于"同样的输入，手工能建、agent 建不了"。
- */
+/** 在立体工作区里建一个"平面多边形 / 面片"：为什么需要它：`geometry3d` 原先只能建闭合多面体（`solid. */
 export interface SolidCreateFaceAction extends ActionBase {
   actionId: "solid.create_face"
   inputs: {
@@ -370,17 +322,7 @@ export interface SolidCreateIntersectionAction extends ActionBase {
   }
 }
 
-/**
- * **把两个已经建出来的点连成一条线段**（2026-10-15 用户现场）。
- *
- * 立体几何里此前**没有**这个动作：模型要画 `EF`、`BD` 这类线，只能拿棱去凑（`planar.create_segment`
- * 是**平面**动作，用它会得到一条落在 z=0 上的线 —— 那不是题面要的那条）。现场那道四棱锥题
- * 正是卡在这里。
- *
- * **只按点名连**：两端必须是**文档里已经存在**的点（题面点名的顶点、棱上的分点、折出来的点）。
- * 不给坐标 —— 坐标本来就该由前面几笔（实体/绑点/折）决定，再让模型手写一遍就是第二个真源。
- * 物化出来的是 `segment3`（**自由线段**，不是 `edge3`：`edge3` 属于实体面上的棱，带 `faceIds`）。
- */
+/** 把两个已经建出来的点连成一条线段：立体几何里此前没有这个动作：模型要画 `EF`、`BD` 这类线，只能拿棱去凑（`planar. */
 export interface SolidCreateSegmentAction extends ActionBase {
   actionId: "solid.create_segment"
   inputs: {
@@ -391,20 +333,7 @@ export interface SolidCreateSegmentAction extends ActionBase {
   }
 }
 
-/**
- * **把一只平面片沿折痕折起来**（2026-10-11 用户现场）。
- *
- * 现场那句话：「将三角形AEF沿EF翻折至三角形PEF，使得PC=4√3」—— 同一句连发 7 次、
- * 7 次死因各不相同。查实的一条是：模型**在自己手算折后的空间坐标**，而它算不对
- *（同一份计划里它给的 `C` 两个条件一个都不满足；后面几次给出四个共线的点）。
- *
- * 这个动作把"算坐标"从模型手里拿走：模型只报**折前**的平面坐标、**哪条线是折痕**、
- * **哪个点被带走、它折后叫什么**，以及**折多少度**；折后的坐标由内核的刚体旋转算出来。
- *
- * 折痕上的两个点**不动**（它们就在轴上），其余顶点绕轴旋转 —— 与展开（`unfold3d`）
- * **共用同一个** Rodrigues 原语。折完仍走 `solid.create_face` 那一套退化校验
- *（互异 / 不共线 / 共面），失败时**一条图元都不产出**。
- */
+/** 把一只平面片沿折痕折起来：现场那句话：「将三角形AEF沿EF翻折至三角形PEF，使得PC=4√3」—— 同一句连发 7 次、7 次死因各不相同。 */
 export interface SolidUnfoldAction extends ActionBase {
   actionId: "solid.unfold"
   inputs: {
@@ -418,13 +347,8 @@ export interface SolidFoldAction extends ActionBase {
   inputs: {
     alias: DraftAlias
     /**
-     * 翻折片**折前**（平面）的顶点，至少 3 个。
-     *
-     * **可以省略**（Task 13，2026-10-12）：省了就**按 `vertexNames` 从文档里找点** ——
-     * 那些点通常是同一份计划里**前面几笔**刚建出来的（例如按定比分点建在边上的 `E`、`F`）。
-     * 让模型把系统已经算好的坐标再抄一遍，只会抄错：现场 7 次失败里查实的一条正是
-     * "**模型在自己手算折后的空间坐标**"。这条与 Task 10（多面体上按定比分点补点）
-     * 是**同一个判断**，不是为某一道题新造的机制。
+     * 翻折片折前（平面）的顶点，至少 3 个：可以省略：省了就按 `vertexNames` 从文档里找点
+     * ——那些点通常是同一份计划里前面几笔刚建出来的（例如按定比分点建在边上的 `E`、`F`）。
      */
     vertices?: Array<{ x: number; y: number; z: number }>
     /** 与 `vertices` 一一对应的点名。折痕与顶点都按**名字**指认，所以这一项必填。 */
@@ -496,7 +420,7 @@ export interface DynamicCreateBoundPointAction extends ActionBase {
     /** 宿主内部的棱下标；给了就绑到 `${host.entityId}:e${hostSub}` 这条棱上。 */
     hostSub?: number
     /**
-     * **按两端点名指定棱**（2026-10-05）：`{ from, to }` 是两个**点名**（顶点 label）。
+ * 按两端点名指定棱：`{ from, to }` 是两个点名（顶点 label）。
      * 与 `hostSub` 互斥；编译器拿宿主物化出来的棱比对两端点名，顺序无关。
      */
     hostEdge?: { from: string; to: string }
@@ -588,14 +512,8 @@ export interface FunctionAnalyzeAction extends ActionBase {
 }
 
 /**
- * **新建函数图像**（计划 V0d）。
- *
- * 为什么必须有它：`packages/dsl` 一直有 `type: "function"` 图元，场景图也能重算它的导数与切线，
- * 但动作表里**只有** `function.analyze` / `function.create_tangent` —— 两个都要求**先有一条曲线**。
- * 于是"求 f 的导数"能表达，"先把 f 画出来"不能：函数图像这一类题从入口就是断的。
- *
- * `domain` 必须有界：无界定义域画不出来，也积不了分 —— 缺省给一段能看清形态的区间，
- * 并且写进 `assumptions` 让用户知道那是系统选的。
+ * 新建函数图像：为什么必须有它：`packages/dsl` 一直有 `type: "function"` 图元，场景图也能重算它的导数与切线，
+ * 但动作表里只有 `function.
  */
 export interface FunctionCreateGraphAction extends ActionBase {
   actionId: "function.create_graph"

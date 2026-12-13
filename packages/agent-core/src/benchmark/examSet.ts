@@ -1,34 +1,6 @@
 import type { DiagramSourceSpan } from "../diagramObligations"
 
-/**
- * **真题离线评测工件**（Task 9，2026-10-12）。
- *
- * ## 这一层**不**做的事，先写在最前面
- *
- * 它**不**把调研变成"金标"。调研
- *（[`2026-10-11-four-family-exam-diagram-survey.md`](../../../docs/research/2026-10-11-four-family-exam-diagram-survey.md)）
- * 的 §3.5 原文："上述来源完成了**题型需求调研**，目前并没有逐题建立有独立答案复核、
- * 使用许可、录入哈希、预期图证据的正式高考金标准。因此仓库既有 `verifiedGoldCaseIds: []`
- * 的事实不变。"
- *
- * 所以这里把"**够不够格当金标**"写成**可执行的判据**，而不是一句态度：
- *
- * 1. **转载方给的答案不能充 oracle**（调研 §1 对 2021 新高考Ⅰ卷的原话是"含解答但发布方为转载；
- *    按 A 的题面证据使用，**不当作独立答案来源**"）。判据：`oracle` 只在
- *    `answerIndependentlyReviewed === true` 时才允许存在。
- * 2. **同一道原题（卷别 + 题号）不许同时出现在开发集与留出集**（调研 §3.4
- *    "真题开发样本与留出样本要隔离"）。**换名字、换常数、换说法都还是同一题** ——
- *    判据认的是来源锚点，不是题面文本。
- *
- * 两条都不会让程序崩：它们只会让评测**看起来合格**。这正是本仓最忌的那种失效。
- *
- * ## 题面目前是**调研摘要**，不是逐字原题
- *
- * §1 把来源按 A/B/C 分级，而本轮**没有**把任何一份卷面文本录入仓库。
- * 所以每条用例都带 `promptKind`：`"verbatim"` 表示逐字原题（**当前一条都没有**），
- * `"survey-summary"` 表示这是调研归纳出来的作图需求描述。**不拿摘要冒充原题** ——
- * 拿它当原题会让"按题号回指"这句话变成谎话，而这句话正是 A 级证据的全部价值。
- */
+/** 真题离线评测工件：它不把调研变成"金标"。 */
 
 /** 证据等级（调研 §1）：A＝原卷/原题可回指；B＝多来源转录须标不确定处；C＝考试机构评析。 */
 export const EXAM_SOURCE_LEVELS = ["A", "B", "C"] as const
@@ -54,12 +26,7 @@ export interface ExamProvenance {
   number: string
   sourceLevel: ExamSourceLevel
   inputLicence: string
-  /**
-   * 答案**有没有经过独立复核**（不是转载方给的那一份答案）。
-   *
-   * 这是 `oracle` 的**唯一**开关：调研 §3.5 说目前一条都没有，所以随仓的用例里
-   * 这个字段全是 `false`，也就全都**没有 oracle**。
-   */
+  /** 答案有没有经过独立复核（不是转载方给的那一份答案）：这是 `oracle` 的唯一开关：调研 §3. */
   answerIndependentlyReviewed: boolean
 }
 
@@ -85,8 +52,8 @@ export interface ExamCase {
 }
 
 /**
- * **够格当金标的用例 id**。调研 §3.5 的结论是"目前没有逐题建立独立答案复核"，
- * 所以这里是**空的**，而且这一条**不是"暂时留空"**：谁要往里加 id，
+ * 够格当金标的用例 id。调研 §3.5 的结论是"目前没有逐题建立独立答案复核"，
+ * 所以这里是空的，而且这一条不是"暂时留空"：谁要往里加 id，
  * 得先拿出独立复核过的答案与预期图证据。
  */
 export const verifiedGoldCaseIds: readonly string[] = []
@@ -309,10 +276,8 @@ export type ExamCaseSourceSpan = DiagramSourceSpan
 // ---------------------------------------------------------------- oracle
 
 /**
- * **一条实测读数**：从**最终图**上量出来的量，与题面要求的值。
- *
- * `expected` 由**独立复核过**的 oracle 给出（不是转载方的答案，也不是模型的声明）——
- * 这条分工与 `diagramVerification` 同一口径：量的是落盘之后的坐标，不是构造器说它算对了。
+ * 一条实测读数：从最终图上量出来的量，与题面要求的值：`expected` 由独立复核过的 oracle 给出（不是转载方的答案，
+ * 也不是模型的声明）——这条分工与 `diagramVerification` 同一口径：量的是落盘之后的坐标，不是构造器说它算对了。
  */
 export interface OracleCheck {
   condition: string
@@ -329,18 +294,7 @@ export type OracleVerdict =
   | { accepted: true; failed: readonly never[]; reason: "satisfied" }
   | { accepted: false; failed: readonly OracleFailure[]; reason: "not_a_gold_case" | "condition_failed" }
 
-/**
- * **拿一道题的 oracle 判一份实测读数。**
- *
- * 两件事**同时**成立才算通过，缺一不可：
- *
- * 1. 这道题的答案**经过独立复核**（`answerIndependentlyReviewed === true`）。
- *    否则直接 `not_a_gold_case` —— **连判都不判**。这一条比"不许带 oracle"更彻底：
- *    没复核过的题不该发出任何一个"通过"（调研 §3.5：目前一条都没有）。
- * 2. 每个必需条件有且仅有一条实测读数，且所有读数均为有限值、在有限非负容差内。**错图必须被拒** —— 这是 oracle 有牙的唯一证据。
- *
- * 不满足的那几条**逐条返回**（不是一句"不通过"）：判据要能告诉人**差在哪**。
- */
+/** 拿一道题的 oracle 判一份实测读数：两件事同时成立才算通过，缺一不可。 */
 function oracleConditionLabel(oracle: string): string {
   const equals = oracle.indexOf("=")
   return (equals >= 0 ? oracle.slice(0, equals) : oracle).trim()

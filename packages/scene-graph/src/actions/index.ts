@@ -11,13 +11,8 @@ import { compileDeleteManyAction } from "./deleteMany"
 export type { ActionContext, ActionDiagnostic, CompileResult, DraftAction, DraftActionId, IdAllocator } from "./types"
 
 /**
- * **动作编译器**（Task 0.5）。设计规格 §7.4 的约束是这道实现的核心：
- * "手工按钮调用相同编译器/DocumentService；不复制一份 Agent 专用语义。"
- *
- * 三条纪律：
- * 1. **不改输入文档** —— 只产出 `DomainOperation[]`，由 `commitTransaction` 执行；
- * 2. **id 由分配器给**，分配器按别名幂等 —— 重试同一草稿不会在文档里留下两个对象；
- * 3. 前置条件不成立时给**可读的诊断码**，而不是抛异常 —— 模型据此还能修一次（设计规格 L990）。
+ * 动作编译器。设计规格 §7.4 的约束是这道实现的核心："手工按钮调用相同编译器/DocumentService；不复制一份 Agent
+ * 专用语义。"。
  */
 
 function diagnostic(actionKey: string, code: string, message: string): ActionDiagnostic {
@@ -72,13 +67,7 @@ const SOLID_TYPES = new Set(["cube", "pyramid", "cylinder", "cone", "polyhedron3
 /** 允许通过动作层修改的字段白名单（§7.3 的"几何只改注册输入字段"）。 */
 const UPDATABLE_INPUT_FIELDS = new Set(["label", "visible", "locked", "x", "y", "radius", "expression", "stroke", "fill", "strokeWidth", "opacity"])
 
-/**
- * **同一份白名单的对外出口**（Fix round 1 / I14）。
- *
- * 传输层（`@draw/agent-core` 的 `schemas.ts`）曾经自己手抄了一份**更窄**的列表，
- * 于是模型合法地"把点挪到 (1,2)"会被 `unknown_field` 拒绝，并浪费掉唯一一次修复 ——
- * 正是 `schemas.ts` 头注释警告的"两份真源必然分叉"。白名单只有这一份，两边都读它。
- */
+/** 同一份白名单的对外出口：传输层（`@draw/agent-core` 的 `schemas. */
 export function updatableInputFields(): readonly string[] {
   return [...UPDATABLE_INPUT_FIELDS]
 }
@@ -99,23 +88,13 @@ type PlanarCreateActionId =
   | "planar.create_arc"
 
 function compilePlanar(action: Extract<DraftAction, { actionId: PlanarCreateActionId }>, context: ActionContext): CompileResult {
-  /**
-   * **三维工作区里的平面动作 → z = 0 的三维图元**（2026-10-17 用户现场）。
-   *
-   * 模型在 `geometry3d` 草稿里用 `planar.create_point` 画平面四边形的 A–D，再用
-   * `solid.fold` 折出 P/E/F。二维点编译成功，但三维画布**不画它们**、核验器也不收
-   * ⇒ 四条边与四个角的题设全部报“点名缺失”，而折片明明在。
-   *
-   * 用户裁定：**适配**。平面动作在三维工作区里物化成 **z = 0** 的三维图元
-   *（点 / 线段 / 直线 / 射线 / 折线 / 圆），几何不变、但画得出来也进得了点名表。
-   * 二维工作区**逐字保持原行为**（下面的分支一行没动）。
-   */
+  /** 三维工作区里的平面动作 → z = 0 的三维图元：模型在 `geometry3d` 草稿里用 `planar. */
   if (context.targetWorkspace === "geometry3d") return compilePlanarInSolidWorkspace(action, context)
   const { actionKey, actionId } = action
   const inputs = action.inputs
   const pointKind = actionId === "planar.create_point" ? "point" : undefined
   /**
-   * **标签要带进图元**（Fix round 1 / M18）：白名单收了 `label`，而这里以前把它丢掉 ——
+ * 标签要带进图元：白名单收了 `label`，而这里以前把它丢掉 ——
    * 模型以为给对象起了名字，上线之后名字静默消失。立体与圆锥曲线分支一直是带的，平面族漏了。
    */
   const label = inputs.label === undefined ? {} : { label: inputs.label }
@@ -177,24 +156,7 @@ function compilePlanar(action: Extract<DraftAction, { actionId: PlanarCreateActi
   return { operations: [{ op: "addPrimitive", primitive: { id, type, a, b, ...label } }], diagnostics: [], aliasToId: { [inputs.alias]: id } }
 }
 
-/**
- * **平面动作在三维工作区里的物化**（2026-10-17 用户现场，见调用处那段说明）。
- *
- * 形状映射（几何口径不变，仍全部落在 z = 0 平面上）：
- * - `planar.create_point` → `point3`
- * - `planar.create_segment` → `segment3`（端点 z = 0）
- * - `planar.create_line` → `line3`（过两点）
- * - `planar.create_ray` → `ray3`
- * - `planar.create_polyline` → 一串 `segment3`
- * - `planar.create_circle` → `circle3`（法向 +z）
- *
- * 两条工程细节：
- * 1. **端点复用已有点**：平面动作只给坐标，而图上往往已有同名点（A、B…）。
- *    坐标逐位相同（1e-9）且 z = 0 的 `point3` 直接拿来用 —— 否则一条 AB 会在图上多出
- *    两个无名点，标签与拾取都会变乱。找不到才新建一个**无名**的 `point3`。
- * 2. **`planar.create_arc` 明确拒绝**：三维侧没有圆弧图元，硬折成折线会悄悄改掉用户
- *    要的形状。拒的时候说清该用什么（`segment3` 链或 `solid.*`）。
- */
+/** 平面动作在三维工作区里的物化：形状映射（几何口径不变，仍全部落在 z = 0 平面上）。 */
 function compilePlanarInSolidWorkspace(
   action: Extract<DraftAction, { actionId: PlanarCreateActionId }>,
   context: ActionContext
@@ -298,25 +260,7 @@ function compilePlanarInSolidWorkspace(
   return { operations: [{ op: "addPrimitives", primitives: created }], diagnostics: [], aliasToId: { [inputs.alias]: id } }
 }
 
-/**
- * **模板实体的唯一构造入口**（手工按钮 / Agent 动作 / 后续任何新入口都调它）。
- *
- * ## 为什么必须只有一处
- *
- * 模板实体在文档里是**两件东西**：用户编辑的那只参数化图元（`cube` / `pyramid` / `cylinder` / `cone`），
- * 以及由它物化出来的一整族拓扑（点 / 棱 / 面 / `polyhedron3`）。两条路径曾经各写一半：
- * 手工按钮调 `buildSolidTemplate` 一次落盘整族；`solid.create_template` 只落盘模板图元自己。
- *
- * 后果是**用户看得见的**（现场见 `docs/project-progress-early.md` 的「Agent 造的实体改「朝向」画布不动」一节，
- * 2026-09-24 用户原话："agent构建的元素无法修改方向、大小等数值。并且可以修改的无法在画布上改变"）：
- * Agent 造的立方体在文档里没有拓扑，
- * 渲染于是落到"直接画模板"的分支，而那条分支读尺寸与位置、**不读 `rotation`** ——
- * 属性栏把 `rotation.x` 改成 45°，文档值确实变成 ≈0.785398，画面却一个像素都不动；改尺寸却能看到变化。
- *
- * 返回的整族子对象里**不含**模板图元自己（内核只造点 / 棱 / 面 / `polyhedron3`），
- * 调用方要把模板排在前面一起提交。多面体的 id 由内核按 `<solidId>-polyhedron-N` 给，
- * **与模板图元自己的 `solidId` 不同** —— 同名会让同一批 `addPrimitives` 撞成 `duplicate object id`。
- */
+/** 模板实体的唯一构造入口（手工按钮 / Agent 动作 / 后续任何新入口都调它）。 */
 export function compileTemplateSolid(solidId: string, primitive: TemplateSolidPrimitive): SolidBuildResult {
   /**
    * **刻意不传自定义 `BuilderContext`**：这里必须与"事后重算子对象坐标"的那一处
@@ -379,7 +323,7 @@ function compileSolidTemplate(action: Extract<DraftAction, { actionId: "solid.cr
   if (inputs.template === "cube" || inputs.template === "pyramid") {
     const size = inputs.size
     if (!size || !positive(size.x) || !positive(size.y) || !positive(size.z)) {
-      // 文案按模板取名（Fix round 1 / I3）：原来一律说"a cube"，棱锥缺尺寸时读起来驴唇不对马嘴。
+      // 文案按模板取名：原来一律说"a cube"，棱锥缺尺寸时读起来驴唇不对马嘴。
       return { operations: [], diagnostics: [diagnostic(actionKey, "invalid_size", `a ${inputs.template} needs positive finite x/y/z`)], aliasToId: {} }
     }
   }
@@ -444,14 +388,7 @@ export function compileSolidPrism(solidId: string, basePolygon: readonly Vector3
   const edgeIndexBetween = (first: number, second: number) => topology.edges.findIndex((edge) =>
     (edge.pointIndexes[0] === first && edge.pointIndexes[1] === second) || (edge.pointIndexes[1] === first && edge.pointIndexes[0] === second))
 
-  /**
-   * **点名**（Task 13，2026-10-12）：题面写 `ABC-A′B′C′` 时，棱柱的顶点就该叫这些名字。
-   *
-   * 没有名字时它们叫 `P1…P6`（模板自己的顺序编号）—— 而核验器是**按点名查表**的，
-   * 于是题面里 `AB=2` 这类条件**一条都拿不到坐标**（实测：`ok=true；核验=[]`，静默通过）。
-   *
-   * 给了名字就**必须**与顶点一一对应：长度不符**当场拒绝**（底面 + 顶面，逐一对应），不许猜。
-   */
+  /** 点名：题面写 `ABC-A′B′C′` 时，棱柱的顶点就该叫这些名字。 */
   if (vertexNames !== undefined && vertexNames.length !== topology.vertices.length) {
     return {
       primitives: [],
@@ -516,15 +453,9 @@ function labelSolidChildren(primitives: PrimitiveSpec[], label?: string, vertexN
   let faces = 0
   return primitives.map((primitive) => {
     /**
-     * **给了点名就用点名**（2026-10-10，用户自测"点的名称对不上"；裁决：修）。
-     *
-     * 顶点标签与 `vertexNames` 是两套东西，曾经**整体错位一格**：题面把顶点写在前面
-     *（`P-ABCD` / `P-ABCDE`）时，画布上那个 `A` 其实是**顶点**，而题设核验器说的 `A`
-     * 是底面上那个点 —— "核验通过"因此与用户读到的名字不是同一批顶点。
-     * 按**下标**对齐（`vertexNames[i]` 给第 i 个顶点）与核验器、与题面的约定是同一个。
-     *
-     * 没给点名时**仍旧**按位置顺延 `A`、`B`…：那条 `A…Z` 是**模板迁移**判"这是不是自动标签"
-     * 的依据（`apps/web/src/solidTemplates.ts`），手工工具与旧文档都靠它，不能改。
+     * 给了点名就用点名：顶点标签与 `vertexNames` 是两套东西，曾经整体错位一格：题面把顶点写在前面（`P-ABCD` /
+     * `P-ABCDE`）时，画布上那个 `A` 其实是顶点，而题设核验器说的 `A`是底面上那个点 ——
+     * "核验通过"因此与用户读到的名字不是同一批顶点。
      */
     if (primitive.type === "point3") {
       const index = vertices++
@@ -750,14 +681,7 @@ export function compileSolidPolyhedron(solidId: string, input: { vertices: Vecto
     }
     return { primitives: [], vertexIds: built.vertexIds, edgeIds: built.edgeIds, faceIds: built.faceIds, solidId, diagnostics: built.diagnostics.map((entry) => diagnostic(solidId, "degenerate_polyhedron", entry.message)) }
   }
-  /**
-   * **1 个面 = 平面多边形**（2026-10-17 用户现场）。
-   *
-   * 模型现场两轮都用 `solid.create_polyhedron` 去表达平面四边形 / 三角形片，而内核的
-   * `buildFromPoints` 只建闭合体（“至少四个面环”），于是整轮停在信封上。用户裁定：
-   * **让这个动作兼容 1 个面**，而不是再换一个动作名 —— 1 个面环物化成 `face3` 与它的顶点 / 棱，
-   * 与 `solid.create_face` 走**同一个** `compileSolidFace`（三条校验一处，不另写一份）。
-   */
+  /** 1 个面 = 平面多边形：模型现场两轮都用 `solid. */
   if (input.faces.length === 1) return compileSingleFacePolyhedron(solidId, input, label)
   /**
    * 2–3 个面是**开放壳**：既不是平面多边形（1 个面），也围不出闭合体（≥4 个面）。
@@ -779,16 +703,8 @@ export function compileSolidPolyhedron(solidId: string, input: { vertices: Vecto
   }
 
   /**
-   * **绕向可以机械地推出来，所以不该因此拒掉一份几何正确的多面体**（2026-10-04，真实运行）。
-   *
-   * 用户现场的模型给了正确的三棱锥顶点与四个面，四个面的顶点顺序却**有正有反**，
+ * 绕向可以机械地推出来，所以不该因此拒掉一份几何正确的多面体：用户现场的模型给了正确的三棱锥顶点与四个面，四个面的顶点顺序却有正有反，
    * 内核按"相邻面必须以相反方向走同一条棱"直接拒 —— 于是只差这一步就成的计划作废。
-   * 而这件事**完全由面环集合决定**：给定一张封闭壳的面集合，绕向只有一个自洽解
-   *（整体翻转是唯一的二义性，用有向体积定正负即可）。
-   *
-   * 这与前面几次放宽是同一条原则：**质量门禁不该卡在模型能做对、但做不稳的形式细节上**。
-   * 注意**只修绕向**：共面 / 自交 / 零体积 / 未用顶点 / 连通性这些**真几何问题照旧拒**，
-   * 因为那些不是"形式"，而是模型确实画错了。
    */
   const normalized = normalizeFaceWinding(input.vertices, input.faces)
   if (normalized !== null) {
@@ -801,19 +717,7 @@ export function compileSolidPolyhedron(solidId: string, input: { vertices: Vecto
   return { primitives: [], vertexIds: built.vertexIds, edgeIds: built.edgeIds, faceIds: built.faceIds, solidId, diagnostics: built.diagnostics.map((entry) => diagnostic(solidId, "degenerate_polyhedron", entry.message)) }
 }
 
-/**
- * **单面多面体 → 一只平面多边形**（2026-10-17）。
- *
- * `faces.length === 1` 时，那个面环就是多边形本身：顶点、棱、面都由
- * `compileSolidFace` 物化（与 `solid.create_face` **同一个**实现，三条几何校验只有一处）。
- *
- * 两条形状判据（几何仍交给 `compileSolidFace`）：
- * 1. **环必须用上每一个顶点** —— 漏掉的顶点不会出现在图上，"vertices 声明的点集"
- *    与"这只多边形"就不是同一件事；
- * 2. `vertexNames` 与 `vertices` 等长（与闭合体同一口径）。
- *
- * 环序 = 画布上的落点顺序：`vertices` 是"名字 → 坐标"的表，环才决定多边形怎么走。
- */
+/** 单面多面体 → 一只平面多边形。 */
 function compileSingleFacePolyhedron(
   solidId: string,
   input: { vertices: Vector3[]; faces: number[][]; vertexNames?: readonly string[] },
@@ -936,13 +840,7 @@ function signedVolume(vertices: Vector3[], faces: number[][]): number {
  * 这是**不规则图形的通用入口**（第 2 层）：正八面体、棱台、题面直接给了坐标的形状都走它。
  * 与另外三个立体动作同一套纪律：工作区必须是立体几何；内核报错时**一条操作都不产出**。
  */
-/**
- * `solid.create_face`：**平面多边形** → 一只 `face3` 与它的顶点 / 棱（2026-10-10 用户现场）。
- *
- * 三项校验与手工工具（`spatialCreationCommands` 的「绘制空间面」）**同口径**：至少三个顶点、
- * 互异、不共线、共面。同一件事的第二个入口，口径分叉就等于"同样的输入，手工能建、agent 建不了"。
- * 不合法时**一条图元都不产出** —— 与其余动作同一条纪律：宁可不做，也不做一半。
- */
+/** `solid.create_face`：平面多边形 → 一只 `face3` 与它的顶点 / 棱。 */
 export function compileSolidFace(
   faceId: string,
   vertices: readonly Vector3[],
@@ -983,24 +881,7 @@ export function compileSolidFace(
   return { primitives: [...points, ...edges, face], pointIds, edgeIds, diagnostics: [] }
 }
 
-/**
- * **把两个已经建出来的点连成一条线段**（2026-10-15 用户现场，四棱锥那道题的 `EF`）。
- *
- * ## 为什么要有它
- *
- * 立体几何里此前**没有**这个动作，而 `planCompiler` 还专门劝模型"别用 `planar.create_segment`
- * 去补立体的边"（那条提示是对的：平面线段落在 `z=0` 上，不是题面要的那条）—— 于是模型**无处可去**。
- *
- * ## 只按点名连（不给坐标）
- *
- * 两端必须是**这份文档里已经存在**的点：题面点名的顶点、棱上的分点（`dynamic.create_bound_point`）、
- * 折出来的点。坐标本来就由前面几笔决定，再让模型手写一遍就是第二个真源（现场为这件事栽过很多次）。
- * 所以点名少一个、或对不上任何已有点，都**一条图元都不产出**并说清是**哪些**名字没找到 ——
- * 与其余动作同一条纪律：宁可不做，也不做一半。
- *
- * 物化出来的是 `segment3`（**自由线段**）：`edge3` 是实体面上的棱（带 `faceIds`），
- * 拿它来表达"两点连成的线"会把一条自由线段伪装成某个面的一部分。
- */
+/** 把两个已经建出来的点连成一条线段：立体几何里此前没有这个动作，而 `planCompiler` 还专门劝模型"别用 `planar. */
 function compileSolidReflectionAction(action: Extract<DraftAction, { actionId: "solid.create_reflection" }>, context: ActionContext): CompileResult {
   const { actionKey, inputs } = action
   const refuse = (code: string, message: string): CompileResult => ({ operations: [], diagnostics: [diagnostic(actionKey, code, message)], aliasToId: {} })
@@ -1230,33 +1111,12 @@ function compileSolidFaceAction(action: Extract<DraftAction, { actionId: "solid.
   return { operations: [{ op: "addPrimitives", primitives: built.primitives }], diagnostics: [], aliasToId: { [inputs.alias]: id } }
 }
 
-/**
- * **折之后每个顶点叫什么**：被带走的那个（`apex`）改成 `apexAs`，其余不动。
- *
- * 单独导出是为了让**核验器**用同一份规则去建点名表：折产出的那只面里，被带走的那个点
- * **已经改名了**（题面里的 `A` 折完就叫 `P`）。核验器若照 `vertexNames` 原样建表，
- * 就会把一个图上不存在的名字放进表里、同时漏掉真实存在的那个 —— 而这两件事都必须发生
- * 在同一份规则里，各写一遍必然分叉（2026-10-11 用户现场：八条题设全部报"映射不可靠"）。
- */
+/** 折之后每个顶点叫什么：被带走的那个（`apex`）改成 `apexAs`，其余不动。 */
 export function foldVertexNames(vertexNames: readonly string[], apex: string, apexAs: string): string[] {
   return vertexNames.map((name) => (name === apex ? apexAs : name))
 }
 
-/**
- * `solid.fold`：**把一只平面片沿折痕折起来**（2026-10-11 用户现场）。
- *
- * 三步，每一步失败都**一条图元都不产出**：
- *
- * 1. **折角**必须是 `(0°, 180°]` 里的有限数（`0°` 是没折、`180°` 是折平，两者都在边界上）；
- * 2. **折痕两端与那个被带走的顶点都必须是这只片上的点名**，且顶点不能落在折痕上 ——
- *    否则就是拿一条题面里不存在的线去折，或者"折一个本来不动的点"；
- * 3. 折完的片仍要过 `compileSolidFace` 那三条校验（互异 / 不共线 / 共面）——
- *    **同一口径，不在这里另写一遍**。折过头把片折成一条线时，拒它的就是那三条。
- *
- * **折痕上的点不动**（它们就在轴上）；其余顶点绕轴刚体旋转，用的是与展开**同一个**
- * `rotateAboutAxis`。旋转方向取 `hinge[0] → hinge[1]` 的**右手定则**：正角从这一侧折起。
- * 题面要的是另一侧时，把 `hinge` 的两个点名**对调**即可 —— `hinge` 是有序的，这一条写进技能自述。
- */
+/** `solid.fold`：把一只平面片沿折痕折起来：三步，每一步失败都一条图元都不产出。 */
 export function compileSolidFold(
   faceId: string,
   vertices: readonly Vector3[],
@@ -1267,12 +1127,9 @@ export function compileSolidFold(
   angleDegrees: number,
   label?: string,
   /**
-   * **不要给这些下标的顶点打标签**（2026-10-12，Task 16 的画布读数）。
-   *
-   * 折痕两端往往在原图上**已经有同名点**（用户那道题里 E/F 是按定比分点先建出来的），
-   * 而折片是从那些坐标再建一份副本 ⇒ 同一个字母在文档里出现两次、在画布上画两遍
-   *（画布证据因此报 `label_overlap`），更要紧的是"E 是哪一点"不再唯一
-   *（`resolveFlapVertices` 自己就是后写覆盖）。名字已经有人说了，副本就不要再挂一次。
+   * 不要给这些下标的顶点打标签：折痕两端往往在原图上已经有同名点（用户那道题里 E/F 是按定比分点先建出来的），而折片是从那些坐标再建一份副本 ⇒
+   * 同一个字母在文档里出现两次、在画布上画两遍（画布证据因此报 `label_overlap`），更要紧的是"E
+   * 是哪一点"不再唯一（`resolveFlapVertices` 自己就是后写覆盖）。
    */
   suppressedNames: readonly number[] = []
 ): { primitives: PrimitiveSpec[]; pointIds: string[]; edgeIds: string[]; diagnostics: ActionDiagnostic[] } {
@@ -1309,12 +1166,7 @@ export function compileSolidFold(
   return compileSolidFace(faceId, moved, label, names)
 }
 
-/**
- * **省略 `vertices` 时按点名从文档找点**（Task 13，2026-10-12）。
- *
- * 一个名字找不到就返回 `null`（**整体拒绝**）—— 不许拿别处的坐标凑，也不许猜。
- * 这与 `resolveEdgeByNames` 是同一条纪律：点名指认不到就如实拒绝。
- */
+/** 省略 `vertices` 时按点名从文档找点：一个名字找不到就返回 `null`（整体拒绝）—— 不许拿别处的坐标凑，也不许猜。 */
 function resolveFlapVertices(document: ActionContext["targetDocument"], names: readonly string[]): Array<{ x: number; y: number; z: number }> | null {
   const byName = new Map<string, { x: number; y: number; z: number }>()
   for (const primitive of document.primitives) {
@@ -1359,8 +1211,8 @@ function compileSolidFoldAction(action: Extract<DraftAction, { actionId: "solid.
     return { operations: [], diagnostics: [diagnostic(actionKey, "workspace_mismatch", "a fold can only happen in the solid workspace")], aliasToId: {} }
   }
   /**
-   * **`vertices` 省了就按点名从文档取**（Task 13）：那些点通常是同一份计划里前面几笔
-   * 刚建出来的（`dynamic.create_bound_point` 按定比分点建在边上）。取不到就**整体拒绝**。
+ * `vertices` 省了就按点名从文档取：那些点通常是同一份计划里前面几笔
+ * 刚建出来的（`dynamic.create_bound_point` 按定比分点建在边上）。取不到就整体拒绝。
    */
   const flapVertices = inputs.vertices ?? resolveFlapVertices(context.targetDocument, inputs.vertexNames)
   if (flapVertices === null) {
@@ -1371,16 +1223,7 @@ function compileSolidFoldAction(action: Extract<DraftAction, { actionId: "solid.
     }
   }
   const id = context.idAllocator.allocate("face", inputs.alias)
-  /**
-   * **折痕两端在原图上已经有同名点（坐标逐位相同）⇒ 折片副本不再挂标签**（Task 16）。
-   *
-   * 只对**折痕两端**做这件事：被带走的那个顶点换了名字（`apexAs`，例如 A ⇒ P），
-   * 它在图上确实是**新**的一点，标签必须留着。而折痕上的两点由刚体运动**不动**，
-   * 原图上那两个同名点就在同一个位置 —— 再挂一次只是把同一串字母画两遍。
-   *
-   * 反方向也守住：原图上没有同名点时（`vertices` 是计划直接给的坐标，或那些点还没建出来），
-   * 这一支**一个都不抑制**，字母照旧由折片来说（上面那些用例就是这种情形）。
-   */
+  /** 折痕两端在原图上已经有同名点（坐标逐位相同）⇒ 折片副本不再挂标签。 */
   const hingeIndexes = [inputs.hinge.from, inputs.hinge.to]
     .map((name) => inputs.vertexNames.indexOf(name))
     .filter((index) => index >= 0)
@@ -1447,13 +1290,8 @@ function compileTangent(action: Extract<DraftAction, { actionId: "function.creat
   let x = inputs.x ?? 0
 
   /**
-   * **过曲线外一点**（2026-10-16，Task 15 的边界「外点双切线没有产品动作」）。
-   *
-   * 与另外两条锚法不同：切点**不在题面里**，要由内核解出来 ⇒ 这里**必须**先解一次，
-   * 解不出来就当场拒绝（"这个点作不出第 N 条切线"），而不是先落一个空图元再等重算报错。
-   * 判据只有一处（`tangentThroughPoint` → 内核 `tangentsFromPoint`），重算那一侧调的是同一个。
-   *
-   * 记进图元的 `x` 是**解出来的切点横坐标**（函数来源的口径），重算会再算一遍填几何。
+   * 过曲线外一点：与另外两条锚法不同：切点不在题面里，要由内核解出来 ⇒ 这里必须先解一次，解不出来就当场拒绝（"这个点作不出第 N 条切线"），
+   * 而不是先落一个空图元再等重算报错。
    */
   if (anchorInput?.kind === "common") {
     const other = findPrimitive(context.targetDocument, anchorInput.otherSourceId)
@@ -1563,13 +1401,7 @@ function compileTangent(action: Extract<DraftAction, { actionId: "function.creat
   }
 }
 
-/**
- * **`function.create_graph`：表达式 + 有界定义域 → 一条 `function` 图元**（计划 V0d）。
- *
- * **解析在编译期做一次，失败就拒绝**：静默落一张解析不了的图比拒绝更糟 ——
- * 用户会以为"画好了"，而画布上什么都没有。所以这里用内核同一个 `compileExpression`
- * 先试一次；失败就是结构化拒绝，不是"先落下去再说"。
- */
+/** `function.create_graph`：表达式 + 有界定义域 → 一条 `function` 图元。 */
 function compileCreateGraph(action: Extract<DraftAction, { actionId: "function.create_graph" }>, context: ActionContext): CompileResult {
   const { actionKey, inputs } = action
   const domain = inputs.domain
@@ -1610,11 +1442,8 @@ function compileFunctionAnalyze(action: Extract<DraftAction, { actionId: "functi
   }
   const samples = source.samples ?? 128
   /**
-   * **`analysis` 是闭集，兜底分支不再"默默当成切线"**（Fix round 1 / I15）。
-   *
-   * 原先最后一个 `else` 对任何无法识别的字符串都建一颗 **tangent**，并用那个字符串当 id 前缀：
-   * 用户要"定积分"、文档里多出一条切线 —— 规格 §7 明令不许这种静默错误。
-   * 传输层现在也校验闭集（`invalid_analysis`），这里是第二道（直接调编译器的调用方）。
+   * `analysis` 是闭集，兜底分支不再"默默当成切线"：原先最后一个 `else` 对任何无法识别的字符串都建一颗 tangent，
+   * 并用那个字符串当 id 前缀：用户要"定积分"、文档里多出一条切线 —— 规格 §7 明令不许这种静默错误。
    */
   if (inputs.analysis !== "derivative" && inputs.analysis !== "integral" && inputs.analysis !== "tangent") {
     return { operations: [], diagnostics: [diagnostic(actionKey, "unknown_analysis", `unknown analysis '${String(inputs.analysis)}'`)], aliasToId: {} }
@@ -1776,23 +1605,7 @@ const SPATIAL_HOST_TYPES = new Set(["edge3", "line3", "segment3", "ray3", "circl
  * 坐标先填占位值（有限即可）：真正的坐标由**重算**按宿主与参数算出 —— 与属性栏里
  * "点绑到棱上"是同一条路径，不存在第二份几何。
  */
-/**
- * **按两端点名找那条棱**（2026-10-05）：`{ from, to }` 是两个**点名**（顶点 label）。
- *
- * ## 为什么不给模型一个下标就完事
- *
- * `hostSub` 是宿主内部的棱下标。模型在一个 stage 里"先建实体、再绑点"时，**拿不到这次的结果**
- *（观察是这一批走完之后才有的事），只能赌；而赌错会被几何语义校验当场拒绝
- *（`diagram_condition_failed`）。让它直接说"**B 与 D 之间那条**"才是一步到位的写法。
- *
- * ## 三条判据
- *
- * 1. **顺序无关**：`{from:"B",to:"D"}` 与 `{from:"D",to:"B"}` 是同一条棱；
- * 2. **点名对不上就如实报**，并把这条实体**有哪些点名**列进 detail（否则模型无从修）；
- * 3. **多于一條就停下**（`ambiguous_edge`），不挑一条 —— 不过按今天的路它**到不了**：
- *    顶点点名重复在 `solid.*` 那一层就被拒了（`duplicated…`），而正常多面体两个顶点之间只有一条棱。
- *    留着这一支是为了"将来真出现时不许猜"，**不声称它有守卫**（没有用例能构造出来）。
- */
+/** 按两端点名找那条棱：`{ from, to }` 是两个点名（顶点 label）。 */
 function resolveEdgeByNames(document: GeometryDocument, hostEntityId: string, edge: { from: string; to: string }): string | { code: string; detail: string } {
   const labelOf = (id: string): string | undefined => {
     const primitive = findPrimitive(document, id)
@@ -1911,36 +1724,9 @@ function compileCreateBoundPoint(action: Extract<DraftAction, { actionId: "dynam
     return { operations: [], diagnostics: [diagnostic(actionKey, "parameter_not_found", `no parameter ${inputs.parameterId}`)], aliasToId: {} }
   }
 
-  /**
-   * **没给点名时，用草稿内别名当它的名字**（2026-10-05，用户第二次现场）。
-   *
-   * 现场：模型只填了 `alias: "O"`（草稿内的引用名）、**没填 `label`**（题面里的点名）。
-   * 那样建出来的点坐标完全正确，却是个**无名点** —— 于是核验按点名找不到它，报
-   * `diagram_condition_unverified`（放行但标记未核验），最后卡在确认门禁上。
-   *
-   * `alias` 本来就是模型给这个对象起的名字（`solid` 用 `vertexNames` 给顶点命名的道理一样），
-   * 所以这里退回别名，而不是留一个没名字、也没法被题面点到的点。
-   * 显式 `label` 仍然优先。
-   *
-   * 注：这一条默认**没有**写进登记表的 `defaults` —— 那里的策略闭集（`PlanDefaultPolicy`）里
-   * 没有"从别的字段派生"这一档（`infer_from_facts` 是从**用户的话**里读），加它要牵动审计与
-   * 提示词渲染。**这个缺口记在 CHANGELOG 里**。
-   */
+  /** 没给点名时，用草稿内别名当它的名字：现场：模型只填了 `alias: "O"`（草稿内的引用名）、没填 `label`（题面里的点名）。 */
   const label = { label: inputs.label ?? inputs.alias }
-  /**
-   * **`hostEdge` 给的方向决定 `parameter` 从哪一头量**（Task 13，2026-10-12）。
-   *
-   * `parameter` 是沿宿主棱**自己的 `pointIds` 顺序**量的，而 `hostEdge: { from, to }` 是
-   * **题面/计划里**那个方向 —— 两者可以相反。实测踩到：面片的 `A—D` 那条棱存的是 `D→A`，
-   * 于是"从 `A` 量 2/5"被算成了 `DE = 2/5·AD`（`AE:AD` 量出来是 `3/5`），核验 `failed`。
-   *
-   * 判据只有这一处：**谁写的绑定谁按 `hostEdge` 归一**。补建那一支（`planCompiler` 的
-   * `materialisedPointActions`）因此**不再自己翻**——两边各翻一次会翻回去，
-   * 这正是"同一个判断写两遍必然分叉"的老坑。
-   *
-   * 名字对不上（棱的两端不是 `{from,to}`）时**不动**：那不是"方向相反"，是另一条棱，
-   * 上一步的 `resolveEdgeByNames` 已经保证了它只返回按名字找得到的那一条。
-   */
+  /** `hostEdge` 给的方向决定 `parameter` 从哪一头量。 */
   let parameter = inputs.parameter
   if (inputs.hostEdge !== undefined && parameter !== undefined) {
     const edge = context.targetDocument.primitives.find((primitive) => primitive.id === hostId)
@@ -1986,13 +1772,7 @@ function compileSectionCreate(action: Extract<DraftAction, { actionId: "section.
   if (!SOLID_TYPES.has(source.type)) {
     return { operations: [], diagnostics: [diagnostic(actionKey, "source_not_solid", `a section needs a solid, got ${source.type}`)], aliasToId: {} }
   }
-  /**
-   * **缺平面就拒绝，不再静默取 `z = 0`**（Fix round 1 / M8）。
-   *
-   * 过一点有无数个平面，替调用方挑一个等于换了一道题。审计层早就会 `ask_user`，
-   * 但任何**直接**调 `compileAction` 的调用方（手工按钮、旧客户端）仍然会拿到那个 z=0 平面。
-   * 现在缺平面在这里也失败，错误码与审计层一致（`missing_field`）。
-   */
+  /** 缺平面就拒绝，不再静默取 `z = 0`：过一点有无数个平面，替调用方挑一个等于换了一道题。 */
   if (!inputs.plane) return { operations: [], diagnostics: [diagnostic(actionKey, "missing_field", "a section needs its cutting plane")], aliasToId: {} }
   const id = context.idAllocator.allocate("section", inputs.alias)
   return {

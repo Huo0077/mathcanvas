@@ -91,7 +91,7 @@ function isTangentAnchorPatch(document: GeometryDocument, value: unknown): boole
       && document.primitives.some((primitive) => primitive.id === anchor.pointId && primitive.type === "point")
   }
   /**
-   * **过外点那条锚法**（2026-10-16）：要过的点必须真实存在（与 `point` 同一条判据），
+ * 过外点那条锚法：要过的点必须真实存在（与 `point` 同一条判据），
    * `branch` 只能是 0 或 1（一个点向一条曲线最多两条切线，与 `parameter` 那条同一把尺子）。
    */
   if (anchor.kind === "through") {
@@ -187,8 +187,8 @@ export function validateDeletion(document: GeometryDocument, ids: string[]): Pat
 
 export function validatePatch(document: GeometryDocument, operation: DomainOperation): PatchValidationResult {
   /**
-   * 未知操作**先拒**。下面全是逐条 `if (operation.op === "...")` 的检查，没有任何分支覆盖的 op
-   * 会静默通过并返回 valid —— 这正是 Task 0.3 要堵的洞（TypeScript 被绕过时唯一还站得住的防线）。
+ * 未知操作先拒。下面全是逐条 `if (operation.op === "...")` 的检查，没有任何分支覆盖的 op
+ * 会静默通过并返回 valid —— 这正是 Task 0.3 要堵的洞（TypeScript 被绕过时唯一还站得住的防线）。
    */
   if (!isDomainOperation(operation)) {
     const op = (operation as { op?: unknown } | null | undefined)?.op
@@ -514,9 +514,7 @@ export function validatePatch(document: GeometryDocument, operation: DomainOpera
   }
   if (operation.op === "deleteObjects") {
     /**
-     * 批量删除（Task 0.4）：**先整批存在性/锁定检查，再按并集算一次闭包**。
-     *
-     * 顺序无关来自"闭包算一次"：references 只要落在这一批的闭包内就不算阻塞，
+     * 批量删除：先整批存在性/锁定检查，再按并集算一次闭包：顺序无关来自"闭包算一次"：references 只要落在这一批的闭包内就不算阻塞，
      * 于是"点 A 与依赖它的直线"一起删是合法的 —— 逐项删除时这个组合谁先谁后都会失败。
      */
     for (const id of operation.ids) {
@@ -592,17 +590,10 @@ export function validatePatch(document: GeometryDocument, operation: DomainOpera
 }
 
 /**
- * 执行一笔改动，**并在改动之后校验整份文档**（Fix round 1）。
- *
- * ## 为什么必须校验"操作之后"的文档
- *
- * `validatePatch` 只看**那一笔操作**，而有的操作会让整份文档不再合法：实测过的一条是
- * `updatePrimitive` 把立方体的 `size` 改成退化值（`y = 0`）—— `validatePatch` 里根本没有
- * `size` 这一项，于是改动进了 store、界面照常更新，而保存时 `encodeMgeo` 才校验并抛错
- *（那条错误又被 `saveDraft` 吞掉），结果是"画布上是新的、磁盘上还是旧的"。
- *
- * 校验放在这里而不是每个 store 各写一遍：**这是所有写入的唯一入口**（`apply` / `applyBatch` /
- * 草稿 / Agent 提交都走它或它的兄弟 `commitTransaction`），写一次就都覆盖到了。
+ * 执行一笔改动，并在改动之后校验整份文档：`validatePatch` 只看那一笔操作，
+ * 而有的操作会让整份文档不再合法：实测过的一条是`updatePrimitive` 把立方体的 `size` 改成退化值（`y = 0`）——
+ * `validatePatch` 里根本没有`size` 这一项，于是改动进了 store、界面照常更新，而保存时 `encodeMgeo`
+ * 才校验并抛错（那条错误又被 `saveDraft` 吞掉），结果是"画布上是新的、磁盘上还是旧的"。
  */
 export function commitPatch(document: GeometryDocument, operation: DomainOperation) {
   const validation = validatePatch(document, operation)

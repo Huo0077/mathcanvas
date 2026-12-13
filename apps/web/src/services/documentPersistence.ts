@@ -1,33 +1,4 @@
-/**
- * **文档持久化适配器**（Task 1.6：把 `documentService` 接到项目仓储上）。
- *
- * ## 职责与边界
- *
- * 它只做三件事：**恢复**（从仓储读回上次的文档）、**保存**（把文档写进仓储）、
- * **按需重试**。它**不**改文档、不决定何时保存 —— 那是 `App` 的事。
- *
- * ## 为什么"每次改动都写一次"不行（这是本片最重要的判断）
- *
- * `saveDraft` 现在挂在 `[document]` 上，**每次改动都会触发**。如果直接把它接到仓储上：
- * - 仓储每提交一次就 `generation + 1` 并写一份快照 —— 拖一下点会留下几百个 generation；
- * - `replace_epoch` 每次都会推进 generation，于是**刚拿到的句柄立刻过期**，
- *   下一次保存必然 `stale_head`；
- * - 撤销栈是**内存里**的（100 步上限），仓储的历史本该是"比内存更久"的那一层，
- *   被高频写入冲成几百份之后它就完全没有价值了。
- *
- * 所以这个适配器**按"同一份文档内容"幂等**：内容没变就直接返回上一次的回执，
- * 一次 IPC 都不发。仓储那边本来也有 `Unchanged` 分支；这里**在前面再挡一次**，
- * 是为了省掉那次 IPC 与那次事务 —— 高频路径上的往返本身也是成本。
- *
- * ## 两种保存时机是**不同**的操作，不能共用一个回调
- *
- * - **自动保存**：内容变了就写（防丢），失败**必须重试**。
- * - **导入 / 打开文件**：换的是"这一世"（epoch 变），在途的旧保存必须被作废 ——
- *   否则用户刚打开的文档会被上一次编辑的自动保存覆盖掉。
- *
- * 第一版把两者合成一个 `save`，于是"打开文件之后旧内容又冒出来"这条路径没有任何东西挡得住。
- * 现在分成 `save`（内容变了）与 `reset`（换了一世）。
- */
+/** 文档持久化适配器：它只做三件事：恢复（从仓储读回上次的文档）、保存（把文档写进仓储）、按需重试。 */
 
 import { createEmptyDocument, type Workspace, type GeometryDocument } from "@draw/dsl"
 import { contentFingerprint, type DocumentHandle } from "@draw/scene-graph"
@@ -66,16 +37,7 @@ export interface PersistenceDependencies {
   projectId: string
   /** 恢复失败时用的空文档（由 `@draw/dsl` 造，避免这里依赖它的内部形状）。 */
   emptyDocument(): GeometryDocument
-  /**
-   * **这一世真正会用的那个 `documentId`**（2026-09-22 修 / 外部审查 X1）。
-   *
-   * 恢复必须用它去探测仓储。原先这里没有这一项，`restore()` 拿 `emptyDocument()`
-   * **刚生成的新随机 id** 去 `readHead` —— 而 Rust 侧按 `(project_id, document_id)` 过滤，
-   * 于是**每次启动都必然 `not_found`**：`create` 一路插一行新的空文档，
-   * 仓储里那份真正的内容永远读不回来（设计里"仓储才是真源"这句话因此是空的），
-   * 且每次启动多一条垃圾行。同一个根因还有个用户可见后果：重启后除"上次活动"以外的
-   * 工作区拿到新文档 id，而 `list_conversations` 按 document 过滤 ⇒ **会话侧栏是空的**。
-   */
+  /** 这一世真正会用的那个 `documentId`：恢复必须用它去探测仓储。 */
   documentId(): string
   now?(): number
 }

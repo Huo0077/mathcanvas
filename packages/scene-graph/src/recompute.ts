@@ -9,17 +9,9 @@ import { getAffectedPrimitiveIds, topologicalRecomputeOrder } from "./graph"
 import { ownerOfTopology } from "./solidGeometry"
 
 /**
- * **重算主族**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * `recomputeDerivedObjects` 是"改了一处之后，把该跟着变的对象按拓扑序重算一遍"的唯一入口；它内部有
- * 两个**嵌套**函数：`pickSolution`（多解里挑离 hint 最近的解，吸引域语义）与 `recomputePrimitive`
- *（单个对象的重算分发）。**嵌套是刻意的** —— 它们要闭包持有 `primitiveMap` 与 `parameters`，
- * 每算完一个对象就就地更新，好让下游读到刚算出来的上游值，而不是本趟开始前的快照。
- * 搬动因此**逐行原样、且只导出外层那一个**：给嵌套函数加 `export` 在语法上非法
- *（前一轮踩过 `TS1184: Modifiers cannot appear here`）。
- *
- * 两条口径随代码搬走：**按拓扑序遍历**（顺序错了下游会拿到上一轮的中间值）；
- * **重算幂等**（同一份文档反复重算得到同一份结果，`recomputeConsistency.test.ts` 钉住）。
+ * 重算主族：`recomputeDerivedObjects` 是"改了一处之后，把该跟着变的对象按拓扑序重算一遍"的唯一入口；
+ * 它内部有两个嵌套函数：`pickSolution`（多解里挑离 hint 最近的解，吸引域语义）与
+ * `recomputePrimitive`（单个对象的重算分发）。
  */
 
 export function recomputeDerivedObjects(document: GeometryDocument, changedIds?: string[]): GeometryDocument {

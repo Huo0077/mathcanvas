@@ -32,7 +32,7 @@ function sampledSegments(primitive: Extract<PrimitiveSpec, { type: "parabola" | 
   try {
     if (primitive.type === "parabola") return [sampleParabola(primitive, [WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX], 128)]
     if (primitive.type === "hyperbola") {
-      // 参数扫的是**实轴那条坐标**：`axis: "y"` 时递 x 范围会画出错误的区域（2026-10-12）。
+      // 参数扫的是实轴那条坐标：`axis: "y"` 时递 x 范围会画出错误的区域。
       return sampleHyperbolaBranches(primitive, hyperbolaDomain(WORLD_BOUNDS, primitive), 128)
     }
     if (primitive.type === "derivative") return [primitive.points]

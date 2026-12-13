@@ -3,17 +3,8 @@ import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { contentFingerprint } from "./transactions"
 
 /**
- * **作用域来源上下文**（Task 0.6，设计规格 §6）。
- *
- * 存在的理由是一个真实缺陷：投影结果只带 `sourceId`，不带 `documentId`，
- * 于是 CAD 布局文档与几何文档里一旦出现同名 id，就没有任何办法说清"这个点来自哪一份文档"。
- * 显示、选择、工程标注、诊断与导出**必须解析同一个来源**，而不是各查各的文档。
- *
- * 三条纪律：
- * 1. 引用**必须带 `documentId`** —— 名称不是 ID；
- * 2. 句柄带**内容哈希**：文档在拿到句柄之后被改过，来源就判为 `stale_source`，
- *    **绝不静默回退**到"当前文档"（静默回退会让用户看到一个不是他要的模型）；
- * 3. 不在上下文里的文档直接 `document_not_in_context`。
+ * 作用域来源上下文：存在的理由是一个真实缺陷：投影结果只带 `sourceId`，不带 `documentId`，于是 CAD
+ * 布局文档与几何文档里一旦出现同名 id，就没有任何办法说清"这个点来自哪一份文档"。
  */
 
 /** 与 `@draw/agent-core` 的同名类型保持一致：Agent 侧引用它，UI 侧产出它。 */

@@ -1,23 +1,6 @@
 /**
- * **立体几何的"截面与宿主绑定"命令**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 七条命令：建截面（`addSection`）、绕实体中心转截面（`rotateSelectedSection` + 内部的
- * `sectionPivotFor`）、空间面 / 圆轨道的相对旋转（`rotateSelected3`）、"以面为剖切面"
- * （`applySectionFace`）、把空间点绑到宿主 / 解绑（`bindPointToHost`）、改宿主参数
- * （`setPointHostParameter`）、把截面物化成独立图元（`materializeSelectedSection`）。
- *
- * ## 为什么是它们
- *
- * 依赖面是**七项**、而且都是"当次渲染就能拿到"的值与 setter：文档、选中的图元与 id、
- * `apply`、三个 setter。与 `App` 里真正纠缠在一起的那些状态（创建步骤、CAD 命令模式、
- * 图层提示、Agent 运行）无关 —— 所以这是**本身就干净**的缝，不是硬掰出来的。
- *
- * ## 两条写在这里的不变式
- *
- * 1. **剖切面绕实体中心转**，不是绕平面自身垂足：后者会把刀口推出实体
- *    （实测平面到原点距离从 1.5 掉到 0.15），而学生要的"把刀口摆斜"是绕着图形转。
- * 2. **绑定的一刻先反投影一次**（取点当前坐标在宿主上的最近参数）：所以"绑上去"这一步
- *    点不会跳，之后的移动完全由参数决定 —— 参数是唯一真值。
+ * 立体几何的"截面与宿主绑定"命令：七条命令：建截面（`addSection`）、绕实体中心转截面（`rotateSelectedSection`
+ * + 内部的`sectionPivotFor`）、空间面 / 圆轨道的相对旋转（`rotateSelected3`）、"以面为剖切面"（`applySectionFace`）、把空间点绑到宿主 / 解绑（`bindPointToHost`）、改宿主参数（`setPointHostParameter`）、把截面物化成独立图元（`materializeSelectedSection`）。
  */
 
 import type { GeometryDocument, PrimitiveSpec, Vector3 } from "@draw/dsl"

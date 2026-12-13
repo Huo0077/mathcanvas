@@ -1,32 +1,7 @@
 import type { VerificationCheck, VerificationReport } from "../contracts"
 import { parseVerificationReport } from "../toolContracts"
 
-/**
- * **"什么算做完了"** —— 一次运行的验收条件，以及把它们跑成一份报告。
- *
- * ## 为什么需要它（Phase 3 接线缺的那一半）
- *
- * `verification/taskVerification.ts` 能对着一份文档跑检查，`verification/completionGate.ts`
- * 能判一份报告算不算证据 —— 但**中间少了一样东西**：`draft.verify` 那类工具与
- * Task 3.1 的 `TaskSpec` 承诺的"这个任务要满足哪几条"从来没有形状。
- * 于是"验证"这件事在运行期无从而起：没有人说得清该检查什么。
- *
- * ## 为什么验收条件是**判别联合**而不是字符串 + 可选字段
- *
- * 评测夹具里用的是 `{ type: string; target?: string; expected?: string | number | boolean }`
- * （见 `apps/web/src/agent/fixtures/agentTaskFixtures.ts`）。那套形状适合夹具
- * —— 它要能被非 TypeScript 的读者直接写出来 —— 但对运行期不够：
- * 字符串 `type` 拼错时**没有编译错误**，只会静默地什么都不检查。
- *
- * 所以运行期用判别联合：漏一个字段、拼错一个 `kind`，`tsc` 直接拦下。
- * 两者刻意不合并，理由与上面那段是同一件事。
- *
- * ## 判据：空条件是**失败**，不是"没有条件"
- *
- * `acceptance: []` 必须产出 `not_supported` 报告（→ 门禁不放行）。
- * "这个任务没有任何验收条件"与"这个任务验过了"是两件事，
- * 而把前者当后者正是"模型说完成了就算完成"的另一种写法。
- */
+/** "什么算做完了" —— 一次运行的验收条件，以及把它们跑成一份报告。 */
 
 export type AcceptanceCheck =
   /** 文档里必须有一个这个类型的对象。 */

@@ -1,36 +1,6 @@
 import type { SafeRetry } from "./contracts"
 
-/**
- * **有界恢复**（Task 2.3 Step 4/5）。
- *
- * 计划原文：`RecoveryController.decide(error, state): RetryDecision`
- * 返回 retry/refresh/revise/stop **with a reason and budget cost**；
- * "Retry only transport 429/5xx/connectivity within the shared budget;
- * never retry auth, geometry, permission, or contradictory-fact failures automatically."
- *
- * ## 这份文件就是一条策略表，而不是一堆散落的 `if`
- *
- * 为什么值得单独成模块：**"要不要再试一次"是花钱的决定**（每次尝试都吃网络与生成预算，
- * 而且用户要等）。散在各处的重试判断迟早会出现"认证失败也重试三次"或
- * "几何求解失败被当成网络抖动"，而这两种错误的代价完全不同：
- * 前者是白等，后者是**让模型再写一遍注定失败的几何**。
- *
- * ## 四类错误的处置，各有理由
- *
- * | 类别 | 处置 | 理由 |
- * | --- | --- | --- |
- * | `auth` / `permission` | **停** | 凭据或权限不对，重试一百次也一样；应当让用户去修配置 |
- * | `transport`（429 / 5xx / 连接中断） | **重试同一请求** | 唯一确定"再试可能就好"的一类 |
- * | `malformed_stream`（流中断 / 半个 JSON） | **刷新上下文后重试** | 模型与工具状态可能已经不同步，原样重发容易得到同样的半截输出 |
- * | `schema` | **一次可见修复，之后停** | 第二次修复等于把同一句话再问一遍；给用户看路径错误比继续烧预算有用 |
- * | `geometry` / `contradictory_fact` / `permission` | **停** | 计划点名不许自动重试：几何失败要改的是计划，不是重试次数 |
- *
- * ## 预算与状态
- *
- * 每次重试都带 `budgetCost`（默认 1 次网络 + 1 次生成），调用方据此扣预算；
- * 预算不够时**不加尝试地停**（`budget_exhausted`）—— 由调用方在扣减前询问，
- * 而不是先扣再发现不够（`budget.ts` 的同一条纪律）。
- */
+/** 有界恢复：计划原文：`RecoveryController. */
 
 export type RecoveryErrorClass =
   | "transport"

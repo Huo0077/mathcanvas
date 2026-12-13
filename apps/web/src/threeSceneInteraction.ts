@@ -36,23 +36,7 @@ function canStartDragSession(primitive: PrimitiveSpec | undefined, points: Map<s
   return isFreeDraggable3(primitive, points, generated)
 }
 
-/**
- * **指针交互**（从 `threeSceneEffect.ts` 里按阶段切出来的第五块，评审方案 2）：按下 / 移动 / 抬起、
- * 自由拖动与旋转环 / 轨道半径手柄的拖拽会话、以及"指针在哪个对象上"的拾取判定。
- *
- * ## 依赖面为什么这么宽
- *
- * 它是"用户的手"这一层：几乎每一步都要读某个 ref 或场景对象。属于运行时依赖的那些用
- * `ThreeSceneEffectDeps["x"]` 取类型（**只有一处定义**）；属于本效应的那些（场景 / 相机 / 渲染器 /
- * 几只索引 / 几个小函数）在这里写清签名 —— 它们都定义在工厂调用之前，所以传进来是安全的。
- *
- * ## 三条写在这里的口径
- *
- * 1. **拖动期间不提交文档**：只改画面，抬手才回调一次（`dragEndRef` / `rotateEndRef` /
- *    `trackRadiusEndRef` 都是"抬手报一次"）—— 这样一次拖动就是一步撤销。
- * 2. **完整依赖预览**：临时文档复用正式几何计算，渲染时只重建签名变化的对象。
- * 3. **拾取按"模板子元素 → 模板实体"归属**（`topologyOwners`）：点到的是子元素，选中的是实体。
- */
+/** 指针交互：按下 / 移动 / 抬起、自由拖动与旋转环 / 轨道半径手柄的拖拽会话、以及"指针在哪个对象上"的拾取判定。 */
 
 export interface ThreeSceneInteractionDeps {
   cameraStateRef: ThreeSceneEffectDeps["cameraStateRef"]
@@ -503,14 +487,7 @@ function buildHostPointGraph(pointId: string, host: Host3, primitive: PrimitiveS
         const world = dragDeltaFor(session, point)
         if (world) {
           if (session.hostConstraint) {
-            /**
-             * 绑定点：把指针在世界平面上的落点**投影回宿主参数域**，再由参数算出坐标。
-             * 每帧只重建这个点与它的下游对象（不整场重建、不进撤销历史），抬手才提交参数。
-             *
-             * 坐标这一步走 **Reactive DAG**（Reactive DAG 切片 Task 4）：宿主几何是来源节点、
-             * u/v/w 是三个参数节点、"点"是约束节点。求一次闭包就拿到坐标与夹取标记，
-             * 并且**同时**得到诊断（宿主解析不出来时不再是"悄悄不动"）。
-             */
+            /** 绑定点：把指针在世界平面上的落点投影回宿主参数域，再由参数算出坐标。每帧只重建这个点与它的下游对象（不整场重建、不进撤销历史），抬手才提交参数。 */
             if (!pointerState.moved) return
             const offset = session.orbitGrabOffset
             let parameter: Host3Parameter | null = null

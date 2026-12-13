@@ -100,12 +100,7 @@ export function candidateSolid(plan: PlanEnvelope, candidate: GeometryDocument, 
     if (general !== null) return general
   }
   if (isNeutral || plan.actions.some((action) => action.actionId === "solid.create_sphere")) {
-    /**
-     * **球**（2026-10-20）：图元只有 `radius`，三个常用度量（半径 / 表面积 / 体积）都是它的函数。
-     * 与别处同一条纪律：候选图里**恰好一条**新画的球才算数。
-     *
-     * 2026-11-01：把 `center` 一并交出去 —— 题面明写球心时，半径对、位置错了仍然是另一只球。
-     */
+    /** 球：图元只有 `radius`，三个常用度量（半径 / 表面积 / 体积）都是它的函数。与别处同一条纪律：候选图里恰好一条新画的球才算数。 */
     const priorSphereIds = new Set(base?.primitives.map((primitive) => primitive.id) ?? [])
     const spheres = candidate.primitives.filter((primitive) => primitive.type === "sphere" && !priorSphereIds.has(primitive.id))
     if (spheres.length === 1) {
@@ -119,7 +114,7 @@ export function candidateSolid(plan: PlanEnvelope, candidate: GeometryDocument, 
   if (!isNeutral && !plan.actions.some((action) => action.actionId === "solid.create_template")) return null
   const priorIds = new Set(base?.primitives.map((primitive) => primitive.id) ?? [])
   /**
-   * **长方体先认**（2026-10-20）：`cube` 图元带 `size`（三条棱），而外接球 / 内切球半径就是
+ * 长方体先认：`cube` 图元带 `size`（三条棱），而外接球 / 内切球半径就是
    * 它的函数。与圆锥 / 圆柱同一个"恰好一条新画的"纪律。
    */
   const cubes = candidate.primitives.filter((primitive) => primitive.type === "cube" && !priorIds.has(primitive.id))
@@ -189,13 +184,7 @@ export function measureSolid(solid: FigureSolid, metric: NonNullable<DiagramObli
     }
   }
   if (solid.shape === "pyramid") {
-    /**
-     * **正 N 棱锥的两个派生球**（2026-10-20）—— 都是底环 + 锥顶的函数：
-     * - **外接球**：球心在轴上 ⇒ `R = (h² + R_base²) / (2h)`，`R_base = a / (2·sin(π/n))`；
-     * - **内切球**：`3V / S`，`V = ⅓·S_base·h`、`S = S_base + n·(½·a·斜高)`。
-     *   `3V/S` 是"存在内切球"时的**必要条件**（`V = ⅓·r·S`）—— 球心是否真的到每个面等距，
-     *   今天不验（那是下一步）。
-     */
+    /** 正 N 棱锥的两个派生球—— 都是底环 + 锥顶的函数。 */
     const baseCircumradius = solid.baseEdge / (2 * Math.sin(Math.PI / solid.sides))
     if (metric === "circumradius") {
       return solid.height > 0 ? (solid.height * solid.height + baseCircumradius * baseCircumradius) / (2 * solid.height) : null
@@ -294,15 +283,7 @@ function candidatePyramid(candidate: GeometryDocument, base?: GeometryDocument):
 
 const euclid = (a: Vector3, b: Vector3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
-/**
- * **棱柱：从最终 `polyhedron3` 的构造描述量底面边长与垂直高**（2026-11-01）。
- *
- * 为什么要看构造描述而不是动作参数：`DraftStore.stage` 与编译器都以最终候选图为准，
- * 而候选图里的 `polyhedron3.construction` 是物化后的真源。底面边长取底环相邻边的长度；
- * 高度取 `vector` 在**底面单位法向**上的投影 —— 侧棱 `|vector|` 是另一件事。
- *
- * 底面不是正多边形时 `baseEdge = null`（“底面边长”没有唯一数），但高度仍然量得出来。
- */
+/** 棱柱：从最终 `polyhedron3` 的构造描述量底面边长与垂直高。 */
 function candidatePrism(candidate: GeometryDocument, base?: GeometryDocument): FigureSolid | null {
   const priorIds = new Set(base?.primitives.map((primitive) => primitive.id) ?? [])
   const solids = candidate.primitives.filter((primitive) => primitive.type === "polyhedron3" && !priorIds.has(primitive.id))
@@ -401,15 +382,8 @@ export function distanceToAltitudeLine(point: Vector3, vertex: Vector3, sideA: V
 }
 
 /**
- * **一般多面体：从网格算体积、表面积、外接球**（2026-10-20，"派生球"的通用路径）。
- *
- * 三条都只依赖**顶点 + 面环**（`polyhedron3` 的 `vertexIds` / `faceIds`），所以它对**任意**
- * 闭合多面体都成立，不要求形状正规：
- *
- * - **体积**：散度定理 `V = |Σ a·(b × c)| / 6`（对每个三角面片，原点任取）；
- * - **表面积**：`Σ` 三角面片面积（叉积模长的一半）；
- * - **外接球**：解"到所有顶点等距"的最小二乘（4 个未知量 `c` 与 `k = R² − |c|²`），
- *   并**把残差一起交出来** —— 顶点根本不在一个球面上时，最小二乘照样能凑出一个 `R`。
+ * 一般多面体：从网格算体积、表面积、外接球：三条都只依赖顶点 + 面环（`polyhedron3` 的 `vertexIds` /
+ * `faceIds`），所以它对任意闭合多面体都成立，不要求形状正规。
  */
 function candidatePolyhedron(candidate: GeometryDocument, base?: GeometryDocument): FigureSolid | null {
   const priorIds = new Set(base?.primitives.map((primitive) => primitive.id) ?? [])
@@ -453,16 +427,7 @@ function candidatePolyhedron(candidate: GeometryDocument, base?: GeometryDocumen
   return { shape: "polyhedron", vertices: points, volume, surfaceArea, circumsphere: fitCircumsphere(points), insphere: fitInsphere(points, rings) }
 }
 
-/**
- * **内切球：解"到每个面都相切"的球心**（2026-10-20）。
- *
- * 每个面写成单位法向 `nᵢ` 与偏移 `dᵢ`（`nᵢ·x = dᵢ`）。球心 `c`、半径 `r` 满足
- * `nᵢ·c + r = dᵢ` —— **四个未知量的线性方程组**，最小二乘即可。**残差**
- * `max |nᵢ·c + r − dᵢ|` 就是"这些面是不是都与这个球相切"，`0` 才叫真的内切球。
- *
- * **法向朝外怎么定**：用多面体自己的**质心**当内点（凸多面体成立）—— 质心在某面的
- * "正侧"就把那条法向翻过来。不定这一步，全反的法向会让 `r` 变成负数。
- */
+/** 内切球：解"到每个面都相切"的球心：每个面写成单位法向 `nᵢ` 与偏移 `dᵢ`（`nᵢ·x = dᵢ`）。 */
 function fitInsphere(points: readonly Vector3[], rings: readonly Vector3[][]): { radius: number; residual: number } | null {
   if (rings.length < 4) return null
   const centroid = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length, z: sum.z + point.z / points.length }), { x: 0, y: 0, z: 0 })

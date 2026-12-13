@@ -2,30 +2,7 @@ import { canonicalPointName } from "@draw/geometry-kernel"
 import type { DiagramSourceSpan } from "./diagramObligations"
 import type { ObligationIR } from "./obligationIR"
 
-/**
- * **来源可追溯的四族图形意图**（Task 6，2026-10-12）。
- *
- * ## 这一层回答什么、不回答什么
- *
- * 它把"这道题要画什么"写成一份**不含坐标**的结构：有哪些命名对象、有哪些条件、
- * 条件是**从原话的哪一段**读出来的。**坐标不在里面** —— 计划 Global Constraints 写着
- * "坐标由构造器决定"，而构造（Task 7 的物化、Task 10 的派生点、Task 12 的反求折角）
- * 各有各的算法与各自的失败分类。把坐标塞进意图层，等于让"意图"替构造器做决定。
- *
- * ## 为什么可追溯性写成 `span` 而不是一句话
- *
- * `claimEvidence.ts` 已经写明本仓对"可追溯"的唯一**可被程序核验**的形式：
- * `sourceText` 必须等于 `prompt.slice(start, end)`。所以这里复用既有的
- * [`DiagramSourceSpan`](./diagramObligations.ts)（**不手抄第三套**），
- * 并由 `figureIntent.test.ts` 逐条按 `prompt.slice` 断言。
- *
- * ## 为什么 `family` 是**传入**而不是推断出来的
- *
- * 族（三角形 / 圆锥 / 函数 / 立体）不能从条件清单里诚实推出来：
- * 同一组"两边一角"在平面三角与立体底面里都成立，而"非标准曲线"硬塞进圆锥曲线是本仓
- * 明令禁止的（计划 Global Constraints）。族由**认得出形状从句的那一层**给出
- *（`planCompiler` 的 `specForPrompt` / 本地规划器的意图），这一层只忠实记录它。
- */
+/** 来源可追溯的四族图形意图：它把"这道题要画什么"写成一份不含坐标的结构：有哪些命名对象、有哪些条件、条件是从原话的哪一段读出来的。 */
 
 /** 意图结构的版本。加字段就要加版本 —— 下游据此决定读不读得懂。 */
 export const FIGURE_INTENT_VERSION = 1 as const
@@ -34,12 +11,8 @@ export const FIGURE_FAMILIES = ["triangle", "conic", "function", "solid"] as con
 export type FigureFamily = (typeof FIGURE_FAMILIES)[number]
 
 /**
- * **命名对象**。类型必须能容纳不同拓扑 —— 一组没有语义的顶点列表不行：
- * "四边形 ABCD"是**开放的面**，"立方体"是**闭合实体**，两者的物化与删除语义完全不同
- *（2026-10-10 用户现场：用散点拼实体 ⇒ 文档里没有实体本身，删除与读数都失去依据）。
- *
- * **这一层只填得出来的那一类**：Task 6 只到点名（`point`）。其余几支是给
- * Task 7 的物化留的位置 —— 现在没有任何代码会产出它们，所以也不会有"看着像有、其实是编的"的风险。
+ * 命名对象。类型必须能容纳不同拓扑 —— 一组没有语义的顶点列表不行："四边形 ABCD"是开放的面，"立方体"是闭合实体，
+ * 两者的物化与删除语义完全不同。
  */
 export type NamedObject =
   | { kind: "point"; name: string }
@@ -81,12 +54,8 @@ export interface FigureRelation {
 export type FigureTransformation = {
   kind: "fold"
   /**
-   * **运动类型**（T4.3，2026-10-24）。
-   *
-   * `fold` 与 `rotate` 共用同一套旋转机制（绕一条边把一张面转一个角度），但语义不同：
-   * "翻折/折叠"默认是**沿折痕翻到另一侧**，"绕边旋转到"则是明确的旋转并且目标面给了名字。
-   * 保留区别是为了让构造器能按语义选分支，而不是把所有绕边运动都当成翻折。
-   * 缺省 = `fold`（旧条目与调用方不需要改）。
+   * 运动类型：`fold` 与 `rotate` 共用同一套旋转机制（绕一条边把一张面转一个角度），但语义不同："翻折/折叠"默认是沿折痕翻到另一侧，
+   * "绕边旋转到"则是明确的旋转并且目标面给了名字。
    */
   motion?: "fold" | "rotate"
   face: string
@@ -141,29 +110,13 @@ function locate(prompt: string, sourceText: string): DiagramSourceSpan | null {
  * - 不推断族与拓扑（见文件头）。
  */
 /**
- * **读出"沿折痕翻折"这句话**（Task 13，2026-10-12）。
- *
- * 在此之前 `FigureTransformation` 只是个**类型**：`buildFigureIntent` 只把调用方给的
- * `input.transformations` 原样带过，**没有任何东西去读题面里那句"翻折"** —— 于是
- * "题面说的是折"这件事在机器里没有形状，下游（例如"折不折得起来"的判据）也就无从下手。
- *
- * 收三种实测过的写法（用户原句 / 计划摘要里的简写 / **卷面最常见的 `△`**）：
- * - `将三角形AEF沿EF翻折至三角形PEF`
- * - `AEF 沿 EF 翻至 PEF`
- * - **`将 △AEF 沿 EF 翻折至 △PEF`**（2026-10-15 用户现场 —— 用户原话用的就是 `△`，
- *   而这儿原先只认"三角形"与裸名 ⇒ **读不出** ⇒ 下游那条"按题面补折"的救援整条落空）
- *
- * 判据：折痕那两个名字**必须同时出现在折前与折后**（那是"这两点不动"的定义），
- * `apex` / `apexAs` 就是各自剩下的那一个。任何一处对不上就**不产出**这条变换 ——
- * 宁可说"没读懂"，也不产出一条半对的。
+ * 读出"沿折痕翻折"这句话：在此之前 `FigureTransformation` 只是个类型：`buildFigureIntent`
+ * 只把调用方给的`input.
  */
 export function readFoldTransformations(prompt: string): FigureTransformation[] {
   /**
-   * ## 点名语法（T4.1，2026-10-24）
-   *
-   * 旧实现用 `[A-Z]{3}` 当代名：它认不出 `△A′BC`（卷面最常见的"折后点"写法）、
-   * 也认不出 `A₁` 这类下标。现在先把一段**字母串**抓下来，再按点名切成一个个名字：
-   * 一个大写字母 + 任意个撇号 / 下标。`[A-Z]{3}` 从此不再是点名的定义。
+   * 旧实现用 `[A-Z]{3}` 当代名：它认不出 `△A′BC`（卷面最常见的"折后点"写法）、也认不出 `A₁` 这类下标。
+   * 现在先把一段字母串抓下来，再按点名切成一个个名字：一个大写字母 + 任意个撇号 / 下标。
    */
   const RUN = "[A-Z][A-Z′'’ʼ₀₁₂₃₄₅₆₇₈₉]*"
   const TRIANGLE = "(?:三角形|△|Δ)?"

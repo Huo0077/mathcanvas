@@ -1,25 +1,6 @@
 import type { RunPhase } from "./runState"
 
-/**
- * **运行遥测与脱敏**（Task 2.6）。
- *
- * 计划点名的三条：
- * - 事件要带全 run / conversation / prompt / request / attempt / tool / draft / consent / commit 这些标识，
- *   外加阶段、状态、耗时、用量、版本与**已脱敏**的诊断；
- * - `redactDiagnostic(value, knownSecrets)` 去掉 Authorization、密钥值、代理口令与查询串里的秘密；
- * - `appendRunEvent` 是**只追加**且**按事件 id 幂等**的，并且**绝不存原始模型推理或图像字节**。
- *
- * ## 为什么脱敏要在这个包里、而不是在写日志的地方
- *
- * 日志点会越来越多（协调器、代理、宿主桥……），每个点各写一遍脱敏必然漏 ——
- * 而漏一次的后果是**密钥进了磁盘**。所以规则只有一份，而且它**默认拒绝**：
- * 任何看起来像长随机串的东西都被替换，而不是等一份清单来告诉它"这个才是密钥"。
- *
- * ## 为什么"绝不存推理与图像"要做成结构检查
- *
- * `appendRunEvent` 会在写入前**看一眼**事件里有没有 `reasoning` / `imageBytes` 这类字段并**拒绝**。
- * 这比"记得不要传"可靠：将来有人顺手把整条 provider 响应塞进诊断，这里会当场拦下。
- */
+/** 运行遥测与脱敏。 */
 
 /** 计划点名的九类标识。全部必填（`null` 表示"这一刻还不知道"）。 */
 export interface RunTelemetryIds {

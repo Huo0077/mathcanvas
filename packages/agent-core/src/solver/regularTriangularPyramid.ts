@@ -1,5 +1,5 @@
 /**
- * **正三棱锥的解析坐标**（2026-10-19，P1-1）：底面正三角形边长 a，侧棱长 l。
+ * 正三棱锥的解析坐标：底面正三角形边长 a，侧棱长 l。
  * 顶点在底面中心正上方，h² = l² − a²/3。非法输入返回 `null`。
  */
 export interface RegularTriangularPyramidPoint {

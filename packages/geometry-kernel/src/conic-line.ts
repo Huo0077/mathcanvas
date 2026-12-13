@@ -1,35 +1,6 @@
 import type { CirclePrimitive, Coordinate, EllipsePrimitive, HyperbolaPrimitive, ParabolaPrimitive } from "@draw/dsl"
 
-/**
- * **代数**直线 ∩ 圆锥曲线（Task 14）。
- *
- * ## 为什么要有这一层
- *
- * 仓里已有的 `intersectSampledPrimitives`（`curve-intersections.ts`）把曲线离散成折线、再求线段交点，
- * 它的返回只有 `none / point / points / degenerate` —— **永远给不出"相切"**：相切与"两个极近的交点"
- * 在采样下区分不开，交点数还取决于弦端点有没有跨过曲线，与**重数**无关。
- * 计划对 Task 14 的原文要求是：「切触用**代数重根**或**可验证切向条件**，不用画面采样宣称恰有 n 个交点」。
- *
- * ## 口径
- *
- * 一元二次 `αt² + βt + γ = 0` 的判别式给出重数，**不猜**：
- *
- * | 情形 | 判定 | 返回 |
- * | --- | --- | --- |
- * | `α = 0, β ≠ 0` | 直线与对称轴平行（抛物线那一支） | `single` —— 恰好**一个**有限交点 |
- * | `Δ < 0` | 无实根 | `none` |
- * | `Δ ≈ 0` | 重根 | `tangent` |
- * | `Δ > 0` | 两个不同实根 | `secant` |
- *
- * `single` 与 `tangent` **必须分开**：前者是"另一个交点在无穷远"，后者是"重根"。
- * 把它们并成一个词，"恰好一个交点"这句话就会在两种完全不同的几何之间来回漂。
- *
- * ## 残差是读数，不是判据
- *
- * 每个分支都带两样可核的量：`residual`（报告的点离曲线的距离估计，长度量纲）与
- * `tangency`（`|∇Q·d| / (|∇Q|·|d|)`，无量纲，0 表示切线与梯度垂直 —— 也就是**真相切**）。
- * 调用方可以只看 `kind`，也可以自己拿这两样复核；**不要**拿本函数自报的残差当"题目已核验"。
- */
+/** 代数直线 ∩ 圆锥曲线：仓里已有的 `intersectSampledPrimitives`（`curve-intersections. */
 
 export type PlanarConic = CirclePrimitive | EllipsePrimitive | HyperbolaPrimitive | ParabolaPrimitive
 
@@ -102,8 +73,8 @@ function buildLocalForm(conic: PlanarConic): LocalForm | null {
   if (conic.type === "hyperbola") {
     if (!(conic.radiusX > 0) || !(conic.radiusY > 0)) return null
     /**
-     * **`axis` 是实轴**（与 `sampleHyperbola` / `hyperbolaConicCoefficients` 同一口径，
-     * 2026-10-12 统一）：`axis: "x"` ⇒ `x²/rx² − y²/ry² = 1`。
+ * `axis` 是实轴（与 `sampleHyperbola` / `hyperbolaConicCoefficients` 同一口径，
+ * 2026-10-12 统一）：`axis: "x"` ⇒ `x²/rx² − y²/ry² = 1`。
      */
     const alongX = conic.axis === "x"
     return {
@@ -172,26 +143,9 @@ function evidenceAt(form: LocalForm, localPoint: Coordinate, direction: Coordina
 }
 
 /**
- * **一点在圆锥曲线上的读数**（施工单①，2026-10-15）。
- *
- * ## 为什么导出它，而不是让核验层自己写一份隐式方程
- *
- * 题面那句 `P 是椭圆上任意一点` 原先**整句消失**（既不进给定、也不进未核验），要把它变成
- * 一条真判据就得问"这一点离曲线多远"—— 而那个算法**已经在本模块里**
- *（`buildLocalForm` → `evaluate` → 残差），只是模块私有。另写一份就是本仓反复付代价的
- * "同一个判断写两遍"：两份一旦分叉，"点在不在曲线上"会有两个答案。
- *
- * ## 口径（下游要按这个用）
- *
- * `residual` 是 `|Q| / max(1, |∇Q|)`（**长度量纲**）—— 它是**一阶**估计，不是精确距离：
- * 在曲线上的点是浮点噪声量级；离曲线远时会**偏小**（`(0, 3)` 对 `x²/9 + y²/4 = 1` 给 0.8333，
- * 而真实距离是 1）。所以拿它当判据时容差按长度给，**不要**把它当"到曲线的精确距离"。
- *
- * `gradient` 是**局部**坐标（轴对齐、顶点/中心为原点）里的梯度，与 `value` 同一个坐标系 ——
- * 世界坐标的旋转变换已经在这一层做掉了，调用方要判"在曲线的哪一侧"时用它。
- *
- * 算不出来的两种情形（曲线参数退化 / 点不是有限数）一律 `null`，**不猜一个数出来**：
- * 调用方据此落"未核验"，而不是落一个看起来很正常的残差。
+ * 一点在圆锥曲线上的读数：题面那句 `P 是椭圆上任意一点` 原先整句消失（既不进给定、也不进未核验），
+ * 要把它变成一条真判据就得问"这一点离曲线多远"—— 而那个算法已经在本模块里（`buildLocalForm` → `evaluate` →
+ * 残差），只是模块私有。
  */
 export interface ConicPointResidual {
   /** 局部隐式形式在这一点上的值 `Q(P)`（量纲随系数，只作读数）。 */

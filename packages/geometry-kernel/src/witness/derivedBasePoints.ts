@@ -1,32 +1,4 @@
-/**
- * **底面内部派生点**（T4，2026-11-05 四题修复）。
- *
- * 见 [修复设计](../../../../docs/superpowers/specs/2026-11-05-solid-geometry-four-cases-design.md) §4.3
- * "棱锥内部垂足"。
- *
- * ## 为什么需要这一层
- *
- * 内核此前的棱锥垂足**必须是底面环上的点名顶点**（`constructPyramidWitness` 的
- * `if (!base.names.includes(foot)) reject(...)`）。Case 3 的题面是
- * `AC 与 BD 相交于点 O，PO ⊥ 平面 ABCD` —— `O` 是**对角线交点**，不是环顶点，
- * 于是整条链在入口就被拒掉。
- *
- * 直接把 `O` 换成 `A`、或把 `O` 塞进底面环（`A-B-O-C-D`）都是**改题面**：
- * 前者让顶点不在题面说的位置，后者给底面加了一个不存在的顶点。
- * 正确的做法是：**底面环仍然只有 A/B/C/D**，`O` 是一条**带来源的派生点**。
- *
- * ## 派生点带什么
- *
- * - `point`：坐标（由底面环自己算出来，不是题面给的）；
- * - `hostEdge` + `parameter`：它落在哪条线段上、参数是多少 —— 落盘时可以变成
- *   `dynamic.create_bound_point`（**绑定点**，不是"位置碰巧正确的自由点"）；
- * - `source`：用户看得懂的来源（"AC 与 BD 的交点"）。
- *
- * ## 拒绝是值不是异常
- *
- * 引用缺失、两条线重合/平行（交点不唯一）、交点落在端点（退化）、
- * 点名与底点重名、四点不共面 —— 全部结构化拒绝，绝不回退到"取 A"或"取自由高度"。
- */
+/** 底面内部派生点：见 [修复设计] §4. */
 
 import { crossVector3, dotVector3, lengthVector3, subtractVector3, type Vector3 } from "../geometry3d"
 import type { DerivedBasePoint } from "./solidShapeSpec"

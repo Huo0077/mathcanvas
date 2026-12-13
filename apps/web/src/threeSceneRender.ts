@@ -16,25 +16,7 @@ import type { CameraState } from "./threeCamera"
 import type { ThreeSceneViewProps } from "./threeScene"
 
 /**
- * **一帧的绘制**（从 `threeSceneEffect.ts` 里按阶段切出来的第三块，评审方案 2）。
- *
- * `render` 做四件事，顺序不能乱：先把点手柄按屏幕尺寸缩放到当前距离、再看缩放有没有跨过容差档位
- *（跨了才让下一次内容同步重算曲线）、摆好网格，然后**把测量标签与点标签投影到屏幕上**（两层 HTML
- * 覆盖层，用 `syncOverlay` 做增量 diff），最后把相机读数写回 DOM 供 e2e 与排查读，最后才真正
- * `renderer.render`。
- *
- * ## 两条写在这里的口径
- *
- * 1. **覆盖层是 DOM，不是 WebGL**：标签用 `project()` 算屏幕坐标后交给 CSS 定位，所以它跟着相机走
- *    却不受渲染分辨率影响。每一步都靠 `syncOverlay` 增量更新（键相同的节点原地复用）。
- * 2. **相机读数写进 `dataset`**：自动取景开关、距离、方位角、仰角都写出去 —— e2e 与排查都读它，
- *    不靠肉眼。
- *
- * ## 依赖里那三个数组是"稳定容器"
- *
- * `measurementVisuals` / `visiblePointLabels` / `objectIndex` 原来由内容同步**重新赋值**
- *（`= []` / `= new Map()`），为了让本模块能长期持有它们，内容同步改成**就地更新**
- *（`.length = 0` + `push` / `.clear()`）。语义不变：两边读的都是"当前这一份"，只是引用不再换。
+ * 一帧的绘制：`render` 做四件事，顺序不能乱：先把点手柄按屏幕尺寸缩放到当前距离、再看缩放有没有跨过容差档位（跨了才让下一次内容同步重算曲线）、摆好网格，然后把测量标签与点标签投影到屏幕上（两层 HTML覆盖层，用 `syncOverlay` 做增量 diff），最后把相机读数写回 DOM 供 e2e 与排查读，最后才真正`renderer.
  */
 
 export interface ThreeSceneRenderDeps {

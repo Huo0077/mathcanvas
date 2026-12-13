@@ -1,32 +1,8 @@
 import type { VerificationCheck, VerificationReport } from "../contracts"
 
 /**
- * **渲染证据契约与本地布局诊断**（Phase 4 / Task 4.1 + Task 4.2 的纯计算部分）。
- *
- * ## 这一层要解决的问题
- *
- * 在这之前，Agent 对"画出来好不好看"**完全没有判据**：它能算出立体有几个顶点、
- * 截面是几边形，但"这个实体被裁掉了没有""两个标签叠在一起了没有"只能靠猜。
- * 于是那几条视觉任务在记分卡里一直是 `not_supported`。
- *
- * 计划的阶段门槛写得很清楚：**"至少有一个纯本地视觉/布局验证路径，不依赖 provider vision
- * 才能发现明显布局错误。"** 换句话说，不能把这一步挂在"模型支持看图"上 ——
- * 那会让"这台环境没有视觉能力"变成"画错了也发现不了"。
- *
- * 所以这一层是**纯算术**：给它一批对象的包围盒与视口尺寸，它回答
- * "谁出界了、谁和谁叠了、画面是不是空的"。它不截图、不碰 DOM、不调模型。
- *
- * ## 三条纪律（逐条有测试）
- *
- * 1. **截图不进长期记忆**。`RenderEvidence` 是**本次运行的 artifact**；
- *    这里刻意不给它任何序列化入口，也没有把它写进会话事实的类型。
- * 2. **没有视觉能力时如实说 `not_supported`**，绝不伪造"我看到了"。
- *    `mode: "structured_only"` 就是这句话的类型化形式。
- * 3. **证据必须绑在某一版草稿上**。`draftVersion` 与 `documentHash` 都是必填，缺了连构造都不该发生 ——
- *    否则"用户确认的是不是他看过的那一份"这个问题会重新变成猜想
- *    （同一条理由见 `draftStore.ts` 的 `previewHash` 与 `workerContracts.ts` 的 `artifact`）。
- *    **Task 16 补上后半句**：绑了还要能**判过期** —— 判据是 `renderEvidenceStaleness`，
- *    它只看内容哈希（见那个函数的注释："改题或撤销后旧图证据 stale"）。
+ * 渲染证据契约与本地布局诊断：在这之前，Agent 对"画出来好不好看"完全没有判据：它能算出立体有几个顶点、截面是几边形，
+ * 但"这个实体被裁掉了没有""两个标签叠在一起了没有"只能靠猜。
  */
 
 /** 屏幕坐标里的一个矩形（像素）。布局判定的基本单位。 */
@@ -102,13 +78,7 @@ export interface RenderEvidence {
     reviewedAt: string
     documentHash: string
   }
-  /**
-   * **被渲染文档的内容哈希**（`canonicalContentHash`，64 位小写十六进制）。**必填**（Task 16）。
-   *
-   * 为什么版本号不够：**改题**与**撤销**都会让版本号往前走，而"这张图是不是现在这一份"
-   * 只有内容哈希答得出来；反过来，暂存了同一份内容（版本变了、内容没变）时，
-   * 拿版本号当判据会把"什么都没改"误报成过期。见 `renderEvidenceStaleness`。
-   */
+  /** 被渲染文档的内容哈希（`canonicalContentHash`，64 位小写十六进制）。必填。 */
   documentHash: string
   viewport: Viewport
   boxes: readonly LayoutBox[]
@@ -291,13 +261,7 @@ export function screenshotForProvider(evidence: RenderEvidence, visionVerified: 
   return { ok: true, screenshot: evidence.screenshot }
 }
 
-/**
- * 证据身份是否完整（Task 4.1：「screenshot artifact 缺少 mime type、runId 或 draftVersion 时拒绝」；
- * Task 16 把**内容哈希**也纳入身份）。
- *
- * 单独成一个函数，是因为这条判据要在**两个**地方用：构造证据时，以及从消息边界收到证据时。
- * 写成两遍必然会漂移，而漂移的后果是"一边接受、一边拒绝"（最难查的一类分叉）。
- */
+/** 证据身份是否完整：单独成一个函数，是因为这条判据要在两个地方用：构造证据时，以及从消息边界收到证据时。 */
 const CONTENT_HASH_PATTERN = /^[0-9a-f]{64}$/
 
 export function evidenceIdentityProblem(evidence: Pick<RenderEvidence, "runId" | "draftId" | "draftVersion" | "documentHash">): string | null {

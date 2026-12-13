@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react"
 import type { AgentTraceEntry } from "../../agentStore"
 
-/**
- * **工具与运行轨迹面板（Gemini 风格思考过程卡片）**
- *
- * 将执行阶段与实时模型推理汇总进一个可流畅展开/收起的「思考过程」面板：
- * - 运行中（`pending`）默认展开并展示实时推理步骤；
- * - 完成后自动折叠为紧凑的「已完成思考」胶囊，按需点开复核；
- * - 「开发者详细视图」保持独立的 `<details>` 且默认关闭（opt-in）。
- */
+/** 工具与运行轨迹面板（Gemini 风格思考过程卡片）：将执行阶段与实时模型推理汇总进一个可流畅展开/收起的「思考过程」面板。 */
 export interface ToolTracePanelProps {
   trace?: AgentTraceEntry[]
   /** 账本导出的原始行（已脱敏）。**默认不展开**。 */

@@ -17,10 +17,8 @@ import { planRequestFor } from "./benchmarkPlanningEval"
 import { createExamRunCase } from "./examRunAdapter"
 
 /**
- * **受闸的四族真题评测跑**（Task 20；2026-10-16，用户选 B：由命令行启动、由系统按下开关）。
- *
- * 当报告路径文件名包含 `higher-math-ds-live` 时，走大学高等数学 10 题真实 DeepSeek `ds_action`
- * 端到端评测（同样经 Rust `provider_run` 安全借用密钥、隔离画布不污染用户会话）。
+ * 受闸的四族真题评测跑：当报告路径文件名包含 `higher-math-ds-live` 时，走大学高等数学 10 题真实 DeepSeek
+ * `ds_action`端到端评测（同样经 Rust `provider_run` 安全借用密钥、隔离画布不污染用户会话）。
  */
 export async function maybeRunExamFromShell(): Promise<boolean> {
   const target = await examRunTarget()

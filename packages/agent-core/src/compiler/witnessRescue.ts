@@ -23,22 +23,7 @@ import {
 } from "./witnessCoordinates"
 import { rescueWithSynthesisedFold, rescueWithSolvedFoldAngle } from "./foldRescues"
 
-/**
- * **离线见证搜索**：题面 → IR → 图形族 → 有界搜索。**不需要模型给的任何坐标。**
- *
- * ## 为什么它必须存在（以及我此前为什么以为它不存在）
- *
- * 第 36 轮我把 N4 的"求解率"记成"**要先回答离线时喂什么给见证层**，属口径决定" —— 理由是
- * "见证搜索只在救援路径里触发，它要先有一份模型给的计划失败才有东西可救"。**那个理由错了**：
- * 救援路径传进去的只有两样东西 —— `first.obligations.ir`（**解析结果**）与
- * `witnessShapeFor(context.prompt)`（**从题面推出来的图形族**）。**两样都不来自模型。**
- * 所以离线跑见证搜索从来就不缺输入，缺的只是"有人把它包成一个入口"。
- *
- * 与第 46 / 47 轮同源：**先问"是不是已经有别的机制在做"，再下"缺能力"的结论。**
- *
- * 返回的 `status` 与 benchmark 见证层的词表**逐字对应**（`verified_instance` /
- * `unverified_instance` / `no_witness`），所以那一层不需要任何新判断。
- */
+/** 离线见证搜索：题面 → IR → 图形族 → 有界搜索。不需要模型给的任何坐标。 */
 export function searchWitnessForPrompt(prompt: string, options: { spatialPointConditions?: boolean } = {}): ReturnType<typeof searchWitness> {
   /**
    * **解析入口与救援路径共用同一个函数**（`parseObligationWithLegacy`），只是开关由调用方给。
@@ -63,12 +48,8 @@ export function rescuedByWitnessSearch(context: PlanCompileContext, first: Compi
   }
 
   /**
-   * **搜索只看这份平面图形能核验的那几条题设**（2026-10-17）。
-   *
-   * 这道题的题面里还有 `AE=2/5 AD`（E/F）与 `PC=4√3`（P）—— 平面图形候选里**没有** E/F/P，
-   * 拿全量题设去搜，候选永远因为“点名缺失”落成 `unverified_instance`，于是一条都救不回来。
-   * 折片那几条由后续的 `rescueWithSolvedFoldAngle` 在**补齐 E/F、解出折角之后**用同一份
-   * 全量题设核验；这里只负责把 A–D 构造对。
+   * 搜索只看这份平面图形能核验的那几条题设：这道题的题面里还有 `AE=2/5 AD`（E/F）与 `PC=4√3`（P）—— 平面图形候选里没有
+   * E/F/P，拿全量题设去搜，候选永远因为“点名缺失”落成 `unverified_instance`，于是一条都救不回来。
    */
   const hostNames = (() => {
     const host = first.plan.actions.find((action) => action.actionId === "solid.create_face" || action.actionId === "solid.create_polyhedron")
@@ -91,18 +72,7 @@ export function rescuedByWitnessSearch(context: PlanCompileContext, first: Compi
 
   const cleanedPlan = materialiseFoldHinges(first.plan)
   let candidatePlan = withWitnessCoordinates(cleanedPlan, found.candidate)
-  /**
-   * **宿主缺席时补一个**（Task 7，2026-10-12）。
-   *
-   * 现场：题面点了 `B`、`C`、`D`，而模型交的计划**根本没有声明那个平面四边形**
-   *（图上只有 `A`、`E`、`F`、`P`）。`withWitnessCoordinates` 要求**恰好一笔宿主动作在场**
-   * 才谈得上替换坐标 —— 于是内核把坐标造出来了也**落不了盘**。
-   *
-   * 三条纪律（判据全在 `figureMaterialisation.ts` 那一层，这里只负责接线）：
-   * - 只有**上一句失败之后**才试（成功时一个字都不动，"只救不抢"）；
-   * - 形状从句认不出、或认出来的**不是平面图形** ⇒ 不补（不猜拓扑）；
-   * - 补出来的那一笔**坐标取内核构造的那一份**，本处一个数字都不算。
-   */
+  /** 宿主缺席时补一个：现场：题面点了 `B`、`C`、`D`，而模型交的计划根本没有声明那个平面四边形（图上只有 `A`、`E`、`F`、`P`）。 */
   if (candidatePlan === null) {
     const withHost = synthesisedHostPlan(cleanedPlan, context.prompt, first.obligations.ir, found.candidate)
     if (withHost !== null) candidatePlan = withWitnessCoordinates(withHost, found.candidate)
@@ -112,8 +82,8 @@ export function rescuedByWitnessSearch(context: PlanCompileContext, first: Compi
   }
 
   /**
-   * **两块拼图在这里接上**（2026-10-17）：见证搜索给的是四边形的坐标，折片的坐标与折角
-   * 还是模型手写的那一份。先把坐标接进折片，再让**现有的**折角反求按题面距离解一次。
+ * 两块拼图在这里接上：见证搜索给的是四边形的坐标，折片的坐标与折角
+ * 还是模型手写的那一份。先把坐标接进折片，再让现有的折角反求按题面距离解一次。
    * 没有这一步，"正确的四边形 + 正确的折角"永远不会同时成立，救援每次都在第二遍核验失败。
    */
   const prepared = moveFoldedPointReferencesAfterFold(cutFoldedCorner(adoptWitnessCoordinatesInFold(candidatePlan, found.candidate, context)))
@@ -164,18 +134,7 @@ export function rescuedByWitnessSearch(context: PlanCompileContext, first: Compi
   }
 }
 
-/**
- * **按题面补一个缺掉的宿主**（Task 7）。返回 `null` 表示"不该补"或"补不了"。
- *
- * 三件事按顺序：
- * 1. **形状从句**（`specForPrompt`）认得出、**且是平面图形** —— 认不出就不猜拓扑；
- * 2. `planFigureMaterialisation` 判"能不能补"（名字唯一、环合法、点名都在题面里、
- *    没有既有宿主抢名字、没有读不懂的题设）；判据全在那一层，这里不重复；
- * 3. `materialisedHostAction` 把判断变成一笔真动作，**坐标取内核构造的那一份**。
- *
- * 别名写死成 `materialised-face`：它是**系统补的**，不是模型起的名字 ——
- * 用一个固定的、看得出来源的别名，账本与面板上就能一眼认出这一笔从哪来。
- */
+/** 按题面补一个缺掉的宿主。返回 `null` 表示"不该补"或"补不了"。 */
 const MATERIALISED_HOST_ALIAS = "materialised-face"
 
 function synthesisedHostPlan(
@@ -213,7 +172,8 @@ function synthesisedHostPlan(
   return { ...plan, actions: [...plan.actions, adapted.action] }
 }
 
-/** 见证搜索这条救援的三种结局（第三种带**为什么没救成**，见 `compilePlan` 的来源标注）。 */type WitnessRescue =
+/** 见证搜索救援结果（未救回时附带原因供来源标注）。 */
+type WitnessRescue =
   | { status: "rescued"; result: PlanCompileResult }
   /** 模型自己的坐标已经通过核验：什么都没发生，也就没有来源可标。 */
   | { status: "not-needed" }

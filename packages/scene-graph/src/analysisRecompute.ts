@@ -2,17 +2,8 @@ import { isSampledPrimitiveType, type Coordinate, type GeometryDocument, type Pr
 import { adaptiveSampleFunctionSegments, arcConstraint, commonTangents, circleConstraint, constraintTangentAt, ellipseConstraint, evaluateParameterExpression, findExtrema, findInflectionPoints, findZeros, functionGraphConstraint, hyperbolaConstraint, lineConstraint, normalFromTangent, numericalDerivative, numericalIntegralWithDiagnostics, numericalSecondDerivative, parabolaConstraint, polylineConstraint, rayConstraint, segmentConstraint, tangentSegment, tangentsFromPoint, type CurveTangent, type PlanarConstraint, type SampledPrimitive } from "@draw/geometry-kernel"
 
 /**
- * **解析类图元的重算**（从 `operations.ts` 拆出，评审方案 2）。
- *
- * 导数 / 切线 / 法线 / 割线 / 积分 / 分析集这六类都是"由一条函数曲线派生出来的"：它们的几何
- * **全部**从来源函数算出来，自己不含独立参数。所以这里只有一件事 —— 按来源函数在它自己的域上
- * 求值，再把结果摊成采样点或参数窗口。
- *
- * 三条口径随代码一起搬过来：
- * 1. **来源名单取自 `@draw/dsl` 的 `SAMPLED_PRIMITIVE_TYPES`**（这里以前抄的是一份会漂移的副本）；
- * 2. **无限切线要截断**（`INFINITE_TANGENT_EXTENT`）：不截断的话，一条竖直切线的端点会落在无穷远，
- *    取景与包围盒都会被它带飞；
- * 3. **动圆半径有下限**（`MIN_DYNAMIC_CIRCLE_RADIUS`）：退化成零半径的圆在后续求交里没有意义。
+ * 解析类图元的重算：导数 / 切线 / 法线 / 割线 / 积分 / 分析集这六类都是"由一条函数曲线派生出来的"：它们的几何全部从来源函数算出来，
+ * 自己不含独立参数。
  */
 
 function isSampledPrimitive(primitive: PrimitiveSpec | undefined): primitive is SampledPrimitive {
@@ -84,16 +75,7 @@ export function recomputeTangent(primitive: Extract<PrimitiveSpec, { type: "tang
 /** 驱动的半径退化成 0 时圆会消失（schema 也要求 radius > 0）；给一个可视的下限而不是拒绝重算。 */
 export const MIN_DYNAMIC_CIRCLE_RADIUS = 1e-3
 
-/**
- * 缺省切线的"无限长"延伸量（世界单位，沿切向两侧各伸这么远）。
- *
- * 用户口径（2026-09-18）："切线长度还要增长一点，**最好是无限长**"。
- * 真写一个无穷大进文档没有意义 —— 导出、检查器、既有代码都按线段读 `a/b` —— 所以用
- * **固定的大长度**表达"无限"：1e4 世界单位远大于任何实际视野（默认 1 格 = 1 世界单位），
- * 画面外那部分由画布的 viewBox 自然裁掉。
- *
- * **刻意不按视口算**：视口一变就改文档，缩放与取景会污染脏状态、撤销历史与"保存过没有"。
- */
+/** 缺省切线的"无限长"延伸量（世界单位，沿切向两侧各伸这么远）。 */
 const INFINITE_TANGENT_EXTENT = 10000
 
 /**
@@ -130,17 +112,10 @@ function extendedTangentEndpoints(point: Coordinate, slope: number, vertical: bo
  */
 
 /**
- * **过曲线外一点求切线**（2026-10-16，Task 15 的边界「外点双切线 / 公切线没有产品动作」）。
- *
- * 判据**不重写**：内核 `tangentsFromPoint` 早就会算这一族（2021 新高考Ⅰ卷 7 题那种
- * "从曲线外一点向指数函数作两条切线"，连"临界一条 / 一条都没有 / 退化"都有结论），
- * 这里只做"锚点 → 那一次调用"的翻译，并把"第几条"翻成**切点参数** ——
- * 于是编译期与重算期走的是**同一个**求解器（一处真源），而重算之后填几何那一段与
- * `parameter` 那条锚法**共用同一段收尾**。
- *
- * **这一档只收函数曲线**：圆 / 圆锥曲线那一侧内核还没有同一个求解器（那需要各自的
- * 代数求解，不是这里能替它编的）—— 如实拒绝，**不假装读过**：拒绝的理由会一路带到
- * 编译诊断与重算诊断上。
+ * 过曲线外一点求切线：判据不重写：内核 `tangentsFromPoint` 早就会算这一族（2021 新高考Ⅰ卷 7
+ * 题那种"从曲线外一点向指数函数作两条切线"，连"临界一条 / 一条都没有 / 退化"都有结论），这里只做"锚点 → 那一次调用"的翻译，
+ * 并把"第几条"翻成切点参数 ——于是编译期与重算期走的是同一个求解器（一处真源），而重算之后填几何那一段与`parameter`
+ * 那条锚法共用同一段收尾。
  */
 export function tangentThroughPoint(
   source: PrimitiveSpec,

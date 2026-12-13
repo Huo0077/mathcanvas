@@ -1,34 +1,6 @@
 import { EXAM_CASES, EXAM_FAMILIES, HELD_OUT_CASES, type ExamCase, type ExamFamily } from "./examSet"
 
-/**
- * **Task 20 的"先冻结"**：在看到任何付费结果**之前**，把四族的样本、阈值与授权额度写死。
- *
- * ## 计划原文（逐字）
- *
- * > "**真实质量验收**：四族 Task 11–16 各有端到端真图后，先离线拆出 plan/schema/构造/核验/
- * > 可读性的失败分布；**在**看到付费结果前冻结每族样本、pass@1/pass@3 与人评/延迟/费用阈值
- * > 并取得用户对请求数及最高费用的授权，方可运行真实 provider。"
- *
- * > **停止条件**：用户未同意请求数和最高费用，**或样本/阈值未预先冻结**，就停在 Task 20。
- *
- * ## 为什么把它写成代码而不是一份文档
- *
- * "阈值是事先定好的"这句话，只有**能证明它与付费观测的顺序**才有意义。文档说不清这件事
- * （谁都能事后改一行），所以冻结做成一个**类型化的常量**：
- *
- * - `frozenOn` 是冻结日期，`paidRuns` 是**冻结时已有的付费观测数** —— 它必须是 `0`，
- *   否则就不是"事先冻结"，而是"看完结果再定线"；
- * - `authorization` 默认 `pending`，而 `assertPaidRunAllowed` 在 `pending` 时**一律拒**：
- *   计划的停止条件由这一个函数承担，不靠谁记得住；
- * - 阈值按**族**给，样本按**题号**（`devCaseIds` / `holdoutCaseIds`）冻结 —— 冻结"8 条"
- *   这种说法挡不住换题（`assertExamSet` 只查来源与泄漏，不查"是不是同一批题"）。
- *
- * ## 已知的边界（如实写在这里）
- *
- * 随仓的真题用例**一条 oracle 都没有**（`verifiedGoldCaseIds` 为空且被钉住）：所以
- * "离线失败分布"只能拆到**能不能规划/编译/核验**这一层，拆不到"答案对不对"那一层。
- * 要判"答案对不对"必须有独立复核过的答案，那是另一件事（不是本任务偷偷造一个金标）。
- */
+/** Task 20 的"先冻结"：在看到任何付费结果之前，把四族的样本、阈值与授权额度写死。*/
 
 /** 一道冻结样本。 */
 export interface FrozenSample {
@@ -91,24 +63,14 @@ export interface FrozenBenchmarkPlan {
   families: readonly FamilyFreeze[]
 }
 
-/**
- * **四族的冻结表**（2026-10-12 冻结，此时付费观测数为 0）。
- *
- * 阈值取得**保守**是有意的：它们是"事先声明的验收线"，跑完再改就是自欺。
- * 四条族线的取值理由写在每一族旁边 —— 一个数字不给理由，下一个人只会照着它改。
- */
+/** 四族的冻结表：阈值取得保守是有意的：它们是"事先声明的验收线"，跑完再改就是自欺。 */
 export const FROZEN_THRESHOLDS: FrozenBenchmarkPlan = {
   frozenOn: "2026-10-12",
   paidRuns: 0,
   trialsPerCase: 3,
   /**
-   * **授权**（2026-10-14 由用户给出，逐字记在这里）。
-   *
-   * 用户原话：「同意 36 请求 / 上限 $12」+ 授权人 `X`。这三样是**冻结表里唯一会被
-   * 用户意图改变的一栏** —— 阈值一个字都没动（跑完再改线就是自欺，见文件头）。
-   *
-   * `maxRequests: 36` 与本次实测的请求清单（12 题 × 3 次独立试验）**恰好相等**：
-   * 多一个请求都会被 `assertPaidRunAllowed` 拒掉。
+   * 用户原话：「同意 36 请求 / 上限 $12」+ 授权人 `X`。这三样是冻结表里唯一会被用户意图改变的一栏 ——
+   * 阈值一个字都没动（跑完再改线就是自欺，见文件头）。
    */
   authorization: { status: "granted", maxRequests: 36, maxCostUsd: 12, grantedBy: "X", grantedOn: "2026-10-14" },
   families: [
@@ -142,12 +104,7 @@ export const FROZEN_THRESHOLDS: FrozenBenchmarkPlan = {
     {
       family: "solid",
       samples: [
-        /**
-         * **实测（2026-10-12）**：`正四棱柱中多条棱上的点构成的空间关系。` 会命中本地规划器的
-         * 棱柱夹具 ⇒ `local-fixture`。它给的是**夹具那只正棱柱**，不是这道题；而这条用例自己的
-         * `requiredFigure` 恰好写着"不能用假定立方体遮蔽原题条件" —— 直接照"离线有回应"记成
-         * "跑通"就会踩中它。同族另两条本地不回应。
-         */
+        /** 实测：`正四棱柱中多条棱上的点构成的空间关系。` 会命中本地规划器的棱柱夹具 ⇒ `local-fixture`。 */
         { caseId: "exam-solid-2023-new-curriculum-i-18", set: "dev", offlineAttemptability: "local-fixture" },
         { caseId: "exam-solid-2025-new-gaokao-ii-17", set: "dev", offlineAttemptability: "provider-required" },
         { caseId: "held-solid-2021-zhejiang-19", set: "holdout", offlineAttemptability: "provider-required" }
@@ -179,16 +136,7 @@ export interface PaidRunRequest {
 
 export type PaidRunDecision = { ok: true; granted: { maxRequests: number; maxCostUsd: number } } | { ok: false; reason: string }
 
-/**
- * **这一次能不能真的去打 provider**（Task 20 的停止条件，落成函数）。
- *
- * 四道门，缺一不可：
- *
- * 1. **先冻结**：`paidRuns` 必须为 `0`（否则阈值是看完结果再定的）；
- * 2. **先授权**：`authorization.status` 必须是 `granted`；
- * 3. **额度要写清**：`maxRequests` 与 `maxCostUsd` 都得是正数，且 `grantedBy` 得有人；
- * 4. **这次请求不许超**. 请求数或预估费用超一个，就拒 —— 不是"先花着再说"。
- */
+/** 这一次能不能真的去打 provider。 */
 export function assertPaidRunAllowed(plan: FrozenBenchmarkPlan, request: PaidRunRequest): PaidRunDecision {
   if (plan.paidRuns !== 0) {
     return { ok: false, reason: `阈值不是事先冻结的：冻结时已经有 ${plan.paidRuns} 次付费观测 —— 看完结果再定的线不算验收线。` }

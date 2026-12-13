@@ -2,31 +2,7 @@ import { type ExamCase, type ExamFamily } from "./examSet"
 import { assertPaidRunAllowed, examCaseFor, frozenSample, FROZEN_THRESHOLDS, type FrozenBenchmarkPlan } from "./frozenThresholds"
 import type { PlanStage } from "../contracts"
 
-/**
- * **Task 20 的记账与执行骨架**：授权一到就能跑，而且跑完的账只有一种算法。
- *
- * ## 这一层为什么存在（在授权还没到的时候就先写好）
- *
- * 计划的付费那一步要等用户点头（请求数 + 最高费用），但**"点头之后跑什么、怎么记"**
- * 不需要授权就能定下来 —— 而且正因为它最容易糊，最好在花钱之前就写死：
- *
- * - **pass@1 与 pass@3 是两件事**：前者要"第一次就成"，后者要"三次**独立**试验里至少成一次"；
- * - **同轮修复成功单独计**（计划原文："一次成功、同轮修复成功与独立三次成功分别计"）——
- *   把"修了一次才成"记进 pass@1 是最常见的一种自我美化；
- * - **人评没标就是 `null`**：`unreadableShare` 只有人真的标注过才有值；把"没标"当成 0
- *   会让可读性那一条**凭空白过**；
- * - **阈值只对照、不改写**：过不了线就报过不了。这一层**一个字段都不写回冻结表**。
- *
- * ## 授权闸在**执行入口**上，不在调用方的自觉上
- *
- * `runExamEvaluation` 第一件事就是 `assertPaidRunAllowed`：没有授权（或额度不清、或请求超了）
- * 就**连一次 `runCase` 都不调用**直接返回 `ok: false`。跑完之后还会核对实际费用有没有超授权上限。
- *
- * ## 这一层的边界
- *
- * 它**不碰网络、不认 provider**：真正的调用由注入的 `runCase` 承担（产品路径上是模型规划器）。
- * 所以这一层能在没有授权、没有 provider 的机器上被完整测一遍（假 `runCase`）。
- */
+/** Task 20 的记账与执行骨架：授权一到就能跑，而且跑完的账只有一种算法。*/
 
 export type ExamTrialOutcome =
   /** 第一次就按题面规划出来了。 */
@@ -115,21 +91,7 @@ export interface ExamAttemptVerdict {
   failureLayer?: ExamFailureLayer
 }
 
-/**
- * **一次尝试的原始事实 → 结局 + 失败层**（Task 20 唯一的一处判定）。
- *
- * 判据的次序就是产品那条链路的次序：
- *
- * 1. 规划器抛了 ⇒ `error`（这一层自己出岔子，谈不到"卡在哪一层"）；
- * 2. 模型反问 ⇒ `clarification`；
- * 3. 模型回了一段解释而不是计划 ⇒ `rejected`，层名 `plan`（**没走到编译器**）；
- * 4. 计划进了编译器：`!accepted` ⇒ `rejected`，层名取自**第一条**错误诊断
- *    （`examFailureLayerForStages`；诊断缺失 ⇒ 不写层名）；
- * 5. 编译过了但**题设核验**不是 `passed` ⇒ `rejected`，层名 `verify` ——
- *    这一条与产品的提交闸同一条判据（`hostBridge`：核验不是 `passed` 就不许提交，
- *    面板上确认按钮也不出现）；
- * 6. 其余 ⇒ `planned`（修过一次才成的记 `planned_after_repair`，**单独一档**）。
- */
+/** 一次尝试的原始事实 → 结局 + 失败层：判据的次序就是产品那条链路的次序。 */
 export function examTrialVerdictOf(facts: ExamAttemptFacts): ExamAttemptVerdict {
   if (facts.kind === "error") return { outcome: "error" }
   if (facts.kind === "clarification") return { outcome: "clarification" }
@@ -377,7 +339,8 @@ export function summarizeExamEvaluation(plan: FrozenBenchmarkPlan, observations:
   }
 }
 
-/** **请求清单**（给用户点头用的分母：多少请求、最坏多少钱）。 */export interface ExamRequestPlan {
+/** 请求清单：汇总本轮评测预计请求数与最高费用上限。 */
+export interface ExamRequestPlan {
   cases: number
   trialsPerCase: number
   requests: number

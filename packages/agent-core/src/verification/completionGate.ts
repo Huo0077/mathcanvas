@@ -1,35 +1,8 @@
 import type { VerificationReport } from "../contracts"
 
 /**
- * **"没有验证证据就不许进入确认"**（Phase 3 / Task 3.3）。
- *
- * ## 这一层挡的是什么
- *
- * 计划的判据原话：**"Forbid inferring task success from revision growth, draft stage success,
- * or model text claims."** 以及 **"没有验证证据时，Agent 只能停在修复、等待或失败，
- * 不能报告完成。"**
- *
- * 在它之前，协调器从 `validating` 直接走到 `awaiting_confirmation`，**中间没有任何检查**：
- * 只要草稿暂存成功就摆出确认面板。于是那三种"不是证据的东西"事实上都被当成了证据：
- * - 草稿版本涨了（`draftVersion += 1`）—— 只说明暂存发生了；
- * - 动作编译通过了（`compilePlan.ok`）—— 只说明**计划合法**；
- * - 模型说"已完成" —— 那是自述。
- *
- * ## 为什么这是一个**纯函数**、而不是直接写进协调器
- *
- * 判据（"什么算证据"）与编排（"在哪个阶段检查"）是两件事，混在一起就没法单独测：
- * 要验证"没有证据时不许确认"得跑完一整个运行。抽成纯函数之后，每一条拒绝理由
- * 都能用一行输入钉住。
- *
- * ## 判据（精确到可以逐条反驳）
- *
- * `passed` 的报告**必须**自带证据：
- * - 至少一条 check（空报告不是证据）；
- * - 每条 check 都是 `passed`（只要有一条不是，就不能说"验证通过"）；
- * - 报告里不能有 `not_supported`（"我们没验"不能被读成"验过了"）。
- *
- * 缺一项就**不放行**，并按缺什么给出可执行的下一步 —— 一个只说"验证失败"的判据
- * 会让模型反复重试同一件事。
+ * "没有验证证据就不许进入确认"：计划的判据原话："Forbid inferring task success from revision
+ * growth, draft stage success,or model text claims.
  */
 
 /** 放行 / 拦截的结果。`proceed` 为假时 `reason` 一定可读、可执行。 */
@@ -159,15 +132,8 @@ export function verificationGate(report: VerificationReport | null | undefined):
 }
 
 /**
- * **一次运行的验证请求**（Task 3.1 的 `TaskSpec` 在这里落地为最小形状）。
- *
- * 刻意只收"判据需要什么"，而不是"我们手头有什么"：这一层要能回答
- * "这份候选文档满足了用户的哪几条验收条件"，因此它只要**验收条件**与**候选文档**。
- *
- * 与 `AgentTaskFixture.expected.acceptance` 的关系：那是**评测夹具**用的形状
- * （字符串 `type` + 可选 `expected`），这里是**运行期**用的判别联合。
- * 两者不合并，因为夹具要能被非 TypeScript 的读者（与将来的真实 provider 评测）
- * 直接写出来，而运行期需要穷尽的类型检查。
+ * 一次运行的验证请求：刻意只收"判据需要什么"，而不是"我们手头有什么"：这一层要能回答"这份候选文档满足了用户的哪几条验收条件"，
+ * 因此它只要验收条件与候选文档。
  */
 export interface TaskVerificationRequest {
   runId: string

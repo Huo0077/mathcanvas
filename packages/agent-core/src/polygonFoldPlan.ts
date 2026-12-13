@@ -1,23 +1,4 @@
-/**
- * **梯形的沿对角线翻折：题面 → 计划 / 一次澄清**（T6，2026-11-05 四题修复）。
- *
- * 见 [修复设计](../../../../docs/superpowers/specs/2026-11-05-solid-geometry-four-cases-design.md) §3 Case 4
- * 与 [实施计划](../../../../docs/superpowers/plans/2026-11-05-solid-geometry-four-cases.md) T6。
- *
- * ## 为什么不直接复用矩形的折叠入口
- *
- * `solveRectangleFold` 的题面语法是"矩形 + 对角线"，而 Case 4 是**直角梯形**；
- * 这里只复用它的**几何与动作**（`foldPointAboutHinge`、`solid.fold`），不复制任何判据。
- *
- * ## Case 4 原题的两处歧义（**必须一次问清**）
- *
- * 1. 「将 △ACD 沿 AC 折起成 △PAC」按**有序顶点**读会移动铰链端点 `A`、`C` 本身
- *    （`A→P`、`C→A`、`D→C`）——通常意图是 `D→P`，但题面没有明说；
- * 2. 目标里的 `CD`：是**折前**的那条线段，还是折后的 `CP`？
- *
- * 两件事都不许静默挑一个：原题的验收是"准确说明歧义并**一次性**询问"，不是画一张
- * 自称完全符合原题的图。明确修订版（写明 `D→P`、`CD 指折前`）才建立数值验收。
- */
+/** 梯形的沿对角线翻折：题面 → 计划 / 一次澄清：见 [修复设计] §3 Case 4与 [实施计划] T6。 */
 
 import { rightTrapezoidEdges, rightTrapezoidPolygon, type Vector3, type WitnessRelation } from "@draw/geometry-kernel"
 

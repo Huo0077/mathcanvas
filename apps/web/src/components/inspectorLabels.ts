@@ -53,14 +53,9 @@ export const derivedCodeLabels: Record<string, string> = {
 }
 
 /**
- * **五个状态各自的中文说法**（规格 §3.4 / §10；第五个是 2026-10-10 裁决加的）。
- *
- * 这些词是这一层存在的全部理由：把 `exact` 与 `approximate` 说成同一句话，
+ * 五个状态各自的中文说法：这些词是这一层存在的全部理由：把 `exact` 与 `approximate` 说成同一句话，
  * 就是允许"数值近似"冒充"精确"；把 `undefined` / `degenerate` 折叠成"没有结果"，
- * 用户就分不清"这只实体根本没有外接球"与"这个输入本身不成立"；而把 `stale` 说成"不存在"，
- * 就是对着**一只画在屏幕上的球**说它不存在。
- * `Record<SolidDerivedStatus["status"], string>` 是刻意的：内核将来多一个状态，
- * 这里会**编译不过**，而不是静默少一行（第五个词就是这么被逼出来的）。
+ * 用户就分不清"这只实体根本没有外接球"与"这个输入本身不成立"；而把 `stale` 说成"不存在"，就是对着一只画在屏幕上的球说它不存在。
  */
 export const derivedStatusLabels: Record<SolidDerivedStatus["status"], string> = {
   exact: "精确",
@@ -74,23 +69,7 @@ export const derivedStatusLabels: Record<SolidDerivedStatus["status"], string> =
 /** 非 `exact` 的读数如果连原因都没有（不该发生），也要说清这一点，而不是留白。 */
 export const DERIVED_REASON_MISSING = "内核没有给出原因。"
 
-/**
- * 选中的图元对应**哪一只实体**的派生读数。
- *
- * - `polyhedron3` 就是实体本身（棱柱、模板物化出来的多面体）；归属（模板实体 / 自己的 id）
- *   由 `ownerOfTopology` 说了算 —— 同一个问题在场景图里已经有答案，这里不再自己判一遍。
- * - 模板实体（立方体 / 棱锥 / 圆柱 / 圆锥）是一个**参数化源**：它的拓扑是物化出来的
- *   `polyhedron3`，用 `topologyOfEntity` 找回去。**两种记法都要认**（`template` 与拖过顶点之后的
- *   `fromFaces`）：前一版这里自己写了一遍、只认 `template`，于是"拖一个顶点"之后整块读数
- *   无声消失（Fix round 1 / I2）。
- *
- * 返回的是**一组** id 而不是一个，因为报告里两种读数的归属口径不同：
- * 外接球 / 内切球挂在 `polyhedron3` 上，而截面读数挂在 `section.sourceId` 上 ——
- * 那是用户当初选中的那个实体（模板实体是 `cube-1`，棱柱是 `solid-1`）。
- * 只认其中一个 id，另一类读数就会**静默消失**（选中立方体时看不到它的截面状态）。
- *
- * 其它图元（点、面、量…）没有派生读数 —— 返回空数组，界面那一块就不出现。
- */
+/** 选中的图元对应哪一只实体的派生读数。 */
 export function derivedSolidIdsOf(primitive: PrimitiveSpec, document: GeometryDocument): string[] {
   /**
    * **派生球**（S5）：选中那只球时，用户要看的正是它**与宿主的关系**。

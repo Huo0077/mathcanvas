@@ -3,30 +3,7 @@ import type { DerivedSolidResult } from "@draw/dsl"
 import { crossVector3, dotVector3, lengthVector3, normalizeVector3, subtractVector3, type Plane3, type Vector3 } from "./geometry3d"
 import { sectionPolyhedron3, type Section3Result } from "./sections3d"
 
-/**
- * **派生立体的求解器**（Solid/Prism 切片 Task 4；设计规格 §3.1/§3.4）。
- *
- * 规格给了统一的返回形状，而这个文件是它唯一的落点：
- *
- * ```ts
- * type DerivedSolidResult<T> =
- *   | { status: "exact"; value: T }
- *   | { status: "undefined"; reason: string }
- *   | { status: "degenerate"; reason: string }
- *   | { status: "approximate"; value: T; residual: number }
- * ```
- *
- * ## 四个状态为什么必须分开
- *
- * - `degenerate`：**输入**本身不成立（共面、点数不够、坐标不是有限数）。这时连"有没有解"都不该谈。
- * - `undefined`：输入成立，但**解不存在** —— 一般多面体不一定有外接球 / 内切球。
- * - `exact`：闭式解，残差为 0（在浮点意义上）。
- * - `approximate`：数值解，**必须带残差**。规格 §10 明令："不存在时返回明确状态，
- *   不生成近似冒充精确结果"。所以 `approximate` 与 `exact` 不能合并，`undefined` 与
- *   "近似解"也不能合并 —— 折叠任何一个，调用方就没有办法如实告诉用户"这个球不是外接球"。
- *
- * 全部是纯函数：不写全局状态、不改输入、不伪造缺失坐标。
- */
+/** 派生立体的求解器：规格给了统一的返回形状，而这个文件是它唯一的落点。 */
 
 /** 一只多面体的**几何边界**：顶点位置 + 面的顶点下标环。 */
 export interface SolidBoundary {
@@ -200,24 +177,7 @@ export function solveCircumsphere3(boundary: SolidBoundary): DerivedSolidResult<
     }
   }
 
-  /**
-   * 一般情形：先挑一组**仿射无关**的四点定出候选球心，再对**全部**顶点验残差。
-   *
-   * ## 为什么不再枚举所有 C(n,4)（外部审查 G1）
-   *
-   * 过四个不共面点的球是**唯一**的。所以只要实体真的有外接球，任何一组不共面的四点
-   * 算出来的都是同一颗球 —— 枚举出来的每一种组合都在重复同一件事。
-   * 反过来也成立：某一组不共面的四点残差过不了，这只实体就**没有**外接球
-   *（换一组只会得到另一颗同样过不了的球，否则那颗更早的球早就通过残差了）。
-   *
-   * 而枚举的代价是 C(n,4) 再加上一次**线性扫描**的球心去重：实测 16 顶点 103ms、
-   * 22 顶点 1538ms（每 +2 顶点约 ×2.5）⇒ 32 顶点要几分钟、48 顶点要几小时。
-   * 这条路径用户随手就能触发（属性面板在选中任何图元时都会对整篇文档算一遍读数）。
-   * 现在挑四点 O(n)、验残差 O(n)，整体 O(n)。
-   *
-   * 顶点全共面 / 共线 / 重合时 `affinelyIndependentTetrad` 给出 `null`，
-   * 于是走到下面那条与旧实现**完全相同**的 `undefined` 分支（原因文案一字不改）。
-   */
+  /** 一般情形：先挑一组仿射无关的四点定出候选球心，再对全部顶点验残差。 */
   const tetrad = affinelyIndependentTetrad(vertices, tolerance)
   if (tetrad) {
     const reference = tetrad[0]

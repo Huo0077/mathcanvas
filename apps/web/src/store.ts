@@ -16,14 +16,7 @@ interface SceneState {
   history: GeometryDocument[]
   future: GeometryDocument[]
   error: string | null
-  /**
-   * **这一次文档变化是谁引起的**（对话切片 Fix round 1 / C1）。
-   *
-   * `"user"`：用户自己换了工作区 / 打开文件 —— Agent 区的会话列表该跟着换（规格 §5.1）。
-   * `"agent"`：Agent 为了执行这条计划自己切的工作区（"建一个立方体"要切到立体几何）——
-   * 那不是用户换了上下文，**不能**把用户正在读的那条会话与它的确认面板换走。
-   * 少了这一项，App 那一层只能看到"文档变了"，于是两条完全不同的意图被当成一件事。
-   */
+  /** 这一次文档变化是谁引起的：`"user"`：用户自己换了工作区 / 打开文件 —— Agent 区的会话列表该跟着换（规格 §5. */
   documentChangeReason: DocumentChangeReason
   /** View-only workbench state: never written into `.mgeo`. */
   treeTab: TreeTabPreference
@@ -35,12 +28,12 @@ interface SceneState {
   setFilterQuery: (query: string) => void
   apply: (operation: DomainOperation) => void
   /**
-   * 整批提交（Task 0.4）：整批要么全部生效、要么原样返回，并且**只占一步撤销**。
+ * 整批提交：整批要么全部生效、要么原样返回，并且只占一步撤销。
    * 手工 UI 的批量删除走这里，而不是循环调用 `apply`。
    */
   applyBatch: (operations: DomainOperation[]) => void
   /**
-   * **CAS 写入的唯一入口**（Task 0.7）：只有 `DocumentService` 校验通过之后才会调到这里。
+ * CAS 写入的唯一入口：只有 `DocumentService` 校验通过之后才会调到这里。
    * 与 `replace` 的区别：`replace` 是"导入 / 新建文档"（清历史、换工作区文档），
    * 这里是"在现有文档上落一笔已确认的改动"（压一步历史、清 future）。
    */
@@ -151,13 +144,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   commitCandidate: (candidate) => set((state) => {
     const nextDocument = withDocumentLayout(candidate)
     /**
-     * **"没变"的判据是内容，不是 `revision`**（2026-09-21 修的真实缺陷）。
-     *
-     * 这份候选来自 Agent 那条链路（`HostBridge` → `commitTransaction`），而
-     * `commitTransaction` **不推进 `revision`** —— 推进它的是这里的 `apply` / `applyBatch`。
-     * 原先用"`revision` 与 `metadata.id` 都相同"判"内容没变"，于是一次**真的改了内容**的提交
-     * 被静默丢掉：确认面板说"已提交"，画布上什么都没有；而自动保存把那份没变的空文档写回
-     * 本地草稿（实测草稿里是 `revision: 0` + `primitives: []`）。
+     * "没变"的判据是内容，不是 `revision`：这份候选来自 Agent 那条链路（`HostBridge` →
+     * `commitTransaction`），而`commitTransaction` 不推进 `revision` —— 推进它的是这里的
+     * `apply` / `applyBatch`。
      */
     if (contentFingerprint(nextDocument) === contentFingerprint(state.document)) return state
     /**

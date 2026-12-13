@@ -3,30 +3,7 @@ import type { DomainOperation, DraftAction } from "@draw/scene-graph"
 
 import { createWorkerRequest, parseWorkerResponse, type GeometryWorkerResponse, type WorkerFailure, type WorkerSuccess } from "./workerContracts"
 
-/**
- * **几何 worker 的宿主侧客户端**（评审方案 3 缺的那一块）。
- *
- * `workerContracts.ts`（消息边界）与 `workerRuntime.ts`（纯处理逻辑）早就完整且有测试，
- * 唯独**没有任何生产代码创建过 Worker** —— 所以整条通道此前是"能测但不能跑"。
- * 这个文件补的就是那一层：建 Worker、发请求、按 `requestId` 配对、超时、丢弃过期响应、卸载。
- *
- * ## 纪律（每条都有具体的坏结果）
- *
- * 1. **响应必须按 `requestId` 配对，不能"收到就算"**。并发的编译请求会乱序回来；
- *    "收到就算"会让 A 的响应被当成 B 的结果 —— 用户看到的是"预览偶尔串版"，最难复现的一类。
- * 2. **`requestId + runId + draftId + draftVersion` 四个都要核对**。只对 `requestId` 不够：
- *    同一份草稿在用户继续编辑之后会有新版本，旧版本的编译结果**绝不能**覆盖新预览。
- * 3. **超时不是可选的**。Worker 挂了（或那条消息永远回不来）时，没有超时就是界面永久卡在"处理中"，
- *    而用户没有任何办法看出来发生了什么。
- * 4. **不做静默降级**。Worker 起不来就如实回一个失败 —— 悄悄改走同步路径会让"这条通道通没通"
- *    永远说不清（这正是这个功能此前一直没接线却没人发现的原因）。
- *
- * ## 为什么 Worker 是**注入**的
- *
- * 生产里由 `spawnGeometryWorker()` 建真 Worker；测试注入一个假的。
- * 这样规则（配对 / 超时 / 过期）能在 jsdom 里直接测，而不是只能靠"在浏览器里跑一遍看看"。
- * 与 `workerRuntime.ts` 把规则与接线分开是同一条理由。
- */
+/** 几何 worker 的宿主侧客户端：`workerContracts. */
 
 /** 客户端只需要 Worker 的这几项能力 —— 收窄接口让测试不必伪造整个 `Worker`。 */
 export interface WorkerLike {

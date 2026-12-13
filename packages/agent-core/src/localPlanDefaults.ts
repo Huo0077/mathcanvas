@@ -1,25 +1,6 @@
 import { buildSolid, createBuilderContext, DEFAULT_SOLID_SEGMENTS } from "@draw/geometry-kernel"
 
-/**
- * **欠定题目的默认特值表**（规格 §6.3 与 §8.1）。
- *
- * 规格把"缺什么就用什么"写成了一张明表：
- *
- * ```text
- * 任意三角形 A(1,3), B(0,0), C(4,0)；未定斜率 k=0；普通动点 t=0.4；
- * 未定立体底跨 4、高度 3。若问题要求"任意""恒定""定值"，必须保留符号参数，不能特值化成单点。
- * ```
- *
- * ## 为什么这些数字要单独住在一个文件里
- *
- * 它们此前散在三个地方各写一份：传输层的默认策略（`schemas.ts`）、works 侧本地规划器
- * （`localPlanner.ts` 的棱柱夹具写死 `span = 4` / `height = 3`）、以及欠定题的特值选择
- * （`underdetermined.ts`）。三份一旦分叉，症状是"同一个默认在两处不一样"，而这种不一致
- * 在界面上完全看不出来 —— 只会表现为"有时问、有时不问"。
- *
- * 所以这里只放**数值与构造**，不放策略：谁在什么时候用哪一个，由 `defaultPolicies.ts`
- * 与 `underdetermined.ts` 决定。
- */
+/** 欠定题目的默认特值表（规格 §6.3 与 §8.1）：规格把"缺什么就用什么"写成了一张明表。 */
 
 /** 普通动点未指定位置时的自然参数（规格 §6.3）。 */
 export const DEFAULT_DYNAMIC_POINT_PARAMETER = 0.4
@@ -79,32 +60,15 @@ export function defaultPrismVector(height: number = DEFAULT_PRISM_HEIGHT): { x: 
   return { x: 0, y: 0, z: height }
 }
 
-/**
- * **圆台的多边形近似**（S4.3）：交给 `solid.create_polyhedron` 的 `vertices` / `faces`。
- *
- * ## 为什么是"算出来的一组顶点"，而不是一种新的 DSL 图元
- *
- * 设计里台体那一条写死了"走 `polyhedron3`、**不新增 DSL 图元**"。圆台与棱台的区别只在底面：
- * 棱台有题面点名的顶点，圆台没有 —— 所以它的两个环由**内核的多边形近似**生成
- *（`buildSolid("roundFrustum", …)`，与圆柱 / 圆锥同一套分段口径），再原样交给既有的多面体动作。
- *
- * ## 为什么把弦高误差一并交出去
- *
- * 设计 §S4.3 要求"在文档与面板上**如实声明是近似**"。光说"近似"没用，得说出**差多少**：
- * 弦高 `R(1 − cos(π/N))` 就是多边形的那条边离理想圆弧最远的那一点。所以它随顶点一起返回，
- * 由调用方写进 assumption —— 用户看到的圆台旁边就有那句"这是近似、差多少"。
- */
+/** 圆台的多边形近似（S4.3）：交给 `solid.create_polyhedron` 的 `vertices` / `faces`。 */
 export interface RoundFrustumPolyhedron {
   vertices: { x: number; y: number; z: number }[]
   faces: number[][]
   /** 实际用的分段数（调用方要写进 assumption）。 */
   segments: number
   /**
-   * 弦高误差：多边形的边到理想圆弧的最大距离。
-   *
-   * **按两个半径里较大的那一个算**（2026-10-10 更正）：原先写死按**下底**算，理由写着
-   * "它是两个环里较大的那个风险" —— 那句话只在 `R下 > R上` 时成立，而题面完全可以给一只
-   * **上底更大**的圆台。按小的那一环报误差是**少报**：用户据此判断"这张图够不够用"会被误导。
+   * 弦高误差：多边形的边到理想圆弧的最大距离：按两个半径里较大的那一个算：原先写死按下底算，理由写着"它是两个环里较大的那个风险" —— 那句话只在
+   * `R下 > R上` 时成立，而题面完全可以给一只上底更大的圆台。
    */
   chordError: number
 }

@@ -1,31 +1,7 @@
 /**
- * **接一个证明后端之前必须先交的审查记录**（实施计划 N5）。
- *
- * ## 计划原文要求的是"先输出这些，再谈支持"
- *
- * > Proof spike：创建 `scripts/proof-spike/` 的 adapter smoke runner；**先输出后端版本/许可证/进程模型/
- * > WASM 或原生依赖/启动耗时/超时状态**，未通过依赖审查时只允许 `unsupported`。
- * >
- * > 依赖审查任务（**必须在 GREEN 前完成**）：记录许可证、进程/线程边界、WASM/原生依赖、缓存/沙箱、
- * > 启动时间和失败/超时行为；**没有审查结论不得接入默认构建**。
- *
- * 这一层把那句话变成**可执行的门**：接后端不再是"往数组里加一个名字"，而是**交一份填满的记录**。
- * `WIRED_PROOF_BACKENDS` 由通过的记录**推导**出来（见 `proofArtifact.ts`），所以"没审查就接上"这件事
- * 在结构上做不到 —— 而不是靠记性。
- *
- * ## 为什么必须有"版本"和"超时行为"这两栏
- *
- * - **版本**：证明产物的可信度挂在"哪个后端、哪个版本"上。只写 `lean4` 而不写版本，等于把一年后的
- *   另一个 `lean4` 也算进来 —— 那正是"同一份产物在不同后端下可信度不同"这件事被抹掉的地方。
- * - **超时/失败行为**：一个会在超时后**返回半成品证明**的后端，比一个直接失败的后端危险得多。
- *   所以这两栏问的不是性能，是**产物还值不值得信**。
- *
- * ## 这份表原来是空的，2026-10-06 起有了一条（`lean4`）
- *
- * 空表那阵子的三句话是同一个事实的三种说法：一个后端都没接 ⇒ 没有任何记录 ⇒
- * `WIRED_PROOF_BACKENDS` 是空数组 ⇒ 任何产物都升不到 `formally_proved`。
- * 现在 `lean4` 过了十栏准入，那三句话同时翻转：名单变成 `["lean4"]`。
- * **每一栏的实测命令与原始输出在 `task-5b-report.md` 里**（这里只写结论与依据要点）。
+ * 接一个证明后端之前必须先交的审查记录：> Proof spike：创建 `scripts/proof-spike/` 的 adapter
+ * smoke runner；先输出后端版本/许可证/进程模型/> WASM 或原生依赖/启动耗时/超时状态，未通过依赖审查时只允许
+ * `unsupported`。
  */
 
 /** 审查记录点名的字段。计划里列的那些**一个都不能少**。 */
@@ -118,23 +94,8 @@ export function isReviewPassed(review: unknown): boolean {
 }
 
 /**
- * **交过审查记录的后端**（2026-10-06 起：**恰好一个 —— `lean4`**）。
- *
- * 接一个后端 = 往这里加一份**十栏填齐、`verdict: "passed"`** 的记录，
- * `WIRED_PROOF_BACKENDS` 会自动把它接上。**没有"偷偷改那个字符串数组"这条路** ——
- * 这正是本文件存在的理由。
- *
- * ## `lean4` 这一份记录的每一栏是怎么来的（全文与原始输出在 `task-5b-report.md`）
- *
- * - `version`：`lean --version` 的**逐字**输出（含 commit，不只写版本号）。
- * - `license`：读安装目录 `toolchains/leanprover--lean4---v4.34.1/LICENSE` 的**正文首行**，不是引用官网。
- * - `processModel`：我们 `spawn` 子进程跑 `lake env lean`。
- * - `nativeOrWasmDependencies`：`ls` 工具链 `bin/` 得到的**实际**文件清单（11 exe + 9 dll）。
- * - `startupBudgetMs`：`lean --version` 三次秒表读数。
- * - `timeoutPolicy`：Lean 自己的 `maxHeartbeats` 实测（报错 + exit 1）+ 适配器的进程级墙钟兜底。
- * - `failureBehaviour`：**`sorry` / 自定义 `axiom` 都 exit 0** 的实测 —— 本记录最要紧的一栏。
- * - `cacheAndSandbox`：工具链与 mathlib 展开后的实际磁盘占用 + 取缓存那一步的位置。
- * - `verdict`：人的审查结论（上面几条都有可复算依据、且没有未解释的失败）。
+ * 交过审查记录的后端：接一个后端 = 往这里加一份十栏填齐、`verdict: "passed"` 的记录，
+ * `WIRED_PROOF_BACKENDS` 会自动把它接上。
  */
 export const PROOF_BACKEND_REVIEWS: readonly ProofBackendReview[] = [
   {
@@ -168,24 +129,7 @@ export const PROOF_BACKEND_REVIEWS: readonly ProofBackendReview[] = [
       "bin/libLLVM-22.dll", "bin/libleanshared.dll", "bin/libleanshared_1.dll", "bin/libleanshared_2.dll",
       "bin/libc++.dll", "bin/libclang-cpp.dll", "bin/libInit_shared.dll", "bin/libLake_shared.dll", "bin/zlib1.dll"
     ],
-    /**
-     * **实测**：`lean --version` 三次 **138 / 134 / 125 ms**（直接调工具链的 `bin/lean.exe`）。
-     *
-     * **⚠️ 同一件事有两个数，两个都实测过**：走 `~/.elan/bin/lean.exe`（elan 的**垫片**）是
-     * **1657 / 1799 / 1865 ms** —— 慢一个量级。适配器因此**优先解析到工具链自己的 `bin/`**，
-     * 垫片只当兜底（解析顺序见 `lean4Toolchain.ts`）。
-     *
-     * **这一栏刻意只覆盖"起进程"**：一次 mathlib 证明的墙钟是几十秒量级
-     * （**导入 mathlib**，不是启动），混成一个数这一栏就没有意义了。
-     *
-     * **⚠️ 成本口径对账（2026-10-06 控制器）**：这里早先写的是 **≈52 s（窄 import）/ ≈118 s（`import Mathlib`）** ——
-     * 那是**另一套测量条件**下取的数。**仓内工程上的端到端实测是**：
-     * `IMPORT-WIDTH narrow=68317 ms / full=149532 ms`（第一次）与 **`narrow=67800 ms / full=157315 ms`**（第二次），
-     * **两次都 `exit=0`（都是有效的成功运行）**。⇒ **以仓内实测为准，量级是"窄 ≈68 s / 宽 ≈150–157 s"**；
-     * 早先那对数是**旧的、条件不同的**，**不要**再当成本现状引用（两个数并存而不说明口径正是本仓要避免的事）。
-     *
-     * 预算取 2000 ms：比垫片的实测最坏值（1865 ms）宽一点，好让"垫片这条路变慢"能被发现。
-     */
+    /** 实测：`lean --version` 三次 138 / 134 / 125 ms（直接调工具链的 `bin/lean.exe`）。 */
     startupBudgetMs: 2000,
     /**
      * **两层，都实测过**：

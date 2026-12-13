@@ -2,33 +2,7 @@ import type { DiagramObligation, DiagramObligationSet } from "../diagramObligati
 
 import type { ProofGoalKind } from "./proofGoals"
 
-/**
- * **前提桥**（V2 GREEN 缺口②的后半）：把"命题要的前提"逐条对照**原题题面**。
- *
- * ## 为什么需要它（这条边界原来只写在注释里）
- *
- * `lean4Adapter.ts` 的文件头一直写着：**模板里的前提是"模板给的"，不是从题设消解出来的**。
- * 一句注释解决不了这件事 —— 解决它要**把每一条前提标出来源**，让"哪些来自题面、哪些是系统补的"
- * 变成机器可查的东西。这一层就是干这个的。
- *
- * ## 三类来源，缺一不可
- *
- * - **`fromText`**：这条前提**就是题面里的哪一句话**，带 `sourceText`（能指给用户看）；
- * - **`fromFigure`**：题面**没说**，但由图形自身的构造蕴含（"B、D 都是底面上的顶点" ⇒
- *   "BD 落在底面内"）。**必须列出来** —— 它确实是系统补的，不许默认掉；
- * - **`invented`**：既不在题面、也不由图形蕴含 ⇒ **凭空加前提**。
- *
- * ## fail-closed 的那一条
- *
- * **只要有一条前提是 `invented`，`ok` 就是 `false`** —— 这时不许生成命题，更不许"先证了再说"。
- * 注意它与"证不出来"是两件不同的事：那是 Lean 跑完之后的结论，这里说的是**我们连命题都还没资格生成**。
- *
- * ## 与目标消解的关系（同一个口径）
- *
- * 匹配前提时只认**已经分好读法**的题设：`perpendicular` 且点名 ≥5 才是"线⊥面"
- * （面⊥面是另一个 kind，**不在**这里）。这条口径与 `declaredProofGoalForObligation`、
- * 与 `diagramVerification` 的 `planeCount` 是同一件事。
- */
+/** 前提桥：把"命题要的前提"逐条对照原题题面：`lean4Adapter. */
 
 /** 一条点名线（与 `lean4Adapter` 的 `Lean4NamedLine` 结构一致；这里不 import 它，免得多一条依赖）。 */
 export interface BridgedNamedLine {
@@ -41,20 +15,14 @@ export type PremiseBridgeGoal =
   | { goalKind: "perpendicular"; lineA: BridgedNamedLine; planePoints: readonly string[]; lineB: BridgedNamedLine }
   | { goalKind: "linePlanePerpendicular"; line: BridgedNamedLine; planeLines: readonly [BridgedNamedLine, BridgedNamedLine] }
   /**
-   * **切线/导数那一类**（2026-10-10 加，起因是**类型门**抓到它"能生成命题却走不了这条路"）。
-   *
-   * 它的前提和另两类**不一样**：命题 `HasDerivAt f m x → Tendsto (slope f x) …` 是**条件命题**，
+   * 切线/导数那一类：它的前提和另两类不一样：命题 `HasDerivAt f m x → Tendsto (slope f x) …` 是条件命题，
    * 那个前提（"f 在 x 处可导"）只活在命题的假设里，模板不去证明它。
-   * 所以桥在这里要回答的是："题面说了这条函数可导吗？"—— 今天**没有任何句型读"可导"**，
-   * 于是它如实落到 `invented`（详见 `bridgeTangentSlope`）。
    */
   | { goalKind: "tangentSlope"; tangentSlope: { functionName: string } }
   /**
-   * **线在平面内**（2026-10-10 加）：两个端点在不在那个平面上。
-   *
-   * 它的两个前提（"这两个端点在该平面内"）**通常不会在题面里被单独说出来** —— 它们是点名的
-   * 顶点结构蕴含的（与 `bridgePerpendicular` 的第二条前提同一条口径）⇒ 如实标 `fromFigure`，
-   * **不是** `invented`（那会让这一类永远不可用）。
+   * 线在平面内：两个端点在不在那个平面上：它的两个前提（"这两个端点在该平面内"）通常不会在题面里被单独说出来 —— 它们是点名的顶点结构蕴含的（与
+   * `bridgePerpendicular` 的第二条前提同一条口径）⇒ 如实标 `fromFigure`，不是
+   * `invented`（那会让这一类永远不可用）。
    */
   | { goalKind: "lineInPlane"; line: BridgedNamedLine; planePoints: readonly string[] }
 
@@ -146,21 +114,8 @@ export function bridgeProofPremises(goal: PremiseBridgeGoal, set: DiagramObligat
 }
 
 /**
- * **切线/导数那一类的前提**（2026-10-10 加）。
- *
- * 这条命题是**条件命题**：`HasDerivAt f m x → Tendsto (slope f x) (𝓝[≠] x) (𝓝 m)`。
- * 那个前提（"`f` 在 `x` 处可导"）不在模板里被证明，所以桥要回答的是：
- * **题面说了这条函数可导吗？**
- *
- * ## 今天答案几乎总是"没有"，而这**不是** bug
- *
- * 解析层的句型表里**没有任何一条读"可导"**（题面通常只说"已知函数 `f(x)=x³−3x`"）。
- * "多项式处处可导"是**数学事实**，但它**不在题面里**、也**还没被形式化**（要在 Lean 里算出
- * 那条多项式的导数，得另做一层）。所以这里**如实落到 `invented`** ⇒ `ok:false` ⇒
- * 产品链路**不会**去调 Lean。
- *
- * **这正是这套判据该有的样子**：类有了、模板真跑通了（`DrawProof.lean` 里那条一般命题），
- * 但**这道题的前提没有被题面说出来** —— 系统不许替它补一条。
+ * 切线/导数那一类的前提：这条命题是条件命题：`HasDerivAt f m x → Tendsto (slope f x) (𝓝[≠] x)
+ * (𝓝 m)`。
  */
 /**
  * **线在平面内**：两个前提是"两个端点都在那个平面上"。题面通常不会单独写这句话 ——
@@ -192,11 +147,8 @@ function bridgeTangentSlope(goal: Extract<PremiseBridgeGoal, { goalKind: "tangen
     why: "题面没有说这条函数可导，而它是这条命题**唯一**的前提（命题是条件命题：可导 ⇒ 割线斜率趋于导数）。「多项式处处可导」是数学事实，但它不在题面里、也还没被形式化 —— 系统不许替题面补一条它没说的。"
   }]
   /**
-   * **为什么这里没有"去题设里找'可导'"的那一支**（2026-10-10 实测后删掉的）：
-   * 解析层的句型表**没有任何一条读"可导"**，所以那种句子会整句落进 `unverified`
-   *（不是 `givens`）。写一支"找得到就用"的代码，今天**永远走不到**，却会让读代码的人以为
-   * "题面写了可导就能走通"。**这里如实是"一律没有出处"**；哪天解析层真的有了那样的句型，
-   * 这一支再连到 `fromText` 上（那时它才有东西可指）。
+   * 为什么这里没有"去题设里找'可导'"的那一支：解析层的句型表没有任何一条读"可导"，所以那种句子会整句落进 `unverified`（不是
+   * `givens`）。写一支"找得到就用"的代码，今天永远走不到，却会让读代码的人以为"题面写了可导就能走通"。
    */
   return { goalKind: goal.goalKind, fromText: [], fromDerivation: [], fromFigure: [], invented, ok: false }
 }

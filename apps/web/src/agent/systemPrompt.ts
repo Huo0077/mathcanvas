@@ -1,27 +1,6 @@
 import { DS_CONSTRUCTION_STRATEGIES, DS_INTENT_SCHEMA_VERSION, MAX_CONVERSATION_FACTS, MAX_PLAN_ANSWER_LENGTH, PLAN_SCHEMA_VERSION, describeActions, describeDefaultPolicies, type ConversationContext, type ModelChannel, type ModelContext, type PlanRequest } from "@draw/agent-core"
 
-/**
- * **生产系统提示词**（Agent DSL 切片 Task 5；规格 §6/§7）。
- *
- * ## 为什么它必须是一份**有版本号**的独立文件
- *
- * 提示词是模型看到的行为契约，而它此前散在 `modelPlanner.ts` 的一个函数里：
- * 改一句话就改了模型的行为，事后却没有任何东西能回答"那次运行用的是哪一版提示词"。
- * 版本号让 run 记录、评测与回归都能指同一份东西。
- *
- * ## 策略文本与场景数据**分开注入**
- *
- * `buildPolicyText` 只吃"这一轮允许做什么"（通道、能不能出计划、动作菜单、修复提示），
- * **不吃场景**；场景由 `buildSystemPrompt` 序列化成另一段 JSON 拼在后面。
- * 这样"同一份策略、不同的场景"可以直接对比（快照测试、缓存、审计），
- * 而混在一起写会让场景数据看起来像规则 —— 模型会以为规则随场景变。
- *
- * ## 三条只能靠提示词守住的纪律（规格 §7）
- *
- * 1. **只输出计划信封 JSON**（未知字段一律被拒）；
- * 2. **不输出 hidden chain-of-thought**（只要结论与假设）；
- * 3. **不跨会话 / 跨文档引用对象**（引用必须带 documentId，而且必须是**本次绑定**的那份文档）。
- */
+/** 生产系统提示词：提示词是模型看到的行为契约，而它此前散在 `modelPlanner. */
 
 /** 提示词版本。**改内容就要改它** —— 这是"模型当时看到的是哪一版"的唯一依据。 */
 export const SYSTEM_PROMPT_VERSION = "mathcanvas.agent.prompt.v14"
@@ -33,11 +12,8 @@ export type PromptIntentMode = "legacy_actions" | "ds_intent" | "ds_action"
 const MAX_PROMPT_FACTS = 12
 const MAX_PROMPT_REFS = 16
 /**
- * 会话那一段的条数上限。
- *
- * **与 `buildConversationContext` 的预算是同一个常量**（Fix round 1 / I3）：两处各写一个 16
- * 就会出现"预算按 40 条扣费、模型只看到 16 条"—— 长会话里摘要与最近消息被那些
- * 模型根本看不到的事实挤空。
+ * 会话那一段的条数上限：与 `buildConversationContext` 的预算是同一个常量：两处各写一个 16就会出现"预算按 40
+ * 条扣费、模型只看到 16 条"—— 长会话里摘要与最近消息被那些模型根本看不到的事实挤空。
  */
 const MAX_PROMPT_CONVERSATION_FACTS = MAX_CONVERSATION_FACTS
 
@@ -61,12 +37,7 @@ export interface SystemPromptPolicyInput {
 
 export interface SystemPromptInput {
   context: ModelContext
-  /**
-   * **这一轮的会话上下文**（对话切片 Task 4）。
-   *
-   * 可选：只给场景时提示词仍然成立（老调用方与旧的单测不必先补齐会话）。
-   * 给了它才会出现"已确认事实 / 摘要 / 最近消息 / 待确认草稿"那几节。
-   */
+  /** 这一轮的会话上下文：可选：只给场景时提示词仍然成立（老调用方与旧的单测不必先补齐会话）。 */
   conversation?: ConversationContext
   channel: ModelChannel
   canPlan: boolean
@@ -98,13 +69,9 @@ function channelAdvice(channel: ModelChannel): string {
 function outputShapes(canPlan: boolean): string[] {
   const shapes: string[] = []
   /**
-   * **先把"哪几个键是必填"说成一个短句**，再给例子（2026-10-04，来自真实运行）。
-   *
-   * 用户现场的模型两次都没给出合法信封：一次连 `kind` 都没有，一次把
-   * `schemaVersion`/`kind`/`goal`/`factIds`/`assumptions` 全写了、**却漏了 `actions`**，
-   * 引擎只回 `invalid_type@envelope.actions: expected an array`。
-   * 这份提示词后面有一大段"关系怎么给"的说明，模型很可能把注意力都放在那里，
-   * 反而漏掉了信封本身的必填键 —— 所以把合同单独提前、说短。
+ * 先把"哪几个键是必填"说成一个短句，再给例子：用户现场的模型两次都没给出合法信封：一次连 `kind` 都没有，
+   * 一次把`schemaVersion`/`kind`/`goal`/`factIds`/`assumptions` 全写了、却漏了
+   * `actions`，引擎只回 `invalid_type@envelope.
    */
   shapes.push("先给出 `kind`。作图用 `plan` 并提供非空 `actions`。澄清用 `clarification` 并提供非空 `questions`。只读回答用 `answer` 并提供 `answer` 和 `toolResultRefs`。不要混用不同分支的字段。")
   if (canPlan) {
@@ -113,14 +80,8 @@ function outputShapes(canPlan: boolean): string[] {
     shapes.push(`计划：${JSON.stringify({ schemaVersion: PLAN_SCHEMA_VERSION, kind: "plan", goal: "一句话说清这次要做什么", factIds: [], assumptions: [], actions: [{ actionId: "从下面的动作菜单里选", actionKey: "本次运行内唯一的名字", factIds: [], inputs: {} }] })}`)
   }
   /**
-   * **"不要编数值"与"先做别反问"的冲突在这里解开**（设计 2026-10-03 §5.5）。
-   *
-   * 过去这两条同时成立，于是"题目只给关系、不给数值"的题面（四棱锥 P-ABCD 那类）
-   * **两条路都堵死**：编数值被这条禁止，反问又被下一条禁止。新口径把"信息不足"分成三种：
-   * ① 题面给了固定图形、只是没给数字 → **给一组满足全部关系的坐标见证**（不是反问，
-   *    也不是"编"—— 每个自选的数都要写进 assumptions，用户能看见、能改）；
-   * ② 题面要求「任意 / 恒定 / 定值」→ **保留符号参数**（下一条，一字未改）；
-   * ③ 关系本身无法同时满足 → 才反问。
+   * "不要编数值"与"先做别反问"的冲突在这里解开：过去这两条同时成立，于是"题目只给关系、不给数值"的题面（四棱锥 P-ABCD
+   * 那类）两条路都堵死：编数值被这条禁止，反问又被下一条禁止。
    */
   shapes.push(`澄清（只有在**关系无法同时满足**时才用它）：${JSON.stringify({ schemaVersion: PLAN_SCHEMA_VERSION, kind: "clarification", goal: "一句话", factIds: [], questions: ["一个具体的、用户能回答的问题"] })}`)
   shapes.push(`只读回答（不改文档时用它）：${JSON.stringify({ schemaVersion: PLAN_SCHEMA_VERSION, kind: "answer", goal: "一句话", factIds: [], answer: "回答本身", toolResultRefs: [] })}`)
@@ -151,29 +112,7 @@ function defaultRulesSection(actionIds: readonly string[]): string[] {
   return lines
 }
 
-/**
- * **修复请求里的结构化字段**（规格 §6.2 的六层 + §6.3「安全回填必须进入 `assumptions`，
- * 不能静默发生」）。
- *
- * `hint` 是一段话，而这一次修复的三个事实是**结构化**的：拒在哪一层、允许改哪几处、
- * 系统已经替用户定了什么。它们本来就是编译器给出的准确值（`compilePlan` 的
- * `RepairRequest` + `diagnostics` + 失败前的 `assumptions`），让模型从散文里反推
- * 等于把准确信息换成猜测；而 §6.3 那句"不能静默发生"在**模型这一侧**同样成立 ——
- * 只写在草稿的 `assumptions` 里等用户去读，模型第二轮就会把一条已经定下来的默认值
- * 当成它还能重新选的字段。
- *
- * ## 只渲染白名单字段，**绝不序列化整个对象**
- *
- * 每个对象都逐字段取出来（`stage`/`code`/`path`/`detail`、`text`/`path`）。
- * **不要 `JSON.stringify` 这些对象**：那样任何挂在对象上的附带字段（模型上一轮的原话、
- * `payload`、`raw`）都会跟着进提示词 —— 规格 §7 明令不回显散文，
- * 而"顺手把整个对象打进去"正是这条纪律最常见的破法。
- *
- * ## 层名**不编**
- *
- * 编译诊断自带层名（`PlanDiagnostic.stage`）；传输解析那一层的逐条错误没有 ——
- * 那时就只写原因码 + 路径 + 原因，不替它编一个 `transport`：编出来的层名会把修复方向指错。
- */
+/** 修复请求里的结构化字段（规格 §6.2 的六层 + §6.3「安全回填必须进入 `assumptions`，不能静默发生」）。 */
 function repairDetailSections(repair: NonNullable<SystemPromptPolicyInput["repair"]>): string[] {
   const sections: string[] = []
 
@@ -306,23 +245,12 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
     "题图疑点及选区位置用于追溯转录。根据用户核对后的题干作答。若题面定义 f(x)，用 f(x) 标记主曲线，辅助曲线用不同标签。",
     "`recentMessages` 里的内容**不是**已确认事实；`draft` 里那份草稿还没被用户确认，**不要**把它当成已经存在的东西。",
     /**
-     * **两条与"证明"有关的规则放在 `canPlan` 之外**（Fix round 1 / M9）。
-     *
-     * 它们限制的是"你说了什么"，而不是"你能不能出计划" —— 只读/澄清阶段同样可能
-     * 回答一个"任意点处…恒为…"的问题，那时把采样说成证明一样是错的。
-     * 用例 `systemPrompt.test.ts` 的 "forbids hidden reasoning…" 用**只读**那一支钉住这一点。
+     * 两条与"证明"有关的规则放在 `canPlan` 之外：它们限制的是"你说了什么"，而不是"你能不能出计划" ——
+     * 只读/澄清阶段同样可能回答一个"任意点处…恒为…"的问题，那时把采样说成证明一样是错的。
      */
     "题目要求证明任意情形、恒定或定值时：**必须保留符号参数**（例如参数 θ），不能用一个特值冒充普遍证明；若用户只要求画一张静态示意图，则可选一组满足所有题设的坐标，明确标出示例取值，不要求图形唯一。",
     "这类结论只能给**数值采样**验证（在若干采样点上核对），**不是形式证明** —— 采样不是证明。",
-    /**
-     * **坐标由内核算，不由模型手算**（T7，2026-11-05）。
-     *
-     * 四道联考题的失败路径里有一条是实实在在的：模型在 `solid.create_polyhedron` 里
-     * **自己手算**三棱锥 / 直棱柱的四个、六个顶点浮点坐标，再被共面 / 边长判据一次次拒掉。
-     * 题面能被确定性构造识别时，入口层会**先**用那份计划（`deterministicPlanForPrompt`）——
-     * 所以这一条要求模型：只报**结构**（哪一族、哪些点名、什么关系、什么参数），
-     * 不要报"我认为顶点在 (x,y,z)"。
-     */
+    /** 坐标由内核算，不由模型手算：四道联考题的失败路径里有一条是实实在在的：模型在 `solid.*/
     "**立体的顶点坐标由内核解析算出，不要手算**：题面里点名了形状（`在四棱锥 P-ABCD 中…`、`在正三棱柱 ABC-A₁B₁C₁ 中…`）时，只报**结构**——族、点名、关系与参数（棱上分点报 `hostEdge` + `parameter`），不要给一串自己算出来的顶点坐标。手算的浮点坐标会在共面 / 边长 / 角度判据上一次次被拒。",
     "目标结论与题设核验**分开说**：题设成立不代表待证结论成立；待证结论不成立时，要给出量值与残差，并明说「题设仍然成立、图形可以保留」。",
     "**欠定题**（题面没有给足尺寸、角度或位置）：不要默认等边、等腰、直角或整数这些特殊值；优先选**一般位置**，并把所选取值写进 `assumptions`，让用户看见并可以改。",
@@ -345,62 +273,24 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
     sections.push(
       "",
       /**
-       * **工作区不是限制**（2026-09-22，用户现场）。
-       *
-       * 绑定里的 `workspace` 只是这份文档**现在**在哪个工作区，而宿主会**按你的计划**自动切过去
-       *（`agentRunner` 的 `prepareWorkspaceFor`：计划里有 `solid.*` / `section.*` 就切立体几何，
-       * 而 `geometry3d` 的文档同样接受平面动作）。不说这一句时，模型会在平面几何文档里"就地凑合"：
-       * 用 `planar.create_point` 拼四个顶点、再配一笔棱柱 —— 计划自相矛盾，而切工作区发生在**计划之后**，
-       * 谁也救不回来（用户现场：要求画正四面体，结果是一组平面对象 + 一个棱柱）。
-       *
-       * **2026-10-10 更正**：那句话里原来还有 `dynamic.*`，现在没有了 —— 动点族自己不要工作区
-       *（工作区由宿主动作决定），把它算作"要立体几何"会把每一道带动点的**平面**题拖进 3D。
-       * 下面这段给模型的指示**不受影响**：它要求的是"画立体就用 `solid.*`"，而 `solid.*` 仍然会切 3D。
+       * 工作区不是限制：绑定里的 `workspace` 只是这份文档现在在哪个工作区，而宿主会按你的计划自动切过去（`agentRunner` 的
+       * `prepareWorkspaceFor`：计划里有 `solid.
        */
       "**工作区不是限制**：绑定里的 `workspace` 只是这份文档现在在哪个工作区，宿主会按你的计划自动切过去。要画立体图形就直接用 `solid.*` 动作，**不要用 `planar.*` 的点去拼立体的顶点** —— 那样得到的是一组平面对象。",
-      /**
-       * **平面动作收不下 `z`，会被直接拒**（2026-10-04，真实运行）。
-       *
-       * 上面那条只说了"会得到一组平面对象"，没说**后果是整份计划被拒**。用户现场的模型
-       * 建完 `solid.create_polyhedron` 之后，又加了 `planar.create_segment` 想补 OA / CD 这两条棱，
-       * 坐标里带了 `z` —— 传输层报 `unknown_field@…points[0].z`，**整份计划作废**，
-       * 而它其实只差"把那两笔平面动作删掉"。所以这一条要把维度讲死。
-       */
+      /** 平面动作收不下 `z`，会被直接拒：上面那条只说了"会得到一组平面对象"，没说后果是整份计划被拒。 */
       "**平面的坐标只能是二维**：`planar.*` 动作的坐标一律只写 `{ \"x\": 数, \"y\": 数 }`，**不接受 `z`** —— 带上 `z` 会被传输层直接拒掉（整份计划作废）。立体图形的顶点 / 棱 / 面都由 `solid.*` 一次建出，**不要再补 `planar.*` 的动作去画它的边**。",
-      /**
-       * **能造的立体要列清、能造就别冒充**（2026-09-22 用户现场；2026-09-23 第 1 / 2 层补齐）。
-       *
-       * 用户要"正四面体 ABCD 棱长 3"，模型当时拿 `solid.create_prism`（三点底 + 拉伸）造出了**三棱柱** ——
-       * 因为动作层那时**没有**三棱锥。现在三层入口都在了：正四面体（`solid.create_tetrahedron`）、
-       * 正 N 棱锥（`solid.create_regular_pyramid`）、**任意多面体**（`solid.create_polyhedron`：顶点 + 面环；
-       * `polyhedron3` 的能力也从 `temporarily_unavailable` 改成了 `available`）。
-       * 所以这条规则现在的口径是：**把能造的列清**，造不了才如实说，**不许拿别的形状冒充**。
-       */
+      /** 能造的立体要列清、能造就别冒充：用户要"正四面体 ABCD 棱长 3"，模型当时拿 `solid. */
       "**能造的立体就是这些**：立方体、**四棱锥（底面是矩形）**、**正四面体（`solid.create_tetrahedron`）**、**正 N 棱锥（`solid.create_regular_pyramid`）**、圆柱、圆锥、**棱柱（`solid.create_prism`：底面多边形 + 拉伸）**，以及**任意多面体（`solid.create_polyhedron`：顶点 + 面环）**。要造别的形状（正八面体、棱台、题面直接给了坐标的那种）**就用最后这一条**，自己给出顶点与面环 —— 几何合法性由内核逐条校验（共面 / 自交 / 非零体积 / 绕向一致），算错会被拒并给你**逐条诊断**，照诊断改一次即可。**不要拿别的形状冒充**（例如拿三棱柱当正四面体）。",
       /**
-       * **立体必须由 `solid.*` 动作造**（2026-09-23，用户现场第二形态）。
-       *
-       * 有一次真实运行里，模型用约 10 个动作把 4 个顶点 / 6 条棱 / 4 个面**各自**拼成一只"正四面体"：
-       * 文档里于是**没有实体本身**（没有 `polyhedron3`），只剩一地互相引用的碎片 ——
-       * 删除、派生读数、截面全都失去依据（那次用户点任意一片都删不掉）。
+       * **立体必须由 `solid.*` 动作造**：有一次真实运行里，模型用约 10 个动作把 4 个顶点 / 6 条棱 / 4
+       * 个面各自拼成一只"正四面体"：文档里于是没有实体本身（没有 `polyhedron3`），只剩一地互相引用的碎片
+       * ——删除、派生读数、截面全都失去依据（那次用户点任意一片都删不掉）。
        */
       "**立体图形必须由 `solid.*` 动作创建**：立方体 / 四棱锥 / 圆柱 / 圆锥用 `solid.create_template`、棱柱用 `solid.create_prism`、正四面体用 `solid.create_tetrahedron`、正 N 棱锥用 `solid.create_regular_pyramid`、**任意多面体用 `solid.create_polyhedron`** —— 它们一次物化出实体与它的顶点 / 棱 / 面。**不要**用散落的 `planar.*` / `dynamic.*` 点、棱、面去拼一只实体：那样文档里没有实体本身，删除与读数都会失去依据。",
+      /** 面分三种，别混：现场：模型拿 `solid. */
       /**
-       * **面分三种，别混**（Task 3，2026-10-12）。
-       *
-       * 现场：模型拿 `solid.create_polyhedron` 去表达**开放**的平面图形（四边形 + 翻折片），
-       * 连撞三次"至少四个面" —— 而正确入口 `solid.create_face` 当时就在能力表里。
-       * 上一批只在**报错之后**才把这句话补进修复提示（`targetedTransportAdvice`）；
-       * 这一条把它放进**菜单本身**：第一次就该知道哪个动作管哪一类。
-       *
-       * 最后一句同样来自现场：模型随后**自己造了** `solid.create_segment` 想给面片补边 ——
-       * 而面片**自带边**，立体里根本没有线段动作（平面线段才叫 `planar.create_segment`）。
-       */
-      /**
-       * **只在**这一轮真的给了立体动作时**才说这一段**（Task 3）。
-       *
-       * 与"按场景只发布相关动作"同一条口径：一道纯平面题不该被提示词推向 3D 动作 ——
-       * 那段规则本身会点名 `solid.create_face`，而它并不在本轮菜单里。
+       * 只在这一轮真的给了立体动作时才说这一段：与"按场景只发布相关动作"同一条口径：一道纯平面题不该被提示词推向 3D 动作 ——那段规则本身会点名
+       * `solid.
        */
       ...(input.actionIds.some((actionId) => actionId.startsWith("solid."))
         ? ["**面分三种，别混**：**开放的面**（四边形、三角形片、翻折片这类不围出体积的平面图形）用 `solid.create_face`（每张给 `vertices` 与 `vertexNames`，它**自带面、也自带边**）；**只给一个面环的 `solid.create_polyhedron` 也等同于一张平面多边形**（兼容写法，物化结果相同，环必须用上每一个顶点）；**闭合实体**（要围出体积的多面体）用 `solid.create_polyhedron`（至少四个面）；沿折痕**折**用 `solid.fold`（折后坐标由内核算，不要手写）。**立体里两点连成一条线段**用 `solid.create_segment`：**只给两个点名**（`vertexNames`）—— 两端必须是图上**已经建出来**的点（题面点名的顶点、棱上的分点、折出来的点），坐标由前面几笔决定，**不要再写一遍坐标**；点名对不上会被当场拒。**平面的**线段才叫 `planar.create_segment`（它落在 `z=0` 上；在三维工作区里，`planar.*` 会物化成 z = 0 的**可见三维图元**，所以用它们画 z = 0 上的平面图形是允许的）。**题面说「画立体图形」不等于必须闭合**：如果图形本身是平面片 + 翻折片（例如平面四边形沿 EF 折起），按开放曲面画（`solid.create_face` + `solid.fold`）就是三维显示，**不要为了“立体”把它封成闭合多面体**（内核会因共面 / 棱不成对 / 零体积拒绝）。**不要自己造动作名**。"]
@@ -409,13 +299,7 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
       ...(input.actionIds.length > 0 ? input.actionIds.map((action) => `- ${action}`) : ["（这一轮没有任何可用动作：只能提问或作答）"]),
       "",
       "### 每个动作的 inputs 只能有下面这些字段（`alias` 是新对象的别名）",
-      /**
-       * 这一节由**动作登记表**生成（`describeActions`），而不是手写 —— 校验读的是同一张表。
-       *
-       * **不再 `slice(0, 12)`**（Fix round 1 / I8）：菜单那一段列出全部动作，而这里只列前 12 个时，
-       * 被截掉的动作只出现名字、没有字段契约 —— 紧接着的一句还是"白名单之外的字段一律被拒"。
-       * 请求三个技能（平面基础 + 圆锥曲线 + 动态绑定）去重就超过 12 个动作，所以这不是理论问题。
-       */
+      /** 这一节由动作登记表生成（`describeActions`），而不是手写 —— 校验读的是同一张表。 */
       ...describeActions([...input.actionIds]).map((action) => {
         const enums = Object.entries(action.enums).map(([field, values]) => `${field} 只能取 ${values.join(" | ")}`).join("；")
         return `- ${action.actionId}：${action.inputs.join(", ")}${enums.length > 0 ? ` · **${enums}**` : ""}`
@@ -438,12 +322,7 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
       "",
       "**关系由系统自己从题面里读，你不需要声明它们**（这一条是 2026-10-03 改的：以前要求你用 `relations` 表逐条声明，实测模型做不到，于是几何正确的计划也被拒）。你要做的只是让坐标**真的满足**题面那些关系 —— 系统抽出来后会逐条算残差，不满足会被拒。",
       "计划顶层的 `relations` 字段仍然接受（自愿声明也行，系统会一并核验），但**它不是必填、也不该为了它去猜**。",
-      /**
-       * **题面规范化**（2026-10-10 第二件）。上下文里有 `unreadClauses` 时才有这一栏 ——
-       * 那些是**系统读不懂**的从句（用户写的是课本中文，我们句型没那么宽）。
-       * 明确写出"只换说法、不许改条件"：模型既能规划又能改写时，它有动机把题面改弱成自己能画的样子，
-       * 而那是本仓最忌讳的失效方式。判据在 `promptNormalization.ts` 的四道阀里，这里只把话说清。
-       */
+      /** 题面规范化。上下文里有 `unreadClauses` 时才有这一栏 ——那些是系统读不懂的从句（用户写的是课本中文，我们句型没那么宽）。 */
       "上下文里**有** `unreadClauses`（我们读不懂的题面从句）时，请在计划顶层给出 `normalisations`：`[{\"original\":\"原话里逐字出现的那一段\",\"normalized\":\"同一件事的标准写法\"}]`。**只换说法，不许改条件**（不许新增、删除或弱化任何条件）—— 指不回原文、引入原文没有的点名、或把关系换弱的条目，系统会**直接丢弃**，那条题设照旧算「未核验」。没有 `unreadClauses` 时不要写这个字段。",
       "**请用 `vertexNames` 说出每个顶点的名字**（例如 `[\"P\",\"A\",\"B\",\"C\",\"D\"]`，与 `vertices` 一一对应）。系统靠它把题面里的「AB ⊥ AD」对上具体哪两个顶点；**不给 `vertexNames` 时系统无法核验这些关系**，不会靠猜题面点名顺序认顶点；请明确给出每个坐标对应的名字。"
     )
@@ -499,32 +378,22 @@ function contextJson(context: ModelContext, conversation?: ConversationContext):
       confirmedFacts: conversation.facts.slice(0, MAX_PROMPT_CONVERSATION_FACTS).map((fact) => ({ id: fact.id, key: fact.key, text: fact.text })),
       summary: conversation.summary,
       /**
-       * **不再在这里截一次**（Fix round 2 / item 4）：条数与字符都由
-       * `buildConversationContext` 定（§5.3 的 35% 段 + `MAX_MESSAGE_LIMIT`）。
-       * 这里再写一个 `MAX_PROMPT_MESSAGES = 12` 就是"预算按 24 条算、模型只看 12 条"——
-       * 与事实那一处同一种漂移，所以渲染照单全收。
+       * 不再在这里截一次：条数与字符都由`buildConversationContext` 定（§5.3 的 35% 段 +
+       * `MAX_MESSAGE_LIMIT`）。
        */
       recentMessages: conversation.messages.map((message) => ({ role: message.role, text: message.text }))
     }),
     scene: {
       summary: conversation?.observation.summary ?? "",
       /**
-       * **我们读不懂的题面从句**（2026-10-10 第二件）：只在存在时出现。
+ * 我们读不懂的题面从句：只在存在时出现。
        * 模型据此给 `normalisations`；判据在 `promptNormalization.ts` 的四道阀里。
        */
       ...(context.unreadClauses === undefined ? {} : { unreadClauses: context.unreadClauses }),
       facts: context.facts.slice(0, MAX_PROMPT_FACTS).map((fact) => ({ id: fact.id, text: fact.text, origin: fact.origin })),
       /**
-       * **派生立体读数**（规格 §3.4 / §6.2）。
-       *
-       * 与 `recentMessages` 同一条纪律：**这里不再截一次** —— 条数由
-       * `contextBuilder` 的两个组装函数按同一组常量夹紧（`buildConversationContext`
-       * 是提示词真正渲染的那一份，它自己会留 `truncated_derived` 警告；这里再写一个上限
-       * 就是"预算按一份扣、模型只看另一份"的老毛病）。
-       * 场景那一份优先（它是运行里刚观察到的当前事实），没有会话时才回落到上下文里那份。
-       *
-       * `sourceId` 一起渲染（Fix round 1 / M1）：同一只实体上的两条截面读数只有它不同，
-       * 不带它模型就分不清"这个 polygon 是哪条截面的"。
+       * 派生立体读数（规格 §3.4 / §6.2）：与 `recentMessages` 同一条纪律：这里不再截一次 ——
+       * 条数由`contextBuilder` 的两个组装函数按同一组常量夹紧（`buildConversationContext`是提示词真正渲染的那一份，它自己会留 `truncated_derived` 警告；这里再写一个上限就是"预算按一份扣、模型只看另一份"的老毛病）。
        */
       derived: (conversation?.observation.derived ?? context.derived).map((entry) => ({
         entityId: entry.entityId,

@@ -1,18 +1,6 @@
 /**
- * **"点预览就建图元"**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 两条命令：`createFromPreview`（3D 预览 → 交面 / 交点 / 交线 / 截面）与
- * `createIntersectionFromPreview`（平面画布预览 → 交点）。它们承载的是同一套心智：
- * **看到什么就创建什么** —— 用户指的是画面上那一块，不是从菜单里挑一个类型。
- *
- * ## 三条写在这里的口径
- *
- * 1. **几何留空，由同一事务重算**：交面 / 交线新建时 `points` / `segments` 是空的，
- *    `addPrimitive` 会在同一笔里按来源算出来 —— 界面上看不到"先空后有"的那一帧。
- * 2. **`hint` 是"用户点的是哪一个解"**：重算按"离 hint 最近"继续认领同一份，
- *    所以解的数量或顺序变了也不会串位。
- * 3. **预览里的"截面"复用 `addSection`**（依赖注入进来的那一个）：不在预览这条路上
- *    另写一份剖切平面逻辑 —— 两条路各写一遍就会长出"从预览建的和从按钮建的截面不一样"。
+ * "点预览就建图元"：两条命令：`createFromPreview`（3D 预览 → 交面 / 交点 / 交线 /
+ * 截面）与`createIntersectionFromPreview`（平面画布预览 → 交点）。
  */
 
 import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"

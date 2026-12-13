@@ -14,52 +14,7 @@ import { normalizeGeometryPrompt } from "./latexNormalisation"
 import { SHARED_SCOPE_ID, parseSubquestionScopeId, subquestionScopeId } from "./numberedProblem"
 
 /**
- * **统一数学状态 IR**（设计 2026-10-04 §3；Phase N1）。
- *
- * ## 为什么要有这一层，而不是继续用 `DiagramObligationSet`
- *
- * 现有的 `DiagramObligationSet` 把三件不同的东西混在一只信封里：**题设**（`givens`）、
- * **目标**（`goals`，一串裸字符串）、**自由选择**（`freeChoices`，一串点名），
- * 外加一份 `unverified`。三者在产品上是三种角色，而裸字符串的 goals 连自己在原文哪里
- * 都说不出来 —— 于是"这条目标是模型编的还是原题写的"无从核验。
- *
- * 这一层**不新写解析器**：原话清单仍然只由 `parseDiagramObligations` 产出
- *（"模型自报 relations 不得取代原话清单"是这个项目的红线）。IR 做的是把它的产出
- * **升格**成每条都有角色、可判性和容差的 claim，并保留一个**双向兼容适配**：
- * `toLegacyObligationSet` 能把 IR 还原成逐字段相等的旧结构，所以两个既有调用点
- * （`planCompiler.ts:299-301`、`draftStore.ts:358-360`）的语义一个字节都没变（R4）。
- *
- * ## 判定力（judgeability）怎么定，为什么不"看起来像几何就算 supported"
- *
- * `supported` 的含义**很窄**：现有 verifier 能在这份 IR 上给出一个有意义的数
- *（`diagramVerification.ts` 的 `calculate`）。所以：
- * - **有现成判据的题设种类**（`diagramVerification.ts` 的 `calculate` 覆盖的那些）→ `supported`；
- *   这份名单就是代码里的 `JUDGED_KINDS` —— **不要在注释里另抄一份**（抄过一次，抄漏了 `pointCoordinate`）。
- * - 解析器将来看得懂、但还没有判据的种类 → `ambiguous`（现在一条都没有）；
- * - **目标和自由选择一律 `unsupported`** —— 现有核验**从不判定目标**（目标的核验是
- *   N2/N5 的事），把目标标成 `supported` 会让界面以为"系统验证了这道题"。
- *
- * 判错这一格的代价很具体：用户看到"已支持"就会以为系统证明了它。所以宁可窄一点。
- *
- * ## 为什么**模型声明的 `relations` 不进这份 IR**（裁决 R7：有记录的偏离）
- *
- * 计划的 Files 清单里点了 `contracts.ts` 与 `relations.ts`，N1 的目标描述也点了 `PlanRelation`。
- * 本任务**有意不改那两个文件**，IR 里也没有 `PlanRelation` 的一等公民。理由三条：
- *
- * 1. **设计定的口径**：模型自报的 `relations` **不是**统一状态的来源，只能当**附加线索**
- *    （设计 §5.2 与"Obligation IR 只由原话清单产出"那条红线）。把它塞进 IR 会让
- *    "模型说它垂直"变成一条与题设同级的 claim —— 那正是"模型自报取代原话清单"的入口。
- * 2. **relation 类判据已经在了，只是换了形态**：线线垂直/平行在 IR 里就是
- *    `kind: "perpendicular" | "parallel"` 的 obligation（由原话驱动），而**判定**仍然走
- *    既有那条唯一路径 —— `diagramVerification.calculate` → `relations.relationResidual`
- *    （`relations.ts` 的模块注释写明它是"关系判据的唯一真源"，坐标版与内核逐式同源）。
- *    所以"relation 没有进 IR"不等于"relation 没人判"，而是**判据不搬家**。
- * 3. **硬塞属 YAGNI**：`PlanRelation` 的形状（`id` / `kind` / `targets[].vertex` / `value`）是
- *    给"编辑期声明表"用的，与 IR 需要的"角色 + 原话区间 + 判性"不是一回事。等真有某个阶段
- *    需要"把模型声明与题设 claim 对齐"（N4 的开放题编译才可能），那时按那个阶段的判据再加，
- *    而不是现在按清单凑一个字段。
- *
- * 一句话：**IR 的可追溯性来自原话，relation 只是佐证；佐证不进账本，判据不搬第二处。**
+ * 统一数学状态 IR：现有的 `DiagramObligationSet` 把三件不同的东西混在一只信封里：题设（`givens`）、目标（`goals`，一串裸字符串）、自由选择（`freeChoices`，一串点名），外加一份 `unverified`。
  */
 
 /** 有现成判据的题设种类（`diagramVerification.ts` 的 `calculate` 覆盖这些）。 */
@@ -69,22 +24,22 @@ const JUDGED_KINDS: ReadonlySet<DiagramObligationKind> = new Set<DiagramObligati
   "conicAxes", "conicChord", "tangentAt", "functionGraph", "commonTangent",
   "angleBisector", "chordCenterDistance", "arcLength",
   "incenter", "centroid", "orthocenter", "excenter", "circumcenter", "midline",
-  /** Task 11：面积由核验器**从最终坐标自己算**（`diagramVerification.calculate` 的 `area` 支）。 */
+  /** Task 11：面积由核验器从最终坐标自己算（`diagramVerification.calculate` 的 `area` 支）。*/
   "area",
-  /** Task 13 边界（2026-10-14）：线面角由核验器从最终坐标自己算（`linePlaneAngle` 支）。 */
+  /** Task 13 边界：线面角由核验器从最终坐标自己算（`linePlaneAngle` 支）。*/
   "linePlaneAngle",
-  /** Task 15 边界（2026-10-14）：交点个数由核验器从**图上那条曲线**自己数（`functionLineIntersections` 支）。 */
+  /** Task 15 边界：交点个数由核验器从图上那条曲线自己数（`functionLineIntersections` 支）。*/
   "functionLineIntersections",
   "lineEquation",
-  /** 施工单①（2026-10-15）：点在不在曲线上，由核验器拿内核的残差从**图上那一点**自己算（`pointOnConic` 支）。 */
+  /** 施工单①：点在不在曲线上，由核验器拿内核的残差从图上那一点自己算（`pointOnConic` 支）。*/
   "pointOnConic",
-  /** 2026-10-15：点在线段上（共线 + 落在线段内），由核验器从最终坐标自己算（`pointOnSegment` 支）。 */
+  /** 2026-10-15：点在线段上（共线 + 落在线段内），由核验器从最终坐标自己算（`pointOnSegment` 支）。*/
   "pointOnSegment",
-  /** A3（2026-10-26）：矩形（非退化 + 闭合 + 共面 + 四个直角），由核验器自己算。 */
+  /** A3：矩形（非退化 + 闭合 + 共面 + 四个直角），由核验器自己算。*/
   "rectangle",
-  /** 2026-11-01：实体标量尺寸、球心与棱柱形状，由核验器从最终图元自己算。 */
+  /** 2026-11-01：实体标量尺寸、球心与棱柱形状，由核验器从最终图元自己算。*/
   "solidDimension", "solidCenter", "solidPrismShape",
-  /** T04（2026-11-16）：圆锥曲线参数定义域约束（如 `a>b>0` / `m>0`），对照drawn圆锥曲线半轴大小检验。 */
+  /** T04：圆锥曲线参数定义域约束（如 `a>b>0` / `m>0`），对照drawn圆锥曲线半轴大小检验。*/
   "parameterDomain",
   "collinear",
   "pointLineCoord",
@@ -103,27 +58,27 @@ function toleranceFor(kind: DiagramObligationKind, value: number | undefined): O
   // 平面角与二面角同一把尺子（都是"度"，容差不能有两套）；线面角是同一族的第三个数。
   if (kind === "planarAngle" || kind === "equalAngle" || kind === "linePlaneAngle") return { kind: "angular", value: ANGLE_TOLERANCE_DEGREES }
   /**
-   * **角平分线量的也是"度"**（2026-10-20）：残余是"两个角之差"与"内外之和差"，两把都是角度尺，
+ * 角平分线量的也是"度"：残余是"两个角之差"与"内外之和差"，两把都是角度尺，
    * 与平面角同一把 —— 不写这一行它会掉进下面的 `undefined`，而核验器那边给的是角度容差，
    * 同一件事就出现了两种说法。
    */
   if (kind === "angleBisector") return { kind: "angular", value: ANGLE_TOLERANCE_DEGREES }
-  /** **弦心距与弧长都是长度量**（2026-10-20）：与 `fixedLength` 同一把尺子。 */
+  /** 弦心距与弧长都是长度量：与 `fixedLength` 同一把尺子。*/
   if (kind === "chordCenterDistance" || kind === "arcLength") return { kind: "absolute", value: distanceTolerance(value ?? 1) }
-  /** **内心比的是"到三条边的距离差"**（2026-10-20）：也是长度量，同一把尺子。 */
+  /** 内心比的是"到三条边的距离差"：也是长度量，同一把尺子。*/
   if (kind === "incenter") return { kind: "absolute", value: distanceTolerance(value ?? 1) }
-  /** **重心 / 垂心 / 旁心比的都是"点差多少"**（2026-10-20）：长度量，同一把尺子。 */
+  /** 重心 / 垂心 / 旁心比的都是"点差多少"：长度量，同一把尺子。*/
   if (kind === "centroid" || kind === "orthocenter" || kind === "excenter") return { kind: "absolute", value: distanceTolerance(1) }
-  /** **外心比的是"到三个顶点的距离差"**（2026-10-20）：长度量，同一把尺子。 */
+  /** 外心比的是"到三个顶点的距离差"：长度量，同一把尺子。*/
   if (kind === "circumcenter") return { kind: "absolute", value: distanceTolerance(1) }
-  /** **中位线比的是"端点到中点的偏差"**（2026-10-20）：长度量，按边长缩放。 */
+  /** 中位线比的是"端点到中点的偏差"：长度量，按边长缩放。*/
   if (kind === "midline") return { kind: "absolute", value: distanceTolerance(1) }
   /** 矩形残差是长度（闭合/共面），量级随边长走；角那一步用的是无量纲点积，见核验器。 */
   if (kind === "rectangle") return { kind: "absolute", value: distanceTolerance(1) }
   /**
-   * **实体标量尺寸**（2026-10-20 补）：半径 / 高 / 母线 / 底边长这些是长度，面积与体积随量级走 ——
+ * 实体标量尺寸：半径 / 高 / 母线 / 底边长这些是长度，面积与体积随量级走 ——
    * 核验器那边用的是同一把 `distanceTolerance(量级)`，这里按题面写的那个数取量级。
-   * **漏了这一行它就会掉进 `undefined`**（这一条与角平分线那次是同一类漏：判据给尺子、IR 不给）。
+ * 漏了这一行它就会掉进 `undefined`（这一条与角平分线那次是同一类漏：判据给尺子、IR 不给）。
    */
   if (kind === "solidDimension") return { kind: "absolute", value: distanceTolerance(value ?? 1) }
   if (kind === "solidCenter") return { kind: "absolute", value: distanceTolerance(1) }

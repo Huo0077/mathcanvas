@@ -47,15 +47,8 @@ export function normalizeVector3(vector: Vector3): Vector3 {
 }
 
 /**
- * 判据的**尺度**：模型自身有多大（各分量绝对值的最大值）。
- *
- * 固定小数位在 1e6 量级的坐标上会把合法的形状判成退化（浮点残差随尺度增长），而绝对容差在
- * 1e-3 量级的模型上又会放过真正退化的输入 —— 所以容差一律**按尺度取**（与 `sections3d.ts` 的
- * `quantumFor` 同一套思路）。
- *
- * **这份定义只有一个家**（2026-10-10 用户现场）：棱柱与多面体原先各写一份，连共面容差都不同
- *（棱柱 `scale * 1e-9`、多面体用 `areCoplanar` 的默认绝对 `1e-10`），于是**同样的形状
- * 做成棱柱能过、做成多面体被拒** —— 而模型只有一次修复机会。
+ * 判据的尺度：模型自身有多大（各分量绝对值的最大值）：固定小数位在 1e6 量级的坐标上会把合法的形状判成退化（浮点残差随尺度增长），
+ * 而绝对容差在1e-3 量级的模型上又会放过真正退化的输入 —— 所以容差一律按尺度取（与 `sections3d.
  */
 export function extentOf(points: readonly Vector3[]): number {
   return points.reduce((largest, point) => Math.max(largest, Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)), 0)
@@ -87,16 +80,7 @@ export function maxPlaneDeviation(points: readonly Vector3[]): number {
   return points.reduce((largest, point) => Math.max(largest, Math.abs(dotVector3(plane.normal, subtractVector3(point, origin)))), 0)
 }
 
-/**
- * 模型自身的**尺寸**（以第一个点为基准的各分量最大差；与 `extentOf` 至多差一个因子 2）。
- *
- * **这条边界是 2026-10-10 被一条既有用例逼出来的**：一只**平移到 1e9** 的单位立方体，
- * `extentOf` 是 1e9，于是 `scale² * 1e-12 = 1e6` 把面积 1 的面判成"零面积"——而它明明是只好立方体。
- *
- * **所以判据尺度分两种，别混**：
- * - **浮点噪声** ∝ 坐标量级 ⇒ 用 `extentOf`（点互异那种"两个点是不是同一个"的判据）；
- * - **几何退化** ∝ 形状尺寸 ⇒ 用这一条（面积、共面那种"这块面是不是真的面"的判据）。
- */
+/** 模型自身的尺寸（以第一个点为基准的各分量最大差；与 `extentOf` 至多差一个因子 2）。 */
 export function modelSpan(points: readonly Vector3[]): number {
   if (points.length === 0) return 0
   const first = points[0]
@@ -127,13 +111,7 @@ export function maxTriangleArea(points: readonly Vector3[]): number {
   return largest
 }
 
-/**
- * 环是否有非零面积：存在一组三点不共线即可（**尺度的平方**用于把判据归一化）。
- *
- * **这份定义只有一个家**（2026-10-10 用户现场）：棱柱与多面体原先各写一份 ——
- * 棱柱按 `scale² * 1e-12` 判，多面体用的是"叉积**精确不为零**"，于是同一个退化环
- * 在两个入口得到两个答案。
- */
+/** 环是否有非零面积：存在一组三点不共线即可（尺度的平方用于把判据归一化）。 */
 export function hasNonZeroArea(points: readonly Vector3[], scale: number): boolean {
   if (points.length < 3) return false
   const first = points[0]

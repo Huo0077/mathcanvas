@@ -4,20 +4,8 @@ import { dotVector3, lengthVector3, scaleVector3, subtractVector3, type Plane3, 
 import { circleConic3, type Conic3 } from "./quadrics"
 
 /**
- * 球 ∩ 平面（实施计划 Task 2）：**解析**判定，不是把球切成多面体再求交。
- *
- * 设 `n̂ = n/|n|`、有符号距离 `d = (n·C + constant)/|n|`，则交圆圆心 `C − d·n̂`、半径 `√(r² − d²)`。
- * 三种结局：`|d| > r` 空集、`|d| ≈ r` 单点切触、`|d| < r` 圆。
- *
- * ## 两条写在这里的纪律
- *
- * 1. **容差与模型尺度同源**（相对容差，见 `RELATIVE_TOLERANCE`）。绝对阈值两头都错：小模型上把真实的
- *    间隙读成"相切"，大模型上把数值噪声读成"不相交"。两个方向在 `sphere.test.ts` 里各有一条用例。
- * 2. **不伪造型状**。法向为零 / 非有限、半径非正或非有限一律 `invalid`，不返回一个"看着像"的圆；
- *    退化到切点时也不返回一个"极扁的圆"（那时 `√(r²−d²)` 已经落进噪声）。
- *
- * 球是**无端面**的实体，所以交圆整条都在球面上：`loops` 就是一段完整参数域 `[0, 2π]` 的圆锥曲线，
- * 不需要圆柱 / 圆锥那套"端面弦"裁剪（见 `section-quadric.ts` 的对照）。
+ * 球 ∩ 平面：解析判定，不是把球切成多面体再求交：设 `n̂ = n/|n|`、有符号距离 `d = (n·C + constant)/|n|`，
+ * 则交圆圆心 `C − d·n̂`、半径 `√(r² − d²)`。
  */
 
 /** 球的解析形状 —— 文档里存的就是这两个数（`SpherePrimitive.center` / `.radius`）。 */

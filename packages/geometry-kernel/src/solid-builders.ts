@@ -312,12 +312,7 @@ export function createBuilderContext(prefix = "solid"): BuilderContext {
 
 export function buildFromPoints(input: FromPointsInput, context: BuilderContext): SolidBuildResult {
   const diagnostics: GeometryDiagnostic[] = []
-  /**
-   * **判据的尺度只算一次**（2026-10-10 用户现场，第二次）：下面三条判据（点互异 / 面环面积 /
-   * 面环共面）**全部按模型自身大小取容差** —— 与棱柱那条同一口径。原先三条各一套写法
-   *（坐标字符串全等 / 叉积**精确**非零 / `areCoplanar` 的绝对 `1e-10`），于是同一个退化环
-   * 在两个入口会得到两个答案。
-   */
+  /** 判据的尺度只算一次：下面三条判据（点互异 / 面环面积 /面环共面）全部按模型自身大小取容差 —— 与棱柱那条同一口径。 */
   const vertices = Array.isArray(input?.vertices) ? input.vertices : []
   /** 两种尺度各司其职（见 `modelSpan` 的注释）：噪声看坐标量级，几何退化看形状尺寸。 */
   const scale = extentOf(vertices)
@@ -460,7 +455,7 @@ export function buildOpenSurface(input: FromPointsInput, context: BuilderContext
 
 export function buildPrism(input: PrismInput, context: BuilderContext): SolidBuildResult {
   const diagnostics: GeometryDiagnostic[] = []
-  /** 与 `buildFromPoints` 同一条口径：底面判据的容差按底面自身尺度取（2026-10-10 现场）。 */
+  /** 与 `buildFromPoints` 同一条口径：底面判据的容差按底面自身尺度取。*/
   const base = Array.isArray(input?.base) ? input.base : []
   const baseScale = extentOf(base)
   const baseSpan = modelSpan(base)
@@ -538,12 +533,8 @@ function buildPyramid(input: PyramidInput, context: BuilderContext): SolidBuildR
 }
 
 /**
- * **正四面体**的输入：底面（等边三角形）中心 + 棱长。
- *
- * 为什么它是内核的一等构造器，而不是"棱锥换个三角形底"：`buildPyramid` 的底面是**矩形**
- * （`baseSize.x/y`），`buildPrism` 的顶面是底面的**平移副本** —— 两者都表达不出"四个顶点、
- * 六条等长棱、四个三角面"这个形状。而用户会直接要它（"画一个正四面体 ABCD，棱长为 3"），
- * 动作层没有对应动作时，模型只能拿最接近的**冒充**（用户现场：正四面体被做成了三棱柱）。
+ * 正四面体的输入：底面（等边三角形）中心 + 棱长：为什么它是内核的一等构造器，而不是"棱锥换个三角形底"：`buildPyramid`
+ * 的底面是矩形（`baseSize.
  */
 /**
  * **正 N 棱锥**的输入：底面（正 N 边形）中心 + 边数 + 底面**外接圆半径** + 高。
@@ -790,12 +781,7 @@ export function templateEdgeLabel(index: number): string {
 }
 
 /**
- * **棱柱**子对象的自动标签（Fix round 2 / M5）。
- *
- * 为什么与模板分开：`templatePointLabel` 的 `A…Z` 是**模板迁移**的判据
- * （`solidTemplates.ts` 的 `realignTemplateChildren` 按它决定"这个名字是不是自动生成的，
- * 可以跟着新拓扑重编"）。棱柱的标签如果长得一模一样，两族对象在文档里就分不出来，
- * 将来哪一边改迁移规则都会误伤另一边。棱柱给 `P1…` 与 `棱柱棱 1…`，与模板的 `A…` / `棱 1…` 明确区分。
+ * 棱柱子对象的自动标签：为什么与模板分开：`templatePointLabel` 的 `A…Z` 是模板迁移的判据（`solidTemplates.
  */
 export function prismPointLabel(index: number): string {
   return `P${index + 1}`

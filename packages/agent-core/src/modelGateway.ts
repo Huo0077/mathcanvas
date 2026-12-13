@@ -1,30 +1,6 @@
 import type { ModelChannel } from "./outputParser"
 
-/**
- * **模型网关与通道选择**（Task 2.3 Step 3）。
- *
- * 计划原文：`ModelGateway.generate(context, tools, profile): AsyncIterable<ModelEvent>`
- * 支持原生工具、严格 JSON、文本信封三种通道，并且：
- * - **Do not send a tool schema to providers that failed capability verification**；
- * - **return `CAPABILITY_UNAVAILABLE` when no safe channel remains**。
- *
- * ## 为什么"能力证据"必须显式，而不能靠探测
- *
- * 一个 provider 声称兼容 OpenAI 并不代表它支持 tools。把工具 schema 发给一个会**静默忽略**它的
- * 服务，结果是模型在散文里"描述"它想调用什么，而系统这边什么也没发生 —— 用户看到一段解释、
- * 画布上什么都没变。所以通道选择只能依据**已验证的证据**（`capabilities`），
- * 而不是依据品牌名或"看起来兼容"。
- *
- * 三种通道的能力要求：
- * | 通道 | 需要什么证据 |
- * | --- | --- |
- * | `native_tools` | `tools === "verified"`（**唯一**敢发工具 schema 的情形） |
- * | `strict_json` | `json === "verified"` |
- * | `fenced_text` | 无需额外能力（任何会说话的模型都能返回一段文本） |
- *
- * 一个都不会用、或者全都失败时返回 `CAPABILITY_UNAVAILABLE` 并且**如实说明缺哪一项证据** ——
- * 这比伪造一个通道然后失败要好。
- */
+/** 模型网关与通道选择：计划原文：`ModelGateway. */
 
 export type CapabilityEvidence = "verified" | "declared" | "failed" | "unknown"
 
@@ -70,12 +46,7 @@ export function selectChannel(profile: ProviderProfile, needsTools: boolean): Ch
   return { ok: true, channel: "fenced_text" }
 }
 
-/**
- * 视觉输入是否可用。
- *
- * 与通道选择分开是因为它决定的是"这次运行能不能带图"，而不是"输出走哪条路"，
- * 而且计划 Task 2.3 明确要求"a successful text ping must not mark vision verified"。
- */
+/** 视觉输入是否可用：与通道选择分开是因为它决定的是"这次运行能不能带图"，而不是"输出走哪条路"，而且。 */
 export function canSendImages(profile: ProviderProfile): boolean {
   return profile.capabilities.vision === "verified"
 }

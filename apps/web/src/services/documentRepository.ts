@@ -1,23 +1,5 @@
 import type { Workspace } from "@draw/dsl"
-/**
- * **项目仓储客户端**（Task 1.6 的前端那一半）。
- *
- * 计划原文要求 `documentService` 接到仓储上。这一层就是那座桥：
- * 把 Rust 侧的事务性存储（SQLite + CAS + 幂等）包装成前端能用的形状。
- *
- * ## 三条纪律
- *
- * 1. **内容哈希在前端算**。规则在 `scene-graph` 的 `contentFingerprint` 里
- *    （剔掉 `revision` / `updatedAt`、`visible: true` 视同缺省）。在 Rust 里再实现一遍
- *    必然分叉，而分叉的后果是**同一份文档有两个哈希** —— CAS 会永远失败，
- *    且看起来像"并发冲突"，排查方向完全被带偏。
- * 2. **幂等键由调用方给，且必须稳定**。`idempotencyKey(runId, contentHash)` 是纯函数：
- *    同一件事重算得到同一把键。这样"网络重试"与"用户点了两次"都落到同一条记录上，
- *    而不会推进两次 generation。
- * 3. **失败要分成能照做的类别**。`not_a_desktop_shell` 是"这是浏览器，去装桌面版"；
- *    `stale_head` 是"别人改过了，重新读一遍再保存"；两者混成一句"保存失败"
- *    会让用户去重试一件永远不会成功的事。
- */
+/** 项目仓储客户端：计划原文要求 `documentService` 接到仓储上。 */
 
 import type { GeometryDocument } from "@draw/dsl"
 import { contentFingerprint, createDocumentHandle, type DocumentHandle } from "@draw/scene-graph"

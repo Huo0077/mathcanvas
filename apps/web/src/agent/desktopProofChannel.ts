@@ -11,26 +11,9 @@ import {
 import { invokeDesktop, isDesktopShell, NoDesktopShellError } from "../services/desktopRuntime"
 
 /**
- * **产品侧真正去调 Lean 的那一段**（V2 GREEN 缺口③的第二半：从库到桌面命令的接线）。
- *
- * 库里的编排（`@draw/agent-core` 的 `attemptAutomaticProof`）只认一个**端口** `ProofChannel`；
- * 这个模块提供桌面壳里的那一个实现，并在浏览器里如实报"这里跑不了"。
- *
- * ## 三条边界
- *
- * 1. **浏览器里不是错误，是一种状态**：形式证明后端要 Lean 工具链与 7.5 GB 的 mathlib，
- *    它们不在浏览器里。所以浏览器那条通道返回 `unavailable` + 一句人能读的理由 ——
- *    而不是抛、也不是假装跑过。
- * 2. **IPC 回来的东西是**不可信输入**：`check_lean_proof` 的返回值要**逐字段校验**
- *    （`outcome` 必须在四个词里、`exitCode` 必须是数字或 null、输出必须是字符串）。
- *    形状不对 ⇒ `failed` + 说清哪里不对。**绝不允许**一个畸形的回包变成"验证通过"。
- * 3. **命令名与参数逐字固定**：`check_lean_proof` + `{ source, timeoutMs }`。
- *    不接受可执行文件路径、不接受 shell 文本 —— 跑什么由桌面侧的**环境变量**决定。
- *
- * ## 产品入口
- *
- * `proofExport` 开启时，隔离草稿的 `automaticProofStage` 调用本通道；结果随预览进入确认面板。
- * 默认关闭时不调用；后端不可用不阻断普通作图。受限引理已证不代表整道题已证。
+ * 产品侧真正去调 Lean 的那一段：库里的编排（`@draw/agent-core` 的
+ * `attemptAutomaticProof`）只认一个端口 `ProofChannel`；这个模块提供桌面壳里的那一个实现，
+ * 并在浏览器里如实报"这里跑不了"。
  */
 
 /** 通道回包的四个词（与 Rust 侧 `LeanOutcome`、与库里的 `ProofChannelOutcome` 逐字同形）。 */
@@ -70,11 +53,8 @@ export function normalizeProofChannelResult(raw: unknown): ProofChannelResult {
   const durationMs = raw.durationMs
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs)) return rejected(`durationMs=${JSON.stringify(durationMs)} 不是有限数字`)
   /**
-   * **版本串**（2026-10-10 加）：桌面命令问回来的"跑这次证明用的那个二进制"。
-   *
-   * 它**可以缺席**（老版本命令、或问不到），但**一旦出现就必须是字符串或 `null`** ——
-   * 一个数字或对象混进来会让适配器把它当版本用（`String(x)` 之后恰好非空），
-   * 那就是"拿一个不是版本的字符串当版本"。所以这里是 fail-closed 的。
+   * 版本串：桌面命令问回来的"跑这次证明用的那个二进制"：它可以缺席（老版本命令、或问不到），但一旦出现就必须是字符串或 `null`
+   * ——一个数字或对象混进来会让适配器把它当版本用（`String(x)` 之后恰好非空），那就是"拿一个不是版本的字符串当版本"。
    */
   const backendVersion = raw.backendVersion
   if (backendVersion !== undefined && backendVersion !== null && typeof backendVersion !== "string") {

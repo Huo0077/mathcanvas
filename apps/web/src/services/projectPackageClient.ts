@@ -3,23 +3,9 @@ import { sha256HexBytes } from "@draw/agent-core"
 import { invokeDesktop, NoDesktopShellError } from "./desktopRuntime"
 
 /**
- * **项目包客户端**（Task 1.6 Step 4/5 的前端那一半）。
- *
- * Rust 侧的五条命令（`put_attachment` / `read_attachment` / `collect_attachments` /
- * `export_package` / `import_package`）与它们的判据**都已经在了**，缺的是"用户在界面上
- * 能不能做到"。这一层是那座桥：把命令包装成前端能用的形状，界面只跟它打交道。
- *
- * ## 三条纪律
- *
- * 1. **附件的哈希由前端按原始字节算**。`put_attachment` 会拿调用方声明的哈希去校验
- *    它落盘的字节（那正是"名字就是内容的 SHA-256"这条设计的一半），所以哈希**不是**
- *    调用方随便给的参数 —— 它由这里从字节算出来。算的是**原始字节**而不是 UTF-8 编码后的
- *    文本：一张 PNG 的 `0x89` 会被 UTF-8 编成两个字节，那样算出来的哈希与 Rust 侧永远对不上，
- *    症状是"每一次附加都失败，理由却是内容哈希不符"。
- * 2. **"在浏览器里"与"IPC 失败"分开报**。前者是**正常状态**（同一个 web 产物既要能当网页
- *    打开、也要能在 Tauri 里跑），后者才要给原因。
- * 3. **不假装成别的东西**。导出目的地由调用方给（见下），我们不猜用户想存哪 ——
- *    猜错的代价是文件出现在一个他找不到的地方，而他以为没导出成功。
+ * 项目包客户端：Rust 侧的五条命令（`put_attachment` / `read_attachment` /
+ * `collect_attachments` /`export_package` / `import_package`）与它们的判据都已经在了，
+ * 缺的是"用户在界面上能不能做到"。
  */
 
 export type PackageFailureCode = "no_desktop_shell" | "ipc_failed"

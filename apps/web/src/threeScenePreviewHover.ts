@@ -6,25 +6,7 @@ import type { ThreeSceneViewProps } from "./threeScene"
 import { applyPreviewHighlight } from "./threePrimitives"
 
 /**
- * **3D 预览的悬停判定与高亮**（从 `threeSceneEffect.ts` 里按阶段切出来的第二块，评审方案 2）。
- *
- * 四件事：按指针位置求世界射线（`raycasterAt`）、在候选预览里挑出**更具体**的那一份
- *（`previewHitAt`）、就地改材质做高亮（`setPreviewHoverKey`）、以及把"悬停在哪一份"告诉状态栏
- *（`updatePreviewHover` / `pointerleave`）。
- *
- * ## 三条写在这里的口径
- *
- * 1. **同一处命中好几份预览时取更具体的**：点 > 线 > 面（`previewSpecificity`）。交线的拐点上同时
- *    压着交点标记、交线命中带与两边的交面片，用户指的是那个点；只有面片中间没有更具体的东西才归交面。
- * 2. **高亮是就地改材质**，不触发内容重建 —— 一次重建要重算整场几何，悬停每动一下都重建是不可接受的。
- * 3. **状态栏跟着指针换**：从一份预览滑到另一份时要重新说一遍"这是什么、点下去创建什么"，
- *    所以"换了哪一份"与"还悬停着没有"是两个不同的判据（`lastPreview` / `previewHovering`）。
- *
- * ## 依赖里的两个 Map 是"稳定身份"
- *
- * `previewGroups` / `previewByKey` 原来在每次内容同步时**重新赋值**成新的 Map；为了让它们能作为
- * 稳定依赖传给本模块，内容同步改成了 `.clear()`（同一只 Map 就地清空再填）。语义不变：
- * 两边读的都是"当前这一份"，只是引用不再换。
+ * 3D 预览的悬停判定与高亮：四件事：按指针位置求世界射线（`raycasterAt`）、在候选预览里挑出更具体的那一份（`previewHitAt`）、就地改材质做高亮（`setPreviewHoverKey`）、以及把"悬停在哪一份"告诉状态栏（`updatePreviewHover` / `pointerleave`）。
  */
 
 export interface ThreeScenePreviewHoverDeps {
@@ -124,16 +106,7 @@ export function createThreeScenePreviewHover({ camera, previewGroups, previewByK
     lastHoverPoint = pointFromEvent(event)
     applyPreviewHoverAt(lastHoverPoint)
   }
-  /**
-   * **悬停自愈**：内容（预览）重建之后，用**最后一次指针位置**重算一遍悬停。
-   *
-   * 现场（2026-10-02 追查的那条 e2e 抖动）：`data-preview-hovering` **只**由 `pointermove` 写入，
-   * 而预览几何是内容同步建的 —— 于是"指针移动"与"预览就绪"谁先谁后是**竞态**：
-   * 移动先到、预览后到，属性就永远停在 `false`（`expect` 的轮询救不回来 —— 事件已经发生、不会再来一次）。
-   * 让同步之后按最后的指针位置**再算一次**，这条路径就不再依赖两者的先后。
-   *
-   * 指针从未进过画布（或在 `pointerleave` 之后）时什么也不做 —— 不能凭空造一个悬停。
-   */
+  /** 悬停自愈：内容（预览）重建之后，用最后一次指针位置重算一遍悬停。 */
   const refreshPreviewHover = () => {
     if (!lastHoverPoint) return
     applyPreviewHoverAt(lastHoverPoint)

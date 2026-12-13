@@ -1,23 +1,5 @@
 /**
- * **标注 / 参数 / 测量这三条"记录"命令**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 五条命令：加一条标注（`addAnnotation`）、加一条工程标注（`addEngineeringAnnotation`）、
- * 手工新建一个参数（`addParameter`）、加一条测量（`addMeasurement`）、删一条测量
- *（`deleteMeasurement`）。
- *
- * ## 为什么是它们
- *
- * 这三样**都不是几何**，而是挂在图元或文档上的**记录**：加一条、删一条，几何一律由
- * `applyOperation` 在同一笔里重算。它们的依赖因此只有六项（文档、选中的图元与 id、
- * `apply`、两个 setter），与 `App` 里真正纠缠的那些状态无关 —— 又是一个**本身就干净**的缝。
- *
- * ## 两条写在这里的口径
- *
- * 1. **先预检再落盘**：平面测量走内核的**同一个实体解析器**（`entityResolverFor`）算一次，
- *    只为拒绝无意义的来源 —— 少了这一步，"切线与直线的夹角"会被当成无意义来源直接拒掉，
- *    按钮点了没反应。空间测量同理（`createMeasurement3` 的状态）。
- * 2. **来源不够时说"要选什么"**，而不是抛一句测量说明：所以拒绝分支给的是 `guidance`，
- *    不是 `fileError` —— 用户要的是下一步怎么做。
+ * 标注 / 参数 / 测量这三条"记录"命令：五条命令：加一条标注（`addAnnotation`）、加一条工程标注（`addEngineeringAnnotation`）、手工新建一个参数（`addParameter`）、加一条测量（`addMeasurement`）、删一条测量（`deleteMeasurement`）。
  */
 
 import type { AnnotationFeature, EngineeringAnnotationKind, GeometryDocument, Measurement3Metric, PrimitiveSpec } from "@draw/dsl"

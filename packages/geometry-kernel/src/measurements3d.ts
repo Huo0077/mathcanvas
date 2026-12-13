@@ -147,11 +147,8 @@ export function measureAngle3(id: string, sourceIds: string[], first: Vector3, s
   if (firstLength <= EPSILON || secondLength <= EPSILON) return invalidMeasurement(id, sourceIds, "angle", "degenerate", "角的两条边中至少有一条退化。")
   const cosine = Math.min(1, Math.max(-1, dotVector3(firstVector, secondVector) / (firstLength * secondLength)))
   /**
-   * 角一律给**弧度**、单位 `"rad"`（2026-09-17 用户决定："改成弧度"）。
-   *
-   * 平面测量的角本来就是弧度（`evaluatePlanarMeasurement` 的约定），立体这边原来是度 ⇒
-   * 同一个应用里两种角的单位：属性栏、画布标签与导出各说各话。统一到弧度之后，两边的显示路径
-   * （`measurementVisuals` / `planarMeasurementVisuals`）都不需要知道单位差异，直接印 `value + unit`。
+   * 角一律给弧度、单位 `"rad"`：平面测量的角本来就是弧度（`evaluatePlanarMeasurement` 的约定），立体这边原来是度
+   * ⇒同一个应用里两种角的单位：属性栏、画布标签与导出各说各话。
    */
   return result(id, sourceIds, "angle", Math.acos(cosine), "rad", `由 ${sourceIds.join("、")} 的方向向量计算夹角（弧度）。`)
 }
@@ -180,14 +177,7 @@ export function calculateMeasurement3(measurement: Measurement3, context: Measur
     return first && second ? measureLength3(measurement.id, measurement.sourceIds, first, second) : invalidMeasurement(measurement.id, measurement.sourceIds, "length", "insufficient-data", "长度需要一个线性对象或两个空间点。")
   }
   if (measurement.metric === "distance") {
-    /**
-     * **点那一侧先换到前面**（2026-09-29 修）。
-     *
-     * 属性栏只要"1 个空间点 + 1 个空间平面/直线"就给出「距离」，**与点击顺序无关**
-     * （`spatialTools.measurementOptionsFor`）；而这一支原来固定按 `sourceIds[0]` 是点取数，
-     * 于是"先点平面、再选点"只会得到一条 `insufficient-data`：按钮可点、面板无数字、画布没标签。
-     * 交换只影响**取数**与说明文案；`measurement.sourceIds` 记的仍是用户的选择顺序。
-     */
+    /** 点那一侧先换到前面：属性栏只要"1 个空间点 + 1 个空间平面/直线"就给出「距离」，与点击顺序无关（`spatialTools. */
     const swap = pointFromPrimitive(sources[0], primitives) === null && pointFromPrimitive(sources[1], primitives) !== null
     const firstSource = swap ? sources[1] : sources[0]
     const secondSource = swap ? sources[0] : sources[1]

@@ -1,34 +1,4 @@
-/**
- * **"把选中的东西变成一个新图元"这一族命令**（从 `App.tsx` 拆出，评审方案 2）。
- *
- * 九条命令，两族：
- * - **平面**：默认圆锥曲线 / 函数（`addDefaultPrimitive`）、函数的导函数·切线·积分区域
- *   （`addFunctionAnalysis`）、曲线上作切线（`addCurveTangent`）、动点处作切线（`addPointTangent`）、
- *   以选中点为圆心作圆（`createCircleAtPoint`）；
- * - **立体**：四类模板的默认落点（`addDefaultCube` / `addDefaultSolid`）、正四面体（`addTetrahedron`），
- *   以及它们的共同出口 `addSolidTemplate`（**手工按钮与 Agent 动作走同一个构造器**，见那个函数的注释）。
- *
- * ## 为什么是它们（而不是随便一块）
- *
- * 这两族的依赖**恰好只有五样**：当前文档、`apply`、`setSelectedIds`、`setGuidance`、`setFileError`
- * （立体那几条要先问构造器有没有诊断，不通过就如实报错、不落盘）—— 与 `App` 里其余那些真正
- * 纠缠在一起的状态（创建步骤、CAD 命令模式、图层提示、Agent 运行）一点都不沾。
- * 所以这是一个**依赖面本身就干净**的缝，不是硬掰出来的：接口写成 `CreationCommandDeps` 之后，
- * "这族命令需要什么"是类型上看得见的五行。
- *
- * ## 为什么是工厂函数而不是 hook
- *
- * 它们本来就是**每次渲染重建的闭包**（原来就定义在组件体里），闭包里读的是当次渲染的 `document`。
- * 做成 `createCreationCommands(deps)` 保持这个语义**逐字不变**；做成 hook 反而要多一层
- * `useCallback` 依赖数组的坑，而这里没有任何"身份必须稳定"的消费者
- *（调用点只有命令分发与检查器回调）。
- *
- * ## 一处口径不变式
- *
- * **手工按钮与 Agent 动作走同一个构造器**（设计规格 §7.4）：本文件只负责"造出带占位几何的图元
- * 并交给 `apply`"，真正的几何由 `applyOperation` 在同一笔里重算 —— 与 Agent 那条路同源，
- * 不在这里各算一份（`addCurveTangent` 的注释里记着这条约定的来由）。
- */
+/** "把选中的东西变成一个新图元"这一族命令。 */
 
 import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { compileSolidTetrahedron, compileTemplateSolid, type DomainOperation } from "@draw/scene-graph"

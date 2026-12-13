@@ -55,7 +55,7 @@ interface RowProps {
   onToggleExpand?: () => void
   onSelect: (additive: boolean) => void
   onToggle?: () => void
-  /** 宿主绑定的自然参数与宿主 id（Fix round 1 / I11）：让浏览器用例断言的**几何事实**。 */
+  /** 宿主绑定的自然参数与宿主 id：让浏览器用例断言的几何事实。*/
   bindingParameter?: number
   bindingHostId?: string
 }
@@ -65,12 +65,7 @@ function ObjectRow({ label, type, visible, locked, selected, multiSelect = false
   return <div
     className={`${rowBaseClass}${selected ? " selected" : ""}${depth > 0 ? " object-row-child" : ""}`}
     onClick={(event) => onSelect(multiSelect || event.shiftKey)}
-    /**
-     * **宿主绑定的参数与宿主进 DOM**（Fix round 1 / I11）。
-     *
-     * 在此之前浏览器用例只能断言行**文案**（"E（中点）"），于是"参数其实是 0.4"
-     * 这种回归（只要标签还写着中点）照样通过。挂成 `data-*` 之后，e2e 断的是几何事实而非标签。
-     */
+    /** 宿主绑定的参数与宿主进 DOM：在此之前浏览器用例只能断言行文案（"E（中点）"），于是"参数其实是 0. */
     data-binding-parameter={bindingParameter === undefined ? undefined : String(bindingParameter)}
     data-binding-host={bindingHostId}
     data-draft-primitive={isDraft ? "true" : undefined}

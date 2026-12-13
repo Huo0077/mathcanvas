@@ -54,16 +54,7 @@ export const DOMAIN_OPERATION_NAMES = [
 /** 运行时用的操作变体名。 */
 export type DomainOperationName = (typeof DOMAIN_OPERATION_NAMES)[number]
 
-/**
- * **唯一的运行时操作守卫**（计划 Task 0.3 点名要求），校验与 Agent 适配器共用它。
- *
- * 为什么必须存在：`validatePatch` 是逐条 `if (operation.op === "...")` 检查的，
- * 一个没被任何分支覆盖的 op 会**绕过全部校验**并返回 valid —— 模型或旧版客户端塞一个
- * 形状像操作、名字不认识的对象进来就能走到执行路径。这道守卫把"不认识 = 拒绝"变成前置条件。
- *
- * 放在本文件而不是 `operations.ts`：真值列表 `DOMAIN_OPERATION_NAMES` 在这里，
- * 而 `patches.ts` 要用它；放进 `operations.ts` 会与这里形成循环导入。
- */
+/** 唯一的运行时操作守卫，校验与 Agent 适配器共用它：为什么必须存在：`validatePatch` 是逐条 `if (operation. */
 export function isDomainOperation(value: unknown): value is DomainOperation {
   return typeof value === "object" && value !== null && typeof (value as { op?: unknown }).op === "string" && (DOMAIN_OPERATION_NAMES as readonly string[]).includes((value as { op: string }).op)
 }

@@ -1,31 +1,6 @@
 import type { PremiseBridgeGoal } from "./proofPremiseBridge"
 
-/**
- * **系统按类给出的证明正文**（canonical proof body）。
- *
- * ## 为什么需要它
- *
- * 适配器的 `proof` 一栏原本写的是"后端给出的正文（草稿）"—— 也就是**模型写的**。
- * 但产品侧那条自动调用**不一定有模型在场**：读目标 → 前提桥 → 跑 Lean 这条路可以完全由系统走完。
- * 那时空正文就等于"不跑"，而这三个类的正文**本来就是一行的数学步骤**，系统完全给得出。
- *
- * ## 三条边界（写在返回值里，也写在文档里）
- *
- * 1. **正文是系统给的，要标出来**：内核验的是正文本身，与谁写它无关（`judgeLean4Run` 甚至刻意
- *    不看正文），但"这条证明是模型想出来的还是系统照抄的"是用户有权知道的事 ——
- *    所以 `AutomaticProofResult.proofSource` 会如实写 `system-canonical`。
- * 2. **不是"万能正文"**：每一份正文只对它自己那一类的命题成立。跨类用会被内核拒
- *    （命题形状与定理名都对不上），而且 `#print axioms` 的报告名字也会对不上（判据那一层拒）。
- * 3. **`perpendicular` 的正文与题面点名有关**（必须写出**目标线那一段的具体表达式**），
- *    所以它是**按目标生成**的；另两类的正文才是常量。
- *
- * ## 这些正文是**验过的**，不是想出来的
- *
- * 三份正文都在本机真跑过（`scripts/proof-spike/lean4EndToEnd.test.ts` 的 gated 用例与
- * `proof/lean4/DrawProof.lean`）：`formally_proved` / `three whitelisted axioms`。
- * 其中 `perpendicular` 那份的两处讲究（要带 `inner_eq_zero_symm`、必须写对表达式）
- * 是**实测撞出来**的，记在适配器的 `LEAN4_BINDER_NAMES` 注释里。
- */
+/** 系统按类给出的证明正文（canonical proof body）。 */
 
 export interface CanonicalProof {
   /** 直接进生成文件 `:= by` 那一段的正文（**原样照抄**）。 */

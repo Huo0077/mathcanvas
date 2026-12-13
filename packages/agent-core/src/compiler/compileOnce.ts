@@ -67,14 +67,7 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
     }
   }
 
-  /**
-   * **`goal` 缺失时用题面原话补**（2026-10-15 用户现场）。
-   *
-   * 传输层已经把"缺失"收成空串（`schemas.ts` 那一处写了理由：模型在唯一的修复轮里把整个
-   * `goal` 丢了，整轮停在一个字符串上）。这里补上的是**用户自己写的那句话**（题面第一行），
-   * 所以**系统仍然不替模型编一句话** —— 显示出来的目标句就是题面原文。
-   * "这一行不是模型给的"这件事**要显形**：下面那条 `goal_inferred` 警告会进开发者视图。
-   */
+  /** `goal` 缺失时用题面原话补：传输层已经把"缺失"收成空串（`schemas. */
   const promptGoal = context.prompt?.split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? ""
   const goalWasMissing = parsed.value.goal.trim() === ""
   if (goalWasMissing && promptGoal !== "") parsed.value.goal = promptGoal
@@ -112,17 +105,12 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
 
   // ---- 2. 字段审计（+ 4. 参数补全：审计的回填就是补全，见 `parameterAudit.ts`） ----
   const audit = auditPlan(plan, auditContext)
-  /**
-   * **传输层的非致命提示**（2026-10-11）：解析器丢掉了它认不出的条目（今天只有一种 ——
-   * `relations` 里出现内核不认识的 `kind`）。它必须以 `warning` 走到用户面前：
-   * 静默丢掉一条模型写过的东西，正是本仓最忌的那种静默；而它**不该**把整份计划作废
-   *（那个决定的读数与理由写在 `schemas.ts` 的 `readRelations`）。
-   */
+  /** 传输层的非致命提示：解析器丢掉了它认不出的条目（今天只有一种 ——`relations` 里出现内核不认识的 `kind`）。 */
   const transportNotes = [
     ...(parsed.notes ?? []).map((note) => planDiagnostic("transport", note.code, note.path, note.detail, "warning")),
     /**
-     * **`goal` 的出处也要显形**（2026-10-15 用户现场）：模型没给这一栏、系统用题面原话补的，
-     * 就明说 —— 与"系统替你做的选择要写出来"是同一条纪律（只是这里替的是**一句话**，不是几何）。
+ * `goal` 的出处也要显形：模型没给这一栏、系统用题面原话补的，
+ * 就明说 —— 与"系统替你做的选择要写出来"是同一条纪律（只是这里替的是一句话，不是几何）。
      */
     ...(goalWasMissing && promptGoal !== ""
       ? [planDiagnostic("transport", "goal_inferred", "envelope.goal", `模型这一轮没有给 \`goal\`；目标句取自**题面原话**「${promptGoal}」，系统没有替它另编一句话。`, "warning")]
@@ -156,11 +144,8 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
   }
 
   /**
-   * 补全之后的计划（假设**并进**信封，界面与协调器读同一份）。
-   *
-   * **合并而不是替换**（Fix round 1 / M6）：规划器自己声明过的那几条（"把直径 6 读作半径 3"）
-   * 与审计补出来的那几条是**两批**，替换会让 `draftTools.compilePlan` 的 `payload.plan` 少掉前者
-   *（UI 那边因为 `agentRuntime` 又合了一次而看不出来，所以这个缺陷一直没被用户看到）。
+   * 补全之后的计划（假设并进信封，界面与协调器读同一份）：合并而不是替换：规划器自己声明过的那几条（"把直径 6 读作半径
+   * 3"）与审计补出来的那几条是两批，替换会让 `draftTools.
    */
   const mergedAssumptions = [...new Set([...(plan.assumptions ?? []), ...assumptions.map((assumption) => assumption.text)])]
   const completedPlan: PlanEnvelope = {
@@ -189,10 +174,8 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
       }
     }
     /**
-     * 注：这里**没有**"补全之后必填字段还缺"的兜底检查 —— 那是死代码（Fix round 1 / I13）。
-     * `auditPlan` 在任何错误/提问时返回 `actions: []`，而 `compilePlan` 在那时就提前返回了，
-     * 所以循环里的动作必然是补全成功的。缺字段的拒绝**只发生在 `parameter_completion` 那一层**
-     *（审计把 `ask_user` / `reject` / 补不出来的诊断标成那个 stage），不再有第二份判据。
+     * 注：这里没有"补全之后必填字段还缺"的兜底检查 —— 那是死代码。`auditPlan` 在任何错误/提问时返回 `actions: []`，而
+     * `compilePlan` 在那时就提前返回了，所以循环里的动作必然是补全成功的。
      */
     const resolution = resolveReferences(action, index, working, aliases)
     diagnostics.push(...resolution.diagnostics)
@@ -234,11 +217,8 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
   }
 
   /**
-   * **题面规范化**（2026-10-10 第二件；设计见 `promptNormalization.ts` 的模块头）。
-   *
-   * 计划里带着模型给的改写时，用它把"我们读不懂"的从句换成标准写法，然后**照旧走同一个解析器与
-   * 核验器** —— 判据（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出）全在 `promptNormalization`，
-   * 这里只负责"换文本、接着往下走"。没有任何改写、或全被拒 ⇒ 用**原文**，行为与今天逐字相同。
+   * 题面规范化：计划里带着模型给的改写时，用它把"我们读不懂"的从句换成标准写法，然后照旧走同一个解析器与核验器 —— 判据（指不回原文 /
+   * 编造点名 / 关系换弱 / 改写后仍读不出）全在 `promptNormalization`，这里只负责"换文本、接着往下走"。
    */
   const promptText = context.prompt
   const declaredNormalisations = plan.kind === "plan" ? plan.normalisations ?? [] : []

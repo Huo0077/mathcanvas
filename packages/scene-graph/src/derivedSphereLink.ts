@@ -3,29 +3,7 @@ import { solveCircumsphere3, solveInsphere3, type SolidBoundary } from "@draw/ge
 
 import { solidTopology3 } from "./sectionRecompute"
 
-/**
- * **这只派生球还是不是它宿主的球？**（S5 的核验；设计 §4.1）。
- *
- * ## 为什么要有这一条
- *
- * 球是**派生量**：`recomputeDerivedObjects` 会在宿主变化时把它重算。设计里那句
- * **"物化但不重算被否决"** 说的是"别让球静默过期"。重算路径保证了正常流程，
- * 但"正常流程"不是判据 —— **判据是"过期了看得出来"**。所以这里从文档**自己的坐标**出发
- * 独立复核一遍：
- *
- * - `current`：宿主现在解出来的那只球，就是画面上这一只；
- * - `outdated`：宿主**现在没有**这种球了（例如顶点被拉走之后就没有外接球）——
- *   画面上这只是**上一次能解出来的那一只**。这正是"保留上一次几何、不伪造近似球"
- *   那条口径的**必然结果**，所以它不是缺陷，但**必须说出来**，否则用户会把一只不再是外接球的球当成外接球；
- * - `mismatch`：宿主有这种球，但画面上这只**不是它**（半径 / 球心对不上）——
- *   那是真异常（手改了球、或者重算没跑到），要显形。
- *
- * ## 为什么判据落在这里、而不是只写在用例里
- *
- * 用例证明的是"重算路径会更新它"；这一条要在**每一次**读文档时都成立，
- * 因为用户与模型看到的都是文档。所以它成为 `solidStatusReport` 的一条读数
- *（`derived.sphere_stale`，**只在出问题时出现**：没问题时不该多一行噪声）。
- */
+/** 这只派生球还是不是它宿主的球？：球是派生量：`recomputeDerivedObjects` 会在宿主变化时把它重算。 */
 
 export type DerivedSphereLink =
   | { status: "holds" }
@@ -47,18 +25,7 @@ const norm = (a: { x: number; y: number; z: number }): number => Math.hypot(a.x,
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
 const show = (value: number): string => value.toPrecision(6)
 
-/**
- * **直接几何判定：这只球是不是宿主的球**（不读求解器）。
- *
- * 设计 §4.1 的原话是"外接球核验**到各顶点等距**、内切球核验**到各面相切**"。
- * 所以判据必须**自己算距离**：
- * - 外接球：球心到**每个**顶点的距离都相同，且等于球的半径；
- * - 内切球：球心到**每个**面所在平面的距离都相同，且等于球的半径。
- *
- * **为什么不拿 `solveCircumsphere3` 的结果来比**：那只球本来就是那个求解器算出来的，
- * 用它复核它自己等于没复核（同一个 bug 会同时出现在两边）。求解器在这里只回答
- * 另一个问题 —— "宿主现在**还有没有**这种球"（存在性），那个问题它才是权威。
- */
+/** 直接几何判定：这只球是不是宿主的球（不读求解器）。 */
 function sphereFitsHost(
   kind: "circumsphere" | "insphere",
   center: { x: number; y: number; z: number },
@@ -98,7 +65,7 @@ function sphereFitsHost(
 }
 
 /**
- * 复核一只派生球。**不是派生球 / 宿主不在文档里**时返回 `null`（那种情况无话可说：
+ * 复核一只派生球。不是派生球 / 宿主不在文档里时返回 `null`（那种情况无话可说：
  * 宿主被删掉之后球仍在，是文档层的既有约定，不是这条判据要管的事）。
  */
 export function derivedSphereLink(sphere: Extract<PrimitiveSpec, { type: "sphere" }>, primitiveMap: Map<string, PrimitiveSpec>): DerivedSphereLink | null {
@@ -111,9 +78,9 @@ export function derivedSphereLink(sphere: Extract<PrimitiveSpec, { type: "sphere
   const boundary: SolidBoundary = { vertices: topology.vertices, faces: topology.faces }
   const label = binding.kind === "circumsphere" ? "外接球" : "内切球"
   /**
-   * **先后顺序有意为之**：先问"宿主现在还有没有这种球"（存在性，求解器说了算）。
-   * 没有 ⇒ 画面上那只是**上一次能解出来的那一个** —— 这正是"保留上一次几何、不伪造近似球"
-   * 那条口径的必然结果，不是缺陷，但必须说出来。有 ⇒ 再用**直接几何**复核这一只。
+ * 先后顺序有意为之：先问"宿主现在还有没有这种球"（存在性，求解器说了算）。
+ * 没有 ⇒ 画面上那只是上一次能解出来的那一个 —— 这正是"保留上一次几何、不伪造近似球"
+ * 那条口径的必然结果，不是缺陷，但必须说出来。有 ⇒ 再用直接几何复核这一只。
    */
   const solved = binding.kind === "circumsphere" ? solveCircumsphere3(boundary) : solveInsphere3(boundary)
   if (solved.status !== "exact") {

@@ -8,16 +8,8 @@ import { dragBoundPoint } from "./resolve3d"
 import { triangulateWarpedSolidFaces } from "./solidFaceTriangulation"
 
 /**
- * **文档层唯一的写入口**（从 `operations.ts` 拆出，评审方案 2）：`applyOperation` 按 `op` 分派到各族，
- * 外加它自己用的四个小 helper（内容比对、变更判定、有限数校验、删除计划落地）。
- *
- * 它自己**不做几何**：每个分支要么改一个字段，要么把这件事交给已经切出去的族
- *（`transforms` 的平移 / 旋转、`resolve3d` 的绑定解析、`recompute` 的重算、`deletion` 的级联删除）。
- *
- * 三条口径随代码搬走：
- * 1. **"没变"的判据是内容**（`normalizeForComparison` / `documentChanged`）：一次空操作不该写成一步撤销；
- * 2. **一次 `applyOperation` = 一步撤销**：批量删除走整批提交，不是循环调用单条；
- * 3. **非有限数当场拒绝**（`requireFinite`）：NaN / Infinity 会污染几何内核，事后无法追溯。
+ * 文档层唯一的写入口：`applyOperation` 按 `op` 分派到各族，外加它自己用的四个小
+ * helper（内容比对、变更判定、有限数校验、删除计划落地）。
  */
 
 /**
@@ -53,14 +45,7 @@ function documentChanged(before: GeometryDocument, after: GeometryDocument): boo
  * 运行时操作守卫由 `operationNames.ts` 定义（那里有真值列表，且不会与它形成循环导入），
  * 这里再导出一份，让 `./operations` 作为操作相关 API 的统一入口保持完整。
  */
-/**
- * 数值参数必须是有限数（Task 0.3 的补强）。
- *
- * 为什么必须有这道闸：`moveSectionPlane` 收到 `NaN` 时会把 `plane.constant` 写成 `NaN`，
- * 既不提前返回也不抛错 —— 于是"被拒绝的操作"看起来像一次成功提交。
- * 更糟的是 `NaN` 在 JSON 里序列化成 `null`，任何基于序列化的比较都会把它读成"内容变了"。
- * 所以**在入口拒绝**，而不是事后靠比较去猜。
- */
+/** 数值参数必须是有限数：为什么必须有这道闸：`moveSectionPlane` 收到 `NaN` 时会把 `plane. */
 function requireFinite(values: Readonly<Record<string, number | undefined>>, operationName: string): string | null {
   for (const [field, value] of Object.entries(values)) {
     if (value !== undefined && !Number.isFinite(value)) return `${operationName}: ${field} must be a finite number`
@@ -125,7 +110,7 @@ export interface OperationResult {
  * 所以漏掉它们意味着"一次普通删除就能造出一份存不下去的文档"，而回收那一步还会把仍在使用的
  * 驱动参数当垃圾删掉。
  */
-// 重算主族在 `./recompute`（评审方案 2 拆出来的）。
+// 重算主族在 `./recompute`。
 import { recomputeDerivedObjects } from "./recompute"
 export { recomputeDerivedObjects } from "./recompute"
 
@@ -181,15 +166,7 @@ export function applyOperation(document: GeometryDocument, operation: DomainOper
             candidate.construction = { kind: "fromFaces", sourceIds: [...candidate.faceIds], sourceId: candidate.construction.sourceIds[0] }
             continue
           }
-          /**
-           * **棱柱**（Fix round 2 / I4）：`construction` 是声明的真源（规格 §1.2），
-           * 所以顶点一动就必须重新判断"这份描述还算不算数"：
-           *
-           * - 还能对上（每个顶点与 `底面 + 向量` 的约定一致，例如拖走整只实体）→ **保留** `prism`；
-           * - 对不上（拖了某一个顶点、底座被拉得不共面……）→ 与模板同款处理，
-           *   改记成显式面环 `fromFaces` 并保留归属 `sourceId`。描述与几何从此一致，
-           *   也不会留下一句"我是按底面与向量拉伸出来的"这种与环境矛盾的假话。
-           */
+          /** 棱柱：`construction` 是声明的真源（规格 §1.2），所以顶点一动就必须重新判断"这份描述还算不算数"。 */
           if (candidate.construction?.kind === "prism" && !prismMatchesVertices(candidate, candidate.construction, next.primitives)) {
             candidate.construction = { kind: "fromFaces", sourceIds: [...candidate.faceIds], sourceId: candidate.id }
           }
@@ -500,7 +477,7 @@ export function applyOperation(document: GeometryDocument, operation: DomainOper
     if (!removedAny) return { document, changed: false, error: "object not found" }
     changedIds = [...plan.primitives]
   } else if (operation.op === "deleteObjects") {
-    // 一次算清整批的并集闭包，所以与 ids 的顺序无关（Task 0.4）。
+    // 一次算清整批的并集闭包，所以与 ids 的顺序无关。
     const { plan, removedAny } = applyDeletionPlan(next, operation.ids)
     if (!removedAny) return { document, changed: false, error: "object not found" }
     changedIds = [...plan.primitives]
@@ -601,12 +578,7 @@ export function applyOperation(document: GeometryDocument, operation: DomainOper
   }
   try {
     const recomputed = recomputeDerivedObjects(next, changedIds)
-    /**
-     * 只有**真的变了**才推进 revision（Task 0.3）。
-     * 以前这里无条件 `revision += 1` 并返回 `changed: true`，于是"把已经可见的对象再设为可见"
-     * 这类空操作也会在撤销栈里留下一步 —— Agent 端更糟：它会据此认为"确实改动了文档"，
-     * 从而跳过"无变化"的分支。判定放在重算**之后**，所以派生几何的变化也算改动。
-     */
+    /** 只有真的变了才推进 revision。 */
     const mutated = documentChanged(document, recomputed)
     if (!mutated) return { document, changed: false }
     recomputed.revision += 1

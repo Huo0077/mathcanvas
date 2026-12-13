@@ -28,29 +28,7 @@ import type { ConversationFactView } from "@draw/agent-core"
 import type { AgentConversation, AgentMessage } from "./agentStore"
 
 /**
- * **会话仓储**（Task 3）。
- *
- * 计划把这一层叫 `ConversationRepository`：`loadList(binding)`、`append(message)`、
- * `saveSummary(...)`、`saveFact(...)`。它替界面回答一个问题 ——
- * **这条会话现在到底存没存下来** —— 而答案只能来自真源：
- *
- * - **桌面外壳在的时候**：八条具名 Tauri 命令（Task 2 的 `conversationClient`）打到 SQLite。
- *   这里**不碰** localStorage：两条路径同时活着必然互相覆盖（客户端那份文档点名的纪律）。
- * - **浏览器里**：`conversationClient` 留的兜底边界（`setConversationFallbackAdapter`）
- *   接的就是下面这份 localStorage 序列化器 —— 也就是加这一层之前就在用的那一份。
- *   同一个序列化器也直接给 store 用，因为 localStorage **是同步的**：
- *   界面可以在同一次点击里就把投影落地。这不是"乐观更新"，写已经成功了。
- *
- * ## 绑定是硬约束（设计 5.1）
- *
- * 每条会话属于一个 `projectId` / `documentId` / `workspace`，列表**按整个绑定取**。
- * 只按项目过滤会把另一份文档的历史漏进这一份 —— 那正是"会话之间串消息"最容易被忽略的形态。
- *
- * ## 删掉的就是删掉了
- *
- * 这一层**从不整份回写**投影：`append` 追加一条消息、`remove` 删一条、`create` 加一条。
- * 整份回写才是"删掉的会话从旧缓存里回来"的成因：内存里那份列表只要比仓储旧一次，
- * 就会把已经删掉的记录写回去。每次读也都**重新读存储**，没有第二份缓存。
+ * 会话仓储：计划把这一层叫 `ConversationRepository`：`loadList(binding)`、`append(message)`、`saveSummary(.
  */
 
 /** 会话记录的存储键。**与加这一层之前同一个键**：旧数据不算"没有了"，只是不再是真相。 */
@@ -68,10 +46,8 @@ export const LEGACY_AGENT_STORAGE_KEY = `${AGENT_STORAGE_KEY}:legacy`
 export const NEW_CONVERSATION_TITLE = "新对话"
 
 /**
- * 界面在**还没有人告诉它绑在哪份文档上**时用的绑定。
- *
- * `projectId: "local"` 与 `agentRunner` / `documentService` 同一个约定。
- * Task 4/5 会用真实的 `documentId`/`workspace` 覆盖它（`setBinding`）。
+ * 界面在还没有人告诉它绑在哪份文档上时用的绑定：`projectId: "local"` 与 `agentRunner` /
+ * `documentService` 同一个约定。
  */
 export const DEFAULT_CONVERSATION_BINDING: ConversationBinding = { projectId: "local", documentId: "local", workspace: "conics" }
 
@@ -102,23 +78,9 @@ export class ConversationRepositoryError extends Error {
 export interface ConversationRepository {
   /** 这个绑定下**还没归档**的会话（最近改动的在前）。不带消息 —— 消息按需读。 */
   loadList(binding: ConversationBinding): RepositoryStep<AgentConversation[]>
-  /**
-   * 读一条会话（含消息与事实）；仓储里没有它时回 `null`（**不是**编一条空的）。
-   *
-   * **会话 id 是唯一的键，读不再比绑定**（Fix round 1 / Minor 9 的取舍）：列表与创建都按
-   * 整个绑定（§5.1 的硬约束在那里落地），而读是给"界面已经拿着一条会话"的路径用的 ——
-   * 再传一个绑定进去只会在两者不一致时把"这条会话没了"和"你读错了绑定"混成同一句话。
-   * 同样的形状 Rust 侧也是（`read_conversation` 只收 id）。要跨绑定读，得先拿到 id。
-   */
+  /** 读一条会话（含消息与事实）；仓储里没有它时回 `null`（不是编一条空的）。 */
   read(conversationId: string): RepositoryStep<AgentConversation | null>
-  /**
-   * 读一条会话的**完整记录**：界面投影 + 结构化摘要 + 事实 + 落盘的消息。
-   *
-   * 与 `read` 分开是因为读者不同：`read` 服务界面（它只需要能画出来的那部分），
-   * 这一条服务**规划上下文**（Task 4 的注入路径）与摘要压缩（Task 5）——
-   * 它们要的是"这条会话存下来的摘要与事实"，而那些字段不属于界面投影。
-   * 与 `read` 一样：**id 是唯一的键**（见上）。
-   */
+  /** 读一条会话的完整记录：界面投影 + 结构化摘要 + 事实 + 落盘的消息。 */
   readRecord(conversationId: string): RepositoryStep<ConversationRecordView | null>
   /**
    * 读一条会话的**事实原始记录**（含 `valueJson`）。
@@ -131,15 +93,7 @@ export interface ConversationRepository {
   readFacts(conversationId: string): RepositoryStep<ConversationFactRecord[]>
   /** 建一条会话。 */
   create(conversation: AgentConversation, binding: ConversationBinding): RepositoryStep<void>
-  /**
-   * 追加一条消息。
-   *
-   * 带上会话本身，是因为**一条刚开的会话可能还没落盘**（会话先于文档的第一次提交存在）：
-   * 仓储会把还没有的那条会话补上，再追加消息。同一条消息 id 重放是空操作（幂等键）。
-   *
-   * `documentGeneration` 是**追加那一刻**文档的版本（Fix round 2 / item 5）：消息只写一次
-   * （幂等键），所以这就是唯一诚实的值。不传 = 这一层不知道（用户提问那条路径没有文档句柄）。
-   */
+  /** 追加一条消息：带上会话本身，是因为一条刚开的会话可能还没落盘（会话先于文档的第一次提交存在）：仓储会把还没有的那条会话补上，再追加消息。 */
   append(conversation: AgentConversation, binding: ConversationBinding, message: AgentMessage, documentGeneration?: number): RepositoryStep<void>
   /** 写一份新的结构化摘要（版本号 +1；`expectedVersion` 是条件更新）。 */
   saveSummary(input: { conversationId: string; summary: string; expectedVersion?: number }): RepositoryStep<void>
@@ -402,20 +356,7 @@ function appendLocalConversation(conversation: AgentConversation, binding: Conve
   writeLocalRecords(index >= 0 ? records.map((record, at) => (at === index ? next : record)) : [...records, next])
 }
 
-/**
- * **浏览器兜底也要守的那条边界**（Fix round 1 / I2）。
- *
- * Rust 侧在 `repository/conversations.rs` 里逐条判：内容里有 `sk-`/`sk_` 前缀的**拒绝**，
- * 消息内容 32K、摘要 16K、事实值 8K 各有一个上限。原先这条路径**一条都没有** ——
- * 于是一句密钥样的用户指令只在桌面被拒，在浏览器里照存不误；而"扫描载荷"的用例写的是
- * 良性内容，永远抓不到这件事。上限与判据在这里与本仓库的那一份**逐字对齐**。
- *
- * **"逐字对齐"原先并不成立**（外部审查 M7）：这里写的是 `32_000` / `16_000` / `8_000`，
- * 而 Rust 是 `32 * 1024` / `16 * 1024` / `8 * 1024` —— 差 2.4%，于是同一条 32 100 字符的消息
- * 在桌面被接受、在浏览器被拒。计数方式也不同：TS 的 `String.length` 数的是 **UTF-16 码元**，
- * Rust 的 `chars().count()` 数的是 **码点** —— 20 000 个 emoji（40 000 码元）在浏览器会被拒。
- * 现在两处都按**码点**数、数字也与 Rust 取同一份来源。
- */
+/** 浏览器兜底也要守的那条边界：Rust 侧在 `repository/conversations. */
 export const MAX_MESSAGE_CHARS = 32 * 1024
 /** 摘要上限**从 `conversationSummary` 取**（外部审查 M7）：那个量只能有一个数。 */
 export const MAX_SUMMARY_CHARS = MAX_SUMMARY_BOOK_CHARS
@@ -424,15 +365,7 @@ export const MAX_FACT_VALUE_CHARS = 8 * 1024
 /** 令牌段里的字符（与 Rust 的 `is_token_character` 同一组）：字母数字加 `.` `-` `_`。 */
 const TOKEN_SEPARATOR = /[^A-Za-z0-9._-]+/
 
-/**
- * 一段文本里有没有**明确的凭据前缀**（`sk-` / `sk_`）—— 只看**令牌段**的开头。
- *
- * 与 Rust 的 `contains_credential_prefix`（`run_events.rs`）逐字一致：先把文本切成令牌字符的
- * 连续段，再看某一段是否**以**前缀开头。**不能**写成"任意位置匹配 `sk[-_]`"：
- * 那会把 `task-1`、`risk-free`、`disk-space` 这类普通词当成密钥拒绝 ——
- * 同一个句子在浏览器里存不下、在桌面端却存得下，而两个后端本该给同一个答案
- *（Fix round 2 / N1）。
- */
+/** 一段文本里有没有明确的凭据前缀（`sk-` / `sk_`）—— 只看令牌段的开头。 */
 export function containsCredentialPrefix(text: string): boolean {
   return text.split(TOKEN_SEPARATOR).some((run) => {
     const lowered = run.toLowerCase()
@@ -568,13 +501,7 @@ function messageInputOf(conversationId: string, message: AgentMessage, documentG
     kind: kindOf(message),
     contentJson: message,
     runId: message.runId,
-    /**
-     * **这条消息追加时文档是第几版**（Fix round 2 / item 5）。
-     *
-     * 追加是"第一次有内容时写一次"（消息 id 是幂等键），所以这里的就是**唯一诚实的值**：
-     * 消息写下的那一刻文档的版本。界面（`sendPrompt`）那条路径没有文档句柄，
-     * 所以用户提问那条消息仍然是 `NULL` —— 见报告的说明。
-     */
+    /** 这条消息追加时文档是第几版：追加是"第一次有内容时写一次"（消息 id 是幂等键），所以这里的就是唯一诚实的值：消息写下的那一刻文档的版本。 */
     documentGeneration,
     tokenEstimate: Math.ceil(message.text.length / 4),
     createdAt: message.createdAt
@@ -652,13 +579,7 @@ function agentMessageOfLocal(record: LocalMessageRecord): AgentMessage {
   }
 }
 
-/**
- * 会话能带进界面的**最多这么多条消息**（保留最新的）。
- *
- * 与 Rust 侧的读上限逐字一致（`conversations.rs` 的 `MAX_MESSAGES = 512`，它同样保留最新的
- * 一批）：两个后端对"同一条会话"给出不同的历史长度，会让"桌面版少了几条"看起来像数据丢了
- * （Fix round 1 / Minor 10）。
- */
+/** 会话能带进界面的最多这么多条消息（保留最新的）：与 Rust 侧的读上限逐字一致（`conversations. */
 export const MAX_CONVERSATION_MESSAGES = 512
 
 function agentConversationOfLocal(record: LocalConversationRecord): AgentConversation {
@@ -709,8 +630,8 @@ function factViewOf(record: LocalFactRecord): ConversationFactView {
 }
 
 /**
- * 一条事实**属于哪份文档**写在 `value_json` 里（Rust 侧的事实列是固定 schema）：
- * 读回来必须能看见它 —— 注入上下文时按它筛（规格 §5.1，Fix round 1 / C1）。
+ * 一条事实属于哪份文档写在 `value_json` 里（Rust 侧的事实列是固定 schema）：
+ * 读回来必须能看见它 —— 注入上下文时按它筛。
  */
 function documentIdOf(valueJson: unknown): { documentId?: string } {
   if (valueJson && typeof valueJson === "object") {

@@ -2,26 +2,7 @@ import { BENCHMARK_CASES_JSONL } from "./cases"
 import schema from "./dataset.schema.json"
 import { assertNoSecrets } from "./redaction"
 
-/**
- * **benchmark 题集**（实施计划 N4 的 `BenchmarkCase` / JSONL 读取）。
- *
- * ## 词表只有一处：`dataset.schema.json`
- *
- * 类别清单、必需字段、允许的 workspace 全部**从 schema 文件读**，不在这个文件里再写一遍。
- * 两处各写一份必然分叉，而分叉的表现是"schema 说合法、校验器说非法"这类最难查的不一致。
- *
- * ## 题集也只有一处：`cases.ts` 的 `BENCHMARK_CASES_JSONL`
- *
- * 格式仍然是 JSONL，但载体是**能被 import 拿到的常量** —— 应用侧是浏览器，不能 `readFileSync`。
- * 于是"随仓库走的题集"在 CLI 与应用之间是同一份（见 `parseBenchmarkCases`），
- * 而不是"文件一份 + 包里再抄一份"。
- *
- * ## 为什么坏输入是**抛**而不是返回错误数组
- *
- * 题集是**喂给 benchmark 的输入**：解析出一半、另一半悄悄丢掉，会得到一份"看起来跑完了、
- * 其实少了几道题"的报告 —— 那正是本项目最忌讳的静默丢数据。所以这里一次把所有问题列齐、
- * 然后抛。
- */
+/** benchmark 题集：类别清单、必需字段、允许的 workspace 全部从 schema 文件读，不在这个文件里再写一遍。 */
 
 export interface BenchmarkCase {
   id: string

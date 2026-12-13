@@ -375,7 +375,7 @@ export function ThreeSceneView({ document, selectedIds, onSelect, onCanvasContex
   }, [creationSession])
 
   /**
-   * **真实画布证据（3D 那一份）**（Task 16）。
+ * 真实画布证据（3D 那一份）。
    * 对象盒子来自同一帧的 Three.js 投影，点标签来自实际 DOM 覆盖层；
    * 相机或文档变化后只在新的绘制帧到达时更新证据。
    */
@@ -422,9 +422,9 @@ export function ThreeSceneView({ document, selectedIds, onSelect, onCanvasContex
   const isCreationCanvasTarget = (target: EventTarget) => target instanceof HTMLCanvasElement && renderTargetRef.current?.contains(target)
 
   /**
-   * 画布上"有没有东西"。**球必须算数** —— 少了它，一份只含球的文档会被当成空图纸：
+ * 画布上"有没有东西"。球必须算数 —— 少了它，一份只含球的文档会被当成空图纸：
    * 场景里明明画着一个球，中间却压着那句"添加点、线或面开始探索三维空间"。
-   * （这是 2026-10-01 视觉验收抓到的：单看单元用例全绿，只有真看一眼画出来的那一帧才暴露。）
+ *
    */
   const hasGeometry = document.primitives.some((primitive) => ["point3", "line3", "segment3", "ray3", "edge3", "face3", "polyhedron3", "cube", "pyramid", "cylinder", "cone", "sphere"].includes(primitive.type) && primitive.visible !== false)
   /** 「以面为剖切面」需要有选中的截面作为目标。 */

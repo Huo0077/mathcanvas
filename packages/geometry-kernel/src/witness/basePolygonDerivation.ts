@@ -123,17 +123,7 @@ export function rightTrapezoidEdges(
   return null
 }
 
-/**
- * **直角梯形底面**（T3，2026-11-05 四题修复）：`AB ∥ CD` + `AD ⊥ AB` 这一组输入。
- *
- * 与既有那一支（`AB ⊥ AD` + `AB ⊥ BC` + `BC ∥ AD`，即 `C=(w,c)`、`D=(0,d)`）**不是**同一个形状：
- * 那一支的 `AB` 是两条平行边的公垂线，而这一支的 `AB` 与 `CD` 平行、`AD` 才是公垂线
- * （`A=(0,0)`、`B=(a,0)`、`C=(c,h)`、`D=(0,h)`）。前者此前已能构造，后者此前会被
- * **静默建成矩形**（`CD` 的长度在矩形分支里根本没被用上）—— 这正是 Case 1 / Case 4 的底面。
- *
- * 三个长度各自独立：题面给就用题面，没给就取**互不相等**的代表值（取相等会顺手做成矩形，
- * 那是题面没说的额外特殊性）。
- */
+/** 直角梯形底面：`AB ∥ CD` + `AD ⊥ AB` 这一组输入。 */
 function deriveRightTrapezoidBase(
   names: readonly string[],
   relations: readonly WitnessRelation[]
@@ -406,20 +396,7 @@ function deriveRepresentativePolygon(
   }
 }
 
-/**
- * **底面点名了一个数值角的三角形**（§3-F，2026-10-10）：`∠ABC=60°` ⇒ 闭式放出来。
- *
- * 为什么这一支能现在做：三角形底面的三条边**本来就有两个自由度**（两条边取代表值），
- * 而"一个角"恰好把它们之外的那件事钉住 —— 把两条邻边按题面那个角摆开就行，
- * **不需要解题器**（与"环首直角 ⇒ 矩形""菱形取代表角"同一条口径）。
- *
- * 放置方式（全部在 `z = 0` 上）：顶点 `B` 落在原点、`BA` 沿 `+x`、`BC` 与它成 θ；
- * 两个边长取题面给的，没给就取**两个不等**的代表值（等长是等腰三角形 —— 题面没说）。
- *
- * **返回 `null` 表示"这一支不管"**：没有角关系、角不在 `(0°,180°)`、点名的三个点不在底面环上、
- * 或者题面还点了别的底面条件（平行/垂直/等长）—— 那些情况交给既有的分支去拒绝，
- * 而不是在这里猜一个形状出来。
- */
+/** 底面点名了一个数值角的三角形：`∠ABC=60°` ⇒ 闭式放出来。 */
 function deriveAngledTriangleBase(
   names: readonly string[],
   relations: readonly WitnessRelation[]
@@ -484,20 +461,7 @@ function deriveAngledTriangleBase(
     [first, { x: alongFirst.value, y: 0, z: 0 }],
     [third, { x: snapToZero(alongThird.value * Math.cos(radians)), y: snapToZero(alongThird.value * Math.sin(radians)), z: 0 }]
   ])
-  /**
-   * **四边形底面**（2026-10-10 补）：第四条边由一条**代表方向**给出 —— 从 `A` 出发、
-   * 与 `BC` 的方向再转 **35°**、长度取 `AB` 的 **0.8**。
-   *
-   * 为什么是这个规则：四边形比三角形多一个自由度，而题面**只说了那个角**，
-   * 所以剩下的必须取代表值；关键在于**不能顺手做出别的特殊关系**。这一组取值
-   * （35° / 0.8）刻意避开三件事，并且**由判据逐条自算钉住**：
-   * - **不与任何已有边平行**（`AD ∦ BC`、`AB ∦ DC`）—— 否则会悄悄把它变成梯形/平行四边形；
-   * - **不出现直角**（四个顶点都不），也不出现两条相邻边等长（等腰/菱形那类）；
-   * - 环仍然**凸**且不退化（四个叉积同号、面积非零）。
-   *
-   * 一个具体的反例说明为什么不能图省事：`D = A + k·C`（让第四条边顺着 `C` 的方向）
-   * 会顺带做出 `AD ∥ BC` —— 那是题面没说的事（本仓对"悄悄加特殊性"一贯按缺陷处理）。
-   */
+  /** 四边形底面：第四条边由一条代表方向给出 —— 从 `A` 出发、与 `BC` 的方向再转 35°、长度取 `AB` 的 0.8。 */
   if (names.length === 4) {
     const leftover = names.find((name) => !positions.has(name))
     if (leftover === undefined) return reject("unsupported-base-shape", `底面点名表 ${names.join("")} 与角 ${angle.targets.join("")} 对不上。`, [...names])
@@ -557,11 +521,8 @@ export function deriveBasePolygon(
    */
   if (names.length === 4 && hasEqualSideChain(names, relations)) return deriveRhombusBase(names, relations)
   /**
-   * **`AB ∥ CD` + `AD ⊥ AB` 的直角梯形**（T3，2026-11-05 四题修复）。
-   *
-   * 必须排在"环首直角 ⇒ 矩形"**之前**：那一支要求 `AB ⊥ BC`，Case 1 / Case 4 的底面没有它，
-   * 于是旧代码会把 `C` 直接放到 `(w, d)` —— **静默建成矩形**，`CD` 的长度根本没被用上。
-   * 这一支按"直角顶点 + 一组平行边"认形状，**不限环首**，所以循环点序（`BCDA`）也照样认。
+   * `AB ∥ CD` + `AD ⊥ AB` 的直角梯形：必须排在"环首直角 ⇒ 矩形"之前：那一支要求 `AB ⊥ BC`，Case 1 /
+   * Case 4 的底面没有它，于是旧代码会把 `C` 直接放到 `(w, d)` —— 静默建成矩形，`CD` 的长度根本没被用上。
    */
   if (names.length === 4) {
     const trapezoid = deriveRightTrapezoidBase(names, relations)
@@ -586,13 +547,7 @@ export function deriveBasePolygon(
     const angled = deriveAngledTriangleBase(names, relations)
     if (angled !== null) return angled
     if (names.length === 3) return deriveRepresentativeTriangle(names, relations)
-    /**
-     * **两件事分开报**（§3-F 阶段 B 设计 §5.3）：底面缺什么，和"题面那个角为什么帮不上忙"。
-     *
-     * 原先只说"底面缺少点名在 A 处的直角" —— 当题面确实点名了一个角、只是那个角**不在环上**
-     * （顶点／环外点参与）时，这句话会让用户去补一个错的条件。探针实测过这种误读
-     *（`PA⊥平面ABCD，∠PBA=60°` 报的就是这一句，见阶段 B 设计 §0）。
-     */
+    /** 两件事分开报（§3-F 阶段 B 设计 §5.3）：底面缺什么，和"题面那个角为什么帮不上忙"。 */
     const outOfRing = relations.find(
       (relation) => relation.kind === "planarAngle" && relation.targets.length === 3 && relation.targets.some((name) => !names.includes(name))
     )
@@ -626,17 +581,7 @@ export function deriveBasePolygon(
 
   const points: Vector3[] = []
   if (names.length === 4) {
-    /**
-     * 底面只要**在环首以外的顶点**还有直角，它就不是矩形而是直角梯形 ——
-     * 构造出来的矩形是比题面更强的假设，所以拒绝，不把"额外特殊性"悄悄塞进图里。
-     *
-     * 判据用 `baseEdgePerpendicular`（复核 round 1 Minor 9 + round 2 R21）：
-     * ① 跨所有 `perpendicular` 关系（"在 B 处垂直"可以拆成两条单段关系，要求"一条关系同时含两条边"
-     *    就会 fail-open，把题面明说的直角梯形静默建成矩形）；
-     * ② 但**只看两端点都在底面环内的关系** —— `PB ⊥ AB` / `PB ⊥ BC` 是"侧棱 ⊥ 底面"的自然写法，
-     *    把它们当成底角会把完全合法的输入误拒（round 2 Important A 实测）。
-     * 反过来，文案也不该断言"这就是梯形"：冗余点名第二个内角直角的矩形也会走到这里。
-     */
+    /** 底面只要在环首以外的顶点还有直角，它就不是矩形而是直角梯形 ——构造出来的矩形是比题面更强的假设，所以拒绝，不把"额外特殊性"悄悄塞进图里。 */
     let internalRightAngle = -1
     for (let index = 1; index < names.length; index += 1) {
       const name = names[index]
@@ -649,25 +594,7 @@ export function deriveBasePolygon(
       }
     }
     if (internalRightAngle > 0) {
-      /**
-       * **直角梯形底面**（2026-10-10 §3-F）：题面点名了**两个**底面上的直角，
-       * 其中第二个在 **B** 处（`AB ⊥ BC`）。环首那条（`AB ⊥ AD`）已经由上面的判据要求过，
-       * 于是 `AB` 被钉成 `AD` 与 `BC` 的**公垂线**，底面**闭式可构造**：
-       * `A=(0,0)`、`B=(w,0)`、`C=(w,c)`、`D=(0,d)`（`c ≠ d` 才不是矩形）。
-       *
-       * 所以原先那句"首批不做通用非线性求解"在这一支上**不成立** —— 拒绝的理由
-       *（"矩形是比题面更强的假设"）本身没错，错的是把它当成了只能拒的情形：
-       * 这里能造出一个**只满足题面、不额外加直角**的图形，而且核验器查得了它
-       *（`perpendicular` / `parallel` 都在既有判据里）。
-       *
-       * 三种输入各有各的正确答案：
-       * - 只点这两条垂直 ⇒ 直角梯形（`AD ∥ BC` 是**推论**，不是我们额外加的假设）；
-       * - 另外点名了 `BC ∥ AD` ⇒ 同上（与推论一致）；
-       * - 另外点名了 `AB ∥ DC` ⇒ 四个角都是直角，**那就是矩形**，按矩形造（`c = d`）。
-       *
-       * **其余内部直角（在 C 或 D 处）仍旧拒绝**：配上环首直角，它们推出来的就是矩形，
-       * 而题面没说那件事。
-       */
+      /** 直角梯形底面：题面点名了两个底面上的直角，其中第二个在 B 处（`AB ⊥ BC`）。 */
       if (internalRightAngle === 1) {
         const third = names[2]!
         const fourth = names[3]!

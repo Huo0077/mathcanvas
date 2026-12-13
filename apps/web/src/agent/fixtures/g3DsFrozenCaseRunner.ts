@@ -261,7 +261,7 @@ export type Task6LivePreflightVerdict =
   | { readonly authorized: true; readonly normalizedMaxRequests: number }
   | { readonly authorized: false; readonly reason: string }
 
-/** Fail-closed authorization gate before any live DeepSeek API call in Task 6. */
+/** Fail-closed authorization gate before any live DeepSeek API call in Task 6.*/
 export function evaluateTask6LivePreflight(config: Task6LivePreflightConfig): Task6LivePreflightVerdict {
   if (!config.revision.trim()) return { authorized: false, reason: "missing_revision" }
   if (!config.suiteHash.trim()) return { authorized: false, reason: "missing_suite_hash" }

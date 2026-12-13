@@ -5,27 +5,7 @@ import { AGENT_TASK_FIXTURES } from "./agentTaskFixtures"
 import { scoreAgentAttempts, type AgentEvalAttempt, type AgentEvalScorecard } from "./agentEvalRunner"
 import { runEvalSweep } from "./offlineAgentEval"
 
-/**
- * **真实 provider 的评测 harness**（发布门禁第 2 条；方案 C：harness 在应用内跑）。
- *
- * ## 它补的是哪个洞
- *
- * 记分卡那一行 `Real provider | not measured` —— 因为评测一直只有
- * `deterministic_local` 一条腿（本地规划器，不是模型）。这里把**同一条扫描**接到真实规划器上：
- * `createModelPlanner` → 回环代理（`/v1/runs/{id}/model`）→ provider，
- * **密钥在 Rust 侧从凭据库借出**，前端与这个 harness 都碰不到它。
- *
- * ## 三条不许含糊的规矩
- *
- * 1. **取不到 provider 就一次请求都不发**，并**如实报原因码**（`no_active_profile` / `no_secret` /
- *    `no_desktop_shell` / `ipc_failed` / `secret_not_allowed`）。没配好就发请求，既浪费钱，
- *    又会让"没测"变成"测了但没数"；
- * 2. **成本不许编**：这条通道里有 `usage`（`kind: "usage"` 带 inputTokens/outputTokens），
- *    但**仓里没有价目表**，所以 `costUsd` 一律不填 ⇒ 报告显示 `not measured`。
- *    （记分卡的 `REAL_PROVIDER_GAPS` 已经把 "provider-billed cost" 列为未测项，两者一致。）
- * 3. **它不发请求除非被显式调用** —— 没有定时器、没有模块级副作用；触发点在界面上，
- *    而且要先告诉用户会发几次请求（8 题 × 轮数）。
- */
+/** 真实 provider 的评测 harness（发布门禁第 2 条；方案 C：harness 在应用内跑）。 */
 export interface ProviderEvalResult {
   mode: "real_provider"
   /** provider 是谁（解析成功时）；解析失败时 `null`。 */

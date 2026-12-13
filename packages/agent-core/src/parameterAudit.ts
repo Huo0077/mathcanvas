@@ -3,45 +3,15 @@ import type { DraftAction } from "@draw/scene-graph"
 
 import { auditDescriptionFor, fieldPoliciesFor, inferNumberFromText, requiredFieldsFor, type AuditContext, type FieldPolicyReading } from "./defaultPolicies"
 import { DEFAULT_PRISM_HEIGHT } from "./localPlanDefaults"
-/**
- * **从叶子模块取选择器**（复核裁决 R29-B）。
- *
- * 原先这里 `import { selectWitness } from "./underdetermined"` —— 而那条边让模块图成环
- * （`parameterAudit → underdetermined → solver/witnessSearch → planCompiler → parameterAudit`）。
- * 审计只用得到"不需要编译器"的那几个族（下面这里就是 prism），所以改从叶子模块取；
- * 而且"审计不会请求 polyhedron"这件事现在**由类型保证**
- *（`selectWitnessWithoutSearch` 只收 `Exclude<WitnessKind, "polyhedron">`）。
- * 语义一字未变：它仍然走规格 §6.3 的那条判据与同一份文案。
- */
+/** 从叶子模块取选择器：原先这里 `import { selectWitness } from ". */
 import { selectWitnessWithoutSearch } from "./witnessSelection"
 
-/**
- * **参数审计与补全**（Agent DSL 切片 Task 2；规格 §6.3 + Global Constraints）。
- *
- * ```
- * Safe defaults are explicit assumptions; unsafe omissions become clarification.
- * ```
- *
- * ## 三条纪律，逐条有用例
- *
- * 1. **显式约束优先**：字段给了就**逐字保留**（题目说"中点"→ 参数 0.5 原样留着，
- *    绝不被 `t = 0.4` 的默认覆盖）。这是"审计"与"补全"的区别所在 —— 补全只填空，
- *    不重写已经写好的东西；
- * 2. **回填必须看得见**：每一条安全默认都产出**结构化假设**（`id`/`text`/`kind`/`value`/
- *    `overridable`），界面据此让用户看到"我替你定了什么"；
- * 3. **没有安全默认就问**：`ask_user` 的字段缺失时，**一条动作都不产出**
- *    （`actions: []`）—— 编一个数字比停下来问更糟，因为用户确认的会是一件他没说过的事。
- *
- * ## 为什么默认值要分动作登记，而不是一个通用的零 / 中点
- *
- * 一个"万能默认"（例如缺数字就取 0、缺点就取中点）会让所有动作都长得像能跑，
- * 而错的地方**恰好是几何语义**：截面平面取 z = 0 是换了一道题，圆心取原点却只是排版。
- * 所以策略按 `(动作, 字段)` 登记在传输层那张表里（`schemas.ts`），这里只执行它。
- */
+/** 参数审计与补全。 */
 
 export type { AuditContext } from "./defaultPolicies"
 
-/** 一个字段的最终处理结果（给诊断与测试看：这条字段是被给定的还是被补的）。 */export interface FieldCompletion {
+/** 单个字段的审计结果：区分用户输入与系统补全。 */
+export interface FieldCompletion {
   actionId: string
   actionKey: string
   field: string
@@ -122,14 +92,9 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
   let changed = false
 
   /**
-   * **欠定的立体尺寸交给 witness 选择**（Task 3 的入口，规格 §6.3）。
-   *
-   * 棱柱的底面与向量是同一条几何事实的两半：只补一半（例如向量取默认而底面留着）会得到
-   * 一只用户没描述过的实体，而且"题目要求任意/恒定"时**根本不该**给出具体尺寸 ——
-   * 那条判据在 `selectWitnessWithoutSearch` 里（`symbolic` 分支，见 `witnessSelection.ts`），
-   * 所以这里必须走它，而不是自己按登记表塞一组数字。
+   * 欠定的立体尺寸交给 witness 选择：棱柱的底面与向量是同一条几何事实的两半：只补一半（例如向量取默认而底面留着）会得到一只用户没描述过的实体，而且"题目要求任意/恒定"时根本不该给出具体尺寸 ——那条判据在 `selectWitnessWithoutSearch` 里（`symbolic` 分支，见 `witnessSelection.
    */
-  /** witness 回填过的字段（Fix round 1 / I6）：策略循环不再为它们记第二条 `given`，避免重复计数。 */
+  /** witness 回填过的字段：策略循环不再为它们记第二条 `given`，避免重复计数。*/
   const witnessFilled = new Set<string>()
   if (actionId === "solid.create_prism" && (!isProvided(inputs, "basePolygon") || !isProvided(inputs, "vector"))) {
     const witness = selectWitnessWithoutSearch({
@@ -156,10 +121,8 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
         witnessFilled.add("vector")
       }
       /**
-       * **假设文案按"实际回填了哪一半"写**（Fix round 1 / M1）。
-       *
-       * 第一版无论缺的是哪一半都说"立体尺寸未指定，取底面边长 4、高 3" —— 代表题夹具给了边长 2 的
-       * 菱形底面、只缺向量，于是那句话在假设列表里**是假的**（用户会以为底面被改成了边长 4）。
+       * 假设文案按"实际回填了哪一半"写：第一版无论缺的是哪一半都说"立体尺寸未指定，取底面边长 4、高 3" —— 代表题夹具给了边长 2
+       * 的菱形底面、只缺向量，于是那句话在假设列表里是假的（用户会以为底面被改成了边长 4）。
        */
       const assumptionText = baseChanged && vectorChanged
         ? witness.assumption.text
@@ -174,12 +137,11 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
       }
     } else if (witness.status === "symbolic") {
       /**
-       * **题目要求任意/恒定 → 只提问，不给特值**（Fix round 1 / I4）。
-       *
-       * 第一版在这里推入问题之后**继续往下走**，于是策略循环又把 `basePolygon`/`vector`
-       * 按 safe_default 写进 inputs 并 push 两条"底面未指定，取边长 4"的假设 ——
-       * 同一份结果里同时存在"请给特值"和"已取特值"两句话，直接违反 Global Constraints
-       *（"Any/constant/invariant requests preserve symbolic parameters"）。所以这里**直接返回**。
+       * 题目要求任意/恒定 → 只提问，不给特值：第一版在这里推入问题之后继续往下走，于是策略循环又把 `basePolygon`/`vector`按
+       * safe_default 写进 inputs 并 push 两条"底面未指定，取边长 4"的假设
+       * ——同一份结果里同时存在"请给特值"和"已取特值"两句话，直接违反 Global
+       * Constraints（"Any/constant/invariant requests preserve symbolic
+       * parameters"）。
        */
       questions.push({
         id: `${actionKey}:size`,
@@ -199,13 +161,7 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
     if (!policies.has(field)) policies.set(field, { field, policy: "reject" })
   }
 
-  /**
-   * **`parameterId` 在场时不再为 `parameter` 报假设**（Fix round 1 / M19）。
-   *
-   * 绑定由 `parameterId` 驱动时，那个字面量参数对结果没有影响 —— 但它**必须写进绑定**
-   *（DSL 校验要求 `onPath.parameter` 是有限数），所以值照填、假设不写：
-   * 用户不该在假设列表里看到一条"动点位置未指定，取参数 0.4"而实际上它由 θ 驱动。
-   */
+  /** `parameterId` 在场时不再为 `parameter` 报假设。 */
   const drivenByParameter = typeof inputs.parameterId === "string"
   for (const [field, policy] of policies) {
     const path = `${pathPrefix}.${field}`
@@ -272,7 +228,7 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
         path
       })
       /**
-       * 这一层是 `parameter_completion`（Fix round 1 / I13）：它就是"我补不出来、需要人来定"。
+ * 这一层是 `parameter_completion`：它就是"我补不出来、需要人来定"。
        * 原来标成 `field_audit`，而 `field_audit` 已经有自己的诊断了 —— 六层里第四层因此
        * 永远发不出诊断（死层）。
        */

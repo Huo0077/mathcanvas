@@ -66,55 +66,8 @@ import {
 } from "./modelToolPolicy"
 
 /**
- * **模型规划器**（Task 2.3 的 Step 6 + G2 接线的核心）。
- *
- * 它把 `PlannerPort` 接到**真实的 provider** 上：`provider_run` 发一次请求，
+ * 模型规划器：它把 `PlannerPort` 接到真实的 provider 上：`provider_run` 发一次请求，
  * 回来的归一化事件拼成文本，再过 `parseModelEnvelope` 变成计划信封。
- *
- * ## 一、用的是**「使用中」的那一份**，不是调用方挑的那一份
- *
- * 用户口径（G1 第十三批）是"能够主动在不同的模型中进行切换"。切换写在
- * `active_profile_id` 里，而**消费它的地方就是这里** —— 规划器自己现取那份配置，
- * 于是"切了之后 Agent 就用它"成立，调用方（`agentRunner`）不需要、也不允许传
- * `profileId`。
- *
- * 现取而不是缓存：缓存会让"切了配置但这一轮还用旧的"变成一个说不清的现象，
- * 与句柄"每次现算内容哈希"是同一条纪律。
- *
- * ## 二、通道由**能力证据**决定，而不是由品牌名决定
- *
- * `planModelRequest` 的判据只有一条：`verified` 才算数（`declared` 是"文档里说支持"）。
- * 所以 `json` 验证过的服务走**严格 JSON 通道**（整段回复必须就是 JSON），
- * 其余走**文本通道**（允许恰好一层 ```json 围栏）。两者的区别不只是宽容度：
- * 发错通道的表现是"明明能用却一直解析失败"，所以通道建议会**按通道写进提示词**，
- * 而提示词与解析器用的是同一个 `channel` 值 —— 两处各判断一次必然分叉。
- *
- * ## 三、原生工具通道**已经可用**（本节曾长期写反，是过期注释）
- *
- * 历史上这里是"原生工具通道这一轮到不了"：`provider_run` 的入参只有 `messages`，
- * IPC 契约里没有放工具表的位置，所以 `channel === "native_tools"` 的分支是**如实拒绝**。
- * **那段描述已经不成立** —— Rust 侧 `providers::request` / `providers::capability` 与
- * `lib.rs` 的 `provider_run` 现在都收 `tools`，本文件下面的 `runModel` 也把
- * `tools: [PLAN_TOOL_SCHEMA]` 真的发了出去（`:307` 选通道、`:344` 发请求）。
- *
- * 现在的口径：
- *
- * - **放行与否看证据，不看品牌**：只有 `tools === "verified"`（探针真的看到模型调用了我们的工具名）
- *   才走 `native_tools`，否则走"动作菜单写进提示词 + 解析 JSON 信封"，一个 schema 都不发。
- * - **Rust 侧还会再判一次**（`tools_verified`）：调用方说"这家支持工具"不算数，存下来的证据才算数。
- *   两道判断**不是重复** —— 一层在选通道，一层在守"未验证的 provider 收不到工具表"。
- * - 用户按停止时 `provider_cancel` 真的去取消那一次请求；解析失败仍然**原样交出去**给协调器修复。
- *
- * 保留这段历史是为了说明**为什么**管道长这样：`native_tools` 不是"多加一个分支"，
- * 它要求 IPC 契约、能力证据与取消路径三样同时到位。
- *
- * ## 四、失败**抛**，解析失败**交出去**（两种不同的东西）
- *
- * - provider 失败（认证 / 限流 / 连不上）→ **抛**。协调器据此落到 `failed`，
- *   并把 `failure` 分类带出来，重试策略只认它。
- * - 模型答得不像话（散文、字段不对）→ **原样交出去**。协调器是唯一掌握
- *   "还有几次机会"与修复提示的地方（`PlanRequest.repair`），规划器在这里自己重试
- *   会把预算绕过去。
  */
 
 export interface ModelPlannerProvider {
@@ -415,7 +368,7 @@ export function buildPlanToolSchema(actionIds: readonly string[]) {
       name: PLAN_TOOL_NAME,
       description:
         "Propose a validated plan, a clarification, or a read-only answer. This tool never commits the document. " +
-        /** **把"必须是对象"写进模型每轮都读的那句话里**（2026-10-14 用户现场）。 */
+        /** 把"必须是对象"写进模型每轮都读的那句话里。*/
         "The argument must be a JSON object (schemaVersion / kind / goal plus actions, questions or answer) — never a string containing JSON.",
       parameters: planEnvelopeToolParameters(actions)
     }
@@ -423,15 +376,9 @@ export function buildPlanToolSchema(actionIds: readonly string[]) {
 }
 
 /**
- * **模型把计划包成字符串时，按文本解一次**（2026-10-14 用户现场，第二次重试）。
- *
- * 工具参数在**线路上本来就是一段 JSON 文本**（provider 方言如此），于是模型时不时把整个
- * 信封**双重编码**成字符串交上来 —— 我方 schema 明明是 `type: "object"` + `required`
- * + `additionalProperties: false`，它照样这么发。之前的结果是整轮**硬失败**
- *（`expected the plan envelope object, got a string`），用户连一次修复机会都没有。
- *
- * 纪律不变：**不做静默接受** —— 只在"解出来确实是一个对象"时用它，并**留痕**
- *（开发者详细视图那一行）；解不出来就按原样交回去，让信封校验报逐条字段错误。
+ * 模型把计划包成字符串时，按文本解一次：工具参数在线路上本来就是一段 JSON 文本（provider 方言如此），
+ * 于是模型时不时把整个信封双重编码成字符串交上来 —— 我方 schema 明明是 `type: "object"` + `required`+
+ * `additionalProperties: false`，它照样这么发。
  */
 function unwrapEnvelopeWrapper(obj: unknown, onDiagnostic?: (line: string) => void): unknown {
   if (typeof obj === "object" && obj !== null && !Array.isArray(obj)) {
@@ -454,18 +401,15 @@ export function coerceEnvelopeArgument(input: unknown, onDiagnostic?: (line: str
       return unwrapEnvelopeWrapper(parsed, onDiagnostic)
     }
     /**
-     * **解出来不是对象**（2026-10-15 用户现场）：仍然**不静默接受**，但要说清"解出来是什么" ——
+ * 解出来不是对象：仍然不静默接受，但要说清"解出来是什么" ——
      * 否则读数与"根本没能解"长得一模一样，现场只能看到那句含糊的 `got a string`。
      */
     onDiagnostic?.(`[model] plan_set_plan 的参数是一段字符串，按 JSON 解出来**不是对象**（${Array.isArray(parsed) ? "数组" : typeof parsed}）；按原样交回，由信封校验如实报错。`)
     return input
   } catch (error) {
     /**
-     * **解析失败时把失败原因说出来**（2026-10-15 用户现场，翻折那道题）。
-     *
-     * 现场读数是 `got a string — the envelope must be a JSON object, not text that contains one`，
-     * 而这段强制转换明明在 —— 唯一解释就是那段字符串**没能被 `JSON.parse` 解析**（写坏/被截断）。
-     * 旧的 `catch {}` 什么都不说，于是"解不了"与"根本没试"在读数上无法区分。
+     * 解析失败时把失败原因说出来：现场读数是 `got a string — the envelope must be a JSON object,
+     * not text that contains one`，而这段强制转换明明在 —— 唯一解释就是那段字符串没能被 `JSON.
      */
     onDiagnostic?.(`[model] plan_set_plan 的参数是一段字符串，但**按 JSON 解析失败**（${error instanceof Error ? error.message : String(error)}）；按原样交回，由信封校验如实报错。`)
     // 解不出来不是这条要处理的情形：原样交回去，由信封校验如实报错。
@@ -674,12 +618,7 @@ function inferDsActionWorkspace(
   return fallbackWorkspace
 }
 
-/**
- * 组装这一轮要说的话（Agent DSL 切片 Task 5）。
- *
- * 提示词本体搬去了 `systemPrompt.ts`（有版本号、策略与场景分开注入）。
- * 这一层只剩**接线**：把上下文、通道、能不能出计划、以及这次修复提示一起交过去。
- */
+/** 组装这一轮要说的话：提示词本体搬去了 `systemPrompt. */
 function buildMessages(
   request: PlanRequest,
   channel: ModelChannel,
@@ -690,7 +629,7 @@ function buildMessages(
   const canPlan = canPlanOverride ?? request.model.tools.some((tool) => tool.id === PLAN_TOOL_ID)
   const prompt = buildSystemPrompt({
     context: request.model.context,
-    // 会话上下文（Task 4）：与场景分开渲染，顺序由 `systemPrompt` 定（规格 §5.3）。
+    // 会话上下文：与场景分开渲染，顺序由 `systemPrompt` 定（规格 §5.3）。
     conversation: request.conversation,
     channel,
     canPlan,
@@ -766,18 +705,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
   return {
     async plan(request) {
       sequence += 1
-      /**
-       * **矩形沿对角线折起的安全闸**（A3，2026-10-26）。
-       *
-       * 这一族题先做确定性核验：
-       * - 题面只说了折起，既没给折角、也没给"两平面垂直" ⇒ 折后点不唯一，问折角；
-       * - 题干里的目标（例如 `求证 BD⊥AC`）在题设下被直接回代否定 ⇒ 说明不成立，
-       *   用只读回答交付结论和可解子问；未核验的目标明确披露。
-       *
-       * 判定来自确定性的 `solveRectangleFold`（坐标由内核算，不匹配原题字符串），
-       * 命中时**不发出 provider 请求** —— 既能省一次调用，也不会让模型把不成立的目标圆过去。
-       * 不属于这一族、或题设完整且目标未被否定时，照旧交给模型规划。
-       */
+      /** 矩形沿对角线折起的安全闸：这一族题先做确定性核验。 */
       if (request.run.target.workspace === "geometry3d" && dependencies.intentMode !== "ds_action") {
         const rectangleFold = solveRectangleFold(request.userMessage)
         if (rectangleFold.status === "unsupported" && rectangleFold.code === "inconsistent_conditions") {
@@ -883,20 +811,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
        */
       const onAbort = () => { void cancelRun(runId) }
 
-      /**
-       * **有界恢复**（Task 2.3 Step 4：`RecoveryController.decide`）。
-       *
-       * 这一层能做的只有"传输类失败再试一次"，而它必须满足两个条件，缺一不可：
-       * 1. **判定来自策略表**（`recovery.ts`）：`transport` / 429 / 5xx 才重试，
-       *    认证、权限、几何、事实矛盾、未归类一律**停**。散在这里写 `if` 迟早会出现
-       *    "认证失败也重试三次"，而那只是让用户白等。
-       * 2. **重试真的花掉共享预算**（`budget.consume`）。不扣就等于把协调器的预算绕过去 ——
-       *    计划原文那句"retry/fallback/repair share one budget"就落在这里。
-       *    预算不够时**不加尝试地停**（先问 `remaining`，与 `budget.ts` 同一条纪律）。
-       *
-       * **格式（schema）修复不在这里**：那是协调器的 `repair` 通道，它掌握"还剩几次机会"
-       * 与修复提示的构造。这一层只处理"这次请求根本没成功"。
-       */
+      /** 有界恢复：这一层能做的只有"传输类失败再试一次"，而它必须满足两个条件，缺一不可。 */
       const recovery = createRecoveryController()
       let attempts = 0
       let structuredRequestIndex = 0
@@ -1027,16 +942,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
           throw new ModelPlannerError("provider_failed", "provider request budget exhausted before transport", false)
         }
         try {
-          /**
-           * **输出模式随通道走**（T3，2026-10-24）。
-           *
-           * - `strict_json`（`json` 能力**已验证**才会选到它）⇒ `json_mode`：
-           *   让服务端真的要求"必须是一个 JSON 对象"，而不是只靠提示词。
-           *   **不**升级成 `json_schema`：旧证据只证明"能回一个 JSON"，不足以证明
-           *   "会按我们的 schema 校验"，而把两者混为一谈正是 E5 想消灭的那件事。
-           * - 文本通道与原生工具通道都不发输出约束：前者本来就是宽松文本，
-           *   后者的结构化由工具 schema 保证，再叠一个 `response_format` 只会让部分服务 400。
-           */
+          /** 输出模式随通道走。 */
           const outputMode = channel === "strict_json" ? "json_mode" : undefined
           const tokenCap = intentMode === "ds_action" ? 8192 : 4096
           const maxOutputTokens = provider.maxOutputTokens === undefined ? undefined
@@ -1190,37 +1096,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
           })
           return { failure: createPlanFailure({ category: ending === "length" ? "response_incomplete" : "provider_refusal", channel, stopReason }), ...ids }
         }
-        /**
-         * **一次响应里的多个调用：整批先判，再原子执行。**
-         *
-         * ## 这一片修过两次，两次的毛病正相反
-         *
-         * 最初这里是 `if (calls.length > 1) throw ...`：模型合法地要求两条观察时**整轮作废**，
-         * 异常向上传播后协调器从头重建提示词，它只能盲改 —— 而两条观察**一条都没执行**。
-         *
-         * 第二版改成"边扫边执行，遇到非只读就 `break` 出去交给下面那段"。那埋了两个洞：
-         * 1. **跟在只读调用之后的 `plan_set_plan`（或任何未发布的工具）被静默丢弃** ——
-         *    既不返回也不拒绝，连诊断都没有。实测：第一轮同时回 `[read, plan]` 时，
-         *    最终采用的是**第二轮**重新发的计划，第一轮那份**无声消失**。
-         *    这与本文件下面那句"拒绝猜测"的判据直接冲突。
-         * 2. **批次不是全有或全无**：靠前的只读调用已经执行并计费，靠后的调用一抛错，
-         *    整轮就 failed、不做修复 —— 模型永远看不到它花钱换来的结果。
-         *    实测：一次 9 调的批次在**执行了 4 个之后**才抛 `read-tool call limit reached`。
-         *
-         * ## 现在的判据（两句话）
-         *
-         * 1. **任一调用不是已发布的只读工具 → 显式拒绝**，一个都不执行。
-         *    要交给下面那段处理的只有 `calls[0]` 是单调用的情况；批次里出现非只读，
-         *    说明模型把"观察"与"提交计划"挤进了同一轮 —— 那是它该重发一次的事，
-         *    不是我们该替它挑一个执行的事。**静默丢弃是最坏的一种处理。**
-         * 2. **全部是只读工具 → 先逐条判完，再逐条执行。** 判据（重复 id / 观察上限 /
-         *    参数形状 / 预算）**全部在第一个 `await` 之前**跑完，所以"是否执行"这件事
-         *    在执行任何调用之前就已确定。
-         *
-         * 上限依旧不在这一层新造：观察上限读 `MAX_OBSERVATION_CALLS`，预算是
-         * `generation` / `network`（一次性按 `calls.length` 判，而不是每个调用判一次 ——
-         * 按调用判会让"最后一个调用才发现不够"变成又一次半成品）。
-         */
+        /** 一次响应里的多个调用：整批先判，再原子执行：最初这里是 `if (calls. */
         const readToolIds = calls.map((call) => readToolIdFromNative(call.toolId))
         const allReadTools = channel === "native_tools" && calls.length > 0 && readToolIds.every((id) => id !== null)
         if (allReadTools) {
@@ -1238,20 +1114,11 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
             }
           }
           if (request.signal.aborted) throw new ModelPlannerError("cancelled", "run cancelled")
-          /**
-           * **一批只扣一次**（2026-10-10 用户现场）：`generation` 数的是**模型生成次数** ——
-           * 这批工具之后只多**一次**生成。原先按**每个工具调用**各扣一次，于是 3 个只读工具
-           * 就吃掉 3 代（上限 4），模型**自己看场景就把"改错"的额度用光了**，运行报
-           * `budget exhausted: budget_repair`。工具调用次数由 `tool` 那本账管（协调器按次扣）。
-           */
+          /** 一批只扣一次：`generation` 数的是模型生成次数 ——这批工具之后只多一次生成。 */
           if (request.budget.remaining("generation") < 1 || request.budget.remaining("network") < 1) {
             /**
-             * **报错要说清"哪本账、还剩多少"**（2026-10-14，用户现场）。
-             *
-             * 原先只有一句 `budget exhausted before the model could use the tool results` ——
-             * 用户拿着它读不出任何下一步（连"是钱不够还是次数不够"都看不出），
-             * 只能把开发者视图整段贴出来才能定位。工具次数那本账与这里无关，
-             * 所以一并说清，免得下一个人去改错的那本账。
+             * 报错要说清"哪本账、还剩多少"：原先只有一句 `budget exhausted before the model could use the
+             * tool results` ——用户拿着它读不出任何下一步（连"是钱不够还是次数不够"都看不出），只能把开发者视图整段贴出来才能定位。
              */
             const remaining = { generation: request.budget.remaining("generation"), network: request.budget.remaining("network") }
             throw new ModelPlannerError(
@@ -1612,17 +1479,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
         const toolCall = calls[0]
         if (toolCall && toolCall.kind === "tool_call") {
           {
-          /**
-           * **原生工具通道上，唯一发给模型的工具就是 `plan_set_plan`**，而它的参数
-           * 就是一个计划信封。所以"模型调用了它"这件事，与文本通道里"回了一段 JSON"
-           * 是同一个决定，只是承载方式不同 —— 这里把它原样交给协调器校验
-           *（**在这里不校验**：`parsePlanEnvelope` 是协调器的职责，它掌握修复通道）。
-           *
-           * 判据比"名字对不对"更严一层（Agent DSL 切片 Task 5）：**这个工具必须真的
-           * 在这次的请求里**。协调器按阶段发布工具（观察阶段连计划工具都没有），
-           * 所以"模型调用了我们这一轮没发的工具"必须被如实拒绝 ——
-           * 静默接受等于让阶段边界失效，静默忽略又会让用户以为模型做了些什么。
-           */
+          /** 原生工具通道上，唯一发给模型的工具就是 `plan_set_plan`，而它的参数就是一个计划信封。 */
           const planToolWasOffered = phaseCanOfferPlan && request.model.tools.some((tool) => tool.id === PLAN_TOOL_ID)
           if (channel === "native_tools" && intentMode === "ds_action" && planToolWasOffered && isDsActionName(toolCall.toolId) && dsActionSession !== null) {
             if (!toolCall.toolCallId || seenCalls.has(toolCall.toolCallId)) {
@@ -1925,16 +1782,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
   }
 }
 
-/**
- * 传输类失败最多尝试几次（含第一次）。
- *
- * 与 `recovery.ts` 的缺省上限一致，写在这里是为了让"这一层最多花掉几次"在调用处看得见 ——
- * 用户为每一次往返付钱与等待时间。
- *
- * **`export`（2026-10-05）**：设置面板里那句"将发出 N 次请求"是**金钱可见文案**，
- * 而 `N` 只是**下界**（每条题遇到传输类失败会重试，最多 ×这个数）。
- * 导出它是为了让那句文案从**同一处**取上限，而不是在界面里再写一个 3 —— 复核提的 M-5。
- */
+/** 传输类失败最多尝试几次（含第一次）：与 `recovery. */
 export const MAX_TRANSPORT_ATTEMPTS = 3
 const MAX_OBSERVATION_CALLS = 4
 

@@ -1,24 +1,6 @@
 import type { PrimitiveSpec } from "@draw/dsl"
 
-/**
- * **属性检查器里的数**（纯函数，从 `PropertiesBar.tsx` 拆出）。
- *
- * 这些函数只做一件事：把文档里存的数**显示成用户能读的数**，以及把它读回来。
- * 单独一个文件而不是混在组件里，有两个理由：
- *
- * 1. 它们与 React 无关，可以单独测、单独读 —— 而 `PropertiesBar.tsx` 有近千行面板 JSX；
- * 2. `react-refresh/only-export-components` 要求"只导出组件"的文件才能热更新：
- *    一个文件既导出组件又导出函数时，改一次函数会让整块面板丢掉状态。
- *
- * ## 三条纪律（原实现就在守，搬动时逐字保留）
- *
- * 1. **显示用度、存储用弧度**：`rotationDegrees` / `rotationRadians` 是两者之间**唯一**的换向点。
- *    面板里各处直接写 `x * 180 / Math.PI` 的话，迟早有一处漏掉。
- * 2. **`displayDegrees` 要四舍五入到两位**：45° / 90° 这类预设值经过弧度往返会变成
- *    44.999999，直接显示出来像是系统没记住用户输入。
- * 3. **`placementDegrees` 折算到 0°..360°**：绕定点的转角是**有符号**的，负角折回正区间，
- *    否则界面上会出现 "-0°" 这种读数。
- */
+/** 属性检查器里的数（纯函数，从 `PropertiesBar.tsx` 拆出）。 */
 
 /** 直线类图元（线 / 线段 / 射线）—— 斜率、倾角、长度三条读数共用它。 */
 export type LinearPrimitive = Extract<PrimitiveSpec, { type: "line" | "segment" | "ray" }>

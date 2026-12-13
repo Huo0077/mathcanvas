@@ -10,38 +10,7 @@ import {
   type ParsedRelationConstraint
 } from "./expression"
 
-/**
- * **由条件反求圆锥曲线的参数**（Task 14）。
- *
- * ## 为什么这一层是"真实缺的"
- *
- * 调研 §2.2 归出来的子型 C1 就是「焦点 / 准线 / 离心率 / 渐近线 ⇒ 参数反求」，而仓里此前
- * **只有正向计算**（给了 `a`、`b`、轴再算别的：系数、采样、切线、约束）。真题里更常见的是反过来：
- * 给两个焦点与曲线上一点、给焦点与准线、给离心率与准线 —— 这些都得先把 `a`、`b`、**轴**解出来。
- *
- * ## 三条反求路径
- *
- * 1. `ellipseFromFociAndPoint` / `hyperbolaFromFociAndPoint`：**两焦点定义**
- *    （`2a = |PF₁| ± |PF₂|`，轴就是两个焦点连的那条线）；
- * 2. `parabolaFromFocusAndDirectrix`：**焦点—准线定义**（`|PF| = dist(P, L)`）；
- * 3. `conicFromFocusDirectrixAndEccentricity`：**统一式**（`|PF| / dist(P, L) = e`），
- *    `e < 1` 椭圆、`e = 1` 抛物线、`e > 1` 双曲线 —— 离心率这一支就是从这里进来的。
- *
- * ## 残差是读数，而且是在**曲线自己**上复核的
- *
- * 每条路径都返回两个残差：`residual`（定义式在**输入**上的相对偏差）与 `sampledResidual`
- * （把反求出来的曲线**采样**一遍，逐点复核定义式的最大相对偏差）。
- * 后者才是这一层真正的验收 —— 反求过程内部那几个中间量自证不了任何东西。
- *
- * ## 三种结局必须分开
- *
- * `solved` / `contradictory`（输入自相矛盾：焦点在准线上、`2a ≤ 2c`、点在两焦点之间……）/
- * `unsupported`（不是"矛盾"，是"这个条件组定义不出曲线"：两焦点重合、离心率非正）。
- * 把 `unsupported` 说成 `contradictory` 会冤枉用户的题面；反过来会把"题面矛盾"藏起来。
- *
- * 返回的曲线带一个**占位 id**（`inverted-parabola` / `inverted-ellipse` / `inverted-hyperbola`）——
- * 调用方把它插进文档时要换成自己的 id（这一层不认识文档，也不该去分配 id）。
- */
+/** 由条件反求圆锥曲线的参数。 */
 
 export type ConicInversion<T> =
   | {
@@ -49,7 +18,7 @@ export type ConicInversion<T> =
       conic: T
       /** 定义式在**输入**上的相对偏差。 */
       residual: number
-      /** 把曲线采样一遍、逐点复核定义式的**最大**相对偏差。 */
+      /** 把曲线采样一遍、逐点复核定义式的最大相对偏差。*/
       sampledResidual: number
       /** 离心率（椭圆 / 双曲线有；抛物线恒为 1）。 */
       eccentricity: number
@@ -197,8 +166,8 @@ export function hyperbolaFromFociAndPoint(foci: readonly [Coordinate, Coordinate
   const alongX = Math.abs(axial) <= AXIS_SNAP
   const alongY = Math.abs(Math.abs(axial) - Math.PI / 2) <= AXIS_SNAP
   /**
-   * `axis` 是**实轴**（2026-10-12 统一过的口径）：`axis: "y"` 时半实轴是 `radiusY`、
-   * `radiusX` 是半虚轴 —— 所以这里两个字段是**换位**的，不是同一个数换个名字。
+ * `axis` 是实轴：`axis: "y"` 时半实轴是 `radiusY`、
+ * `radiusX` 是半虚轴 —— 所以这里两个字段是换位的，不是同一个数换个名字。
    */
   const conic: HyperbolaPrimitive = alongX || !alongY
     ? {

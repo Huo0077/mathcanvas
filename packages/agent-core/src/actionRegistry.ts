@@ -3,16 +3,7 @@ import { DEFAULT_CENTER_2D, DEFAULT_DYNAMIC_POINT_PARAMETER, DEFAULT_ORIGIN_3D, 
 import type { DraftActionId } from "@draw/scene-graph"
 import type { PlanDefaultPolicy } from "./contracts"
 
-/**
- * **动作登记表**（从 `schemas.ts` 拆出，评审方案 2）。
- *
- * 这里是"有哪些动作、每个动作允许哪些字段、默认策略是什么"的**唯一一份**。它先是数据、
- * 然后才被校验与审计读：`parseActionInputs` 按它校验，`auditDescription` 按它生成审计说明，
- * 回显判据（`isEchoableName`）也按它判断"这个名字是不是登记过的"。
- *
- * 拆出来的直接原因是**依赖方向**：回显判据要读这张表，而它住在读取层里 ——
- * 表留在 `schemas.ts` 就会让"读取层 → schemas → 读取层"成一个环。
- */
+/** 动作登记表：这里是"有哪些动作、每个动作允许哪些字段、默认策略是什么"的唯一一份。 */
 
 // ---------------------------------------------------------------- 动作注册表
 
@@ -27,17 +18,7 @@ export interface ActionSpec {
   rawFieldTypes: RawFieldTypes
   /** 是否要求 inputs.alias（新建对象都要，修改既有对象不需要）。 */
   requiresAlias: boolean
-  /**
-   * **这个动作的引用字段**（Fix round 1 / I12、I16、M4）。
-   *
-   * 从"只有一个 `requireReference`"改成**列表**，因为有的动作同时有多个引用：
-   * `dynamic.bind_point` 既有 `target`（要绑的点）又有 `host`（绑到谁身上）。
-   * 只登记一个的后果是另一个既不解析也不校验 —— 模型按提示词写
-   * `host: {scope:"draft", alias:"E"}` 时，编译器读到 `documentId === undefined`
-   * 就报 `cross_document_reference`，把"别名没解析"误报成"跨文档"。
-   *
-   * 这份列表同时是**编译器的引用解析表**（`planCompiler` 直接读它，不再有第二份）。
-   */
+  /** 这个动作的引用字段：从"只有一个 `requireReference`"改成列表，因为有的动作同时有多个引用：`dynamic. */
   references?: readonly {
     field: string
     /** `scoped` = 带 documentId 的对象引用；`id` = 同文档内的对象 id；`parameter` = 文档参数 id。 */
@@ -101,11 +82,8 @@ export interface ActionAuditDescription {
   inputs: readonly string[]
   enums: Record<string, readonly string[]>
   /**
-   * **引用字段**（Fix round 1 / I12、I16、M4）。
-   *
-   * 编译器用它把 `{scope:"draft", alias}` / `draft:<alias>` 解析成真 id ——
-   * 这张表只有这一份（`planCompiler` 直接读它），所以"注册表说它是引用、解析器却不知道"
-   * 这种漂移不可能再发生。
+   * 引用字段：编译器用它把 `{scope:"draft", alias}` / `draft:<alias>` 解析成真 id
+   * ——这张表只有这一份（`planCompiler` 直接读它），所以"注册表说它是引用、解析器却不知道"这种漂移不可能再发生。
    */
   references: readonly {
     field: string
@@ -123,25 +101,8 @@ export const SOLID_TEMPLATES = ["cube", "pyramid", "cylinder", "cone"] as const
 // ---------------------------------------------------------------- 字段种类（schema 真源）
 
 /**
- * **一个字段在模型面前是什么形状**。
- *
- * ## 为什么这张表必须住在这里
- *
- * `actionSchemas` 要把登记表转成发布给模型的 JSON Schema，就必须知道"`radius` 是数字、
- * `origin` 是三维向量、`basePolygon` 是三维点数组"。这份知识此前写成 `actionSchemas` 内部的
- * 四张并行集合（`NUMBER_FIELDS` / `STRING_FIELDS` / `PLANAR_FIELDS` / `SPATIAL_FIELDS`），
- * 于是"某个字段怎么读"在**两处各存一份**：生成 schema 的那一处看集合，
- * 解析输入的那一处（`actionInputs`）看自己的逐动作分支。
- *
- * 两处都不需要覆盖登记表里的每个字段就能让既有测试全绿 —— 实测过一次：既有用例只抽查了
- * `patch` / `plane` / `anchor` / `targets` 这几个字段。所以这张表搬进登记表，并由
- * `actionFieldParity.test.ts` 逐字段钉住"每个字段都有种类、且生成出来的 schema 与之相符"。
- *
- * ## 为什么是"字段名 → 种类"而不是"逐动作声明"
- *
- * 同一个字段名在几乎所有动作里是同一个形状（`radius` 到处都是数字、`label` 到处都是字符串），
- * 逐动作抄 27 遍只会多出 27 个漂移点。真正的例外只有三个，它们在下面的 `FIELD_KIND_EXCEPTIONS`
- * 里单独列出，并由用例钉住"例外必须真的存在"。
+ * 一个字段在模型面前是什么形状：`actionSchemas` 要把登记表转成发布给模型的 JSON Schema，就必须知道"`radius`
+ * 是数字、`origin` 是三维向量、`basePolygon` 是三维点数组"。
  */
 export type FieldKind =
   | "string"
@@ -155,7 +116,7 @@ export type FieldKind =
   | "vertexList"     // 空间点数组（≥4，多面体顶点）
   | "stringList"     // 字符串数组（多面体的顶点名）
   | "faceRings"      // 顶点下标环数组（多面体面）
-  | "namePair"       // 两个点名 {from,to}（按端点名指定棱，2026-10-05）
+  | "namePair"       // 两个点名 {from,to}
   | "plane"          // {normal,constant} / 过三点 / 点+法向
   | "tangentAnchor"  // 切线的两种锚点写法
   | "updatablePatch" // 对象可改字段的封闭集合
@@ -194,13 +155,13 @@ export const FIELD_KINDS: Record<string, FieldKind> = {
   // 数组族
   points: "pointList", excludedPoints: "pointList", basePolygon: "vectorList", vertices: "vertexList", faces: "faceRings",
   vertexNames: "stringList",
-  // 折（2026-10-11）：被带走的那个点名，以及它折后叫什么 —— 都是点名。
+  // 折：被带走的那个点名，以及它折后叫什么 —— 都是点名。
   apex: "string", apexAs: "string",
   // 折角（度）。与 `rotation` 分开登记：那个是"把整只实体转多少"，这个是"把一片绕折痕折多少"，
   // 语义不同，共用一个名字只会让两边都不敢改。
   angle: "number",
   targets: "idList",
-  // 反射（2026-10-19）：源点名 + 平面上的三个点名。
+  // 反射：源点名 + 平面上的三个点名。
   source: "string", planePoints: "stringList",
   axisFrom: "string", axisTo: "string",
   lineFrom: "string", lineTo: "string", open: "boolean",
@@ -271,7 +232,7 @@ export interface RawFieldTypes {
 /** 平面圆锥曲线的闭集（规格 §8.2）。 */
 export const CONIC_KINDS = ["ellipse", "parabola", "hyperbola"] as const
 
-/** 函数分析动作的闭集（Fix round 1 / I15）。 */
+/** 函数分析动作的闭集。*/
 export const ANALYSIS_KINDS = ["derivative", "tangent", "integral"] as const
 
 /** 取原点这类"最小复杂度"默认；写成常量而不是每处 new 一个字面量。 */
@@ -279,23 +240,7 @@ export const CENTER_2D = { ...DEFAULT_CENTER_2D }
 export const ORIGIN_3D = { ...DEFAULT_ORIGIN_3D }
 
 /**
- * **传输层的动作登记表**。
- *
- * ## 这份表曾经是错的（实测缺陷，已修）
- *
- * 它原先只登记了 4 个动作，而动作层（`packages/scene-graph/src/actions/`）实现了 **20** 个。
- * 后果是静默的：模型给出一个合法动作 → `parseDraftAction` 报 `unknown_action` →
- * 看起来像"模型编了个不存在的动作"，实际是登记表过期，于是**十几个已实现的动作
- * 根本无法从模型输出到达编译器**。更糟的是其中两项（`object.delete` / `object.update`）
- * **动作层根本不存在**，等于教模型用错名字。
- *
- * ## 两条纪律
- *
- * 1. **名字必须与动作层一致**：下面的 `satisfies` 用 `DraftActionId`（从动作层联合类型导出）
- *    做双向检查 —— 少一个、多一个都编译失败。运行期另有 `actionIds.test.ts` 再核对一次。
- * 2. **这里只做"认名字 + 拒绝畸形载荷"**：半径必须为正、坐标必须有限、工作区是否允许该动作……
- *    这些**语义**校验已经完整地存在于动作编译器里，而且是唯一一份。传输层再抄一遍必然分叉，
- *    后果是"schema 放行、编译器拒绝"这类莫名其妙的失败。所以载荷的语义留给编译器。
+ * 传输层的动作登记表：它原先只登记了 4 个动作，而动作层（`packages/scene-graph/src/actions/`）实现了 20 个。
  */
 export const ACTIONS = {
   // --- 平面创建：输入形状见 `PlanarCreateAction`（points / center / radius / 角度） ---
@@ -403,8 +348,8 @@ export const ACTIONS = {
    */
   "solid.create_prism": {
     /**
-     * **`vertexNames` 是可选的**（Task 13，2026-10-12）：底面 n 个 + 顶面 n 个名字。
-     * 省略时顶点叫 `P1…P6`（模板自己的顺序编号）—— 那种棱柱**题面点不到它**，
+ * `vertexNames` 是可选的：底面 n 个 + 顶面 n 个名字。
+ * 省略时顶点叫 `P1…P6`（模板自己的顺序编号）—— 那种棱柱题面点不到它，
      * 核验器按点名查表，`AB=2` 这类条件一条都拿不到坐标。
      */
     inputFields: ["alias", "basePolygon", "vector", "vertexNames", "label"],
@@ -475,16 +420,8 @@ export const ACTIONS = {
    * 形状就是这三个数，替用户挑等于替他改题。两个半径相等时内核会拒（那是圆柱）。
    */
   /**
-   * **平面多边形 / 面片**（2026-10-10 用户现场）。
-   *
-   * `geometry3d` 原先只能建**闭合多面体**，而"平面四边形 + 一个翻折片"这类**开放曲面**没有入口：
-   * 模型只能拿 `solid.create_polyhedron` 去套，于是必然被信封拒（现场原话
-   * `a polyhedron needs at least four faces`，用户看到的是 `budget exhausted: budget_repair`）。
-   * 图元层（`face3`）早就有 —— 缺的只是这个动作，而登记表里那条
-   * "temporarily_unavailable（no action handler）"也随这一条改成 available。
-   *
-   * 形状校验只挡"点数 ≥ 3 / 有限坐标 / 点名与点数一一对应且不重名"；
-   * **互异 / 不共线 / 共面**留给内核（与多面体那条边界同源：几何语义不在传输层抄第二遍）。
+   * 平面多边形 / 面片：`geometry3d` 原先只能建闭合多面体，而"平面四边形 + 一个翻折片"这类开放曲面没有入口：模型只能拿
+   * `solid.
    */
   "solid.create_face": {
     inputFields: ["alias", "vertices", "vertexNames", "label"],
@@ -492,15 +429,7 @@ export const ACTIONS = {
     rawFieldTypes: {},
     required: ["vertices"]
   },
-  /**
-   * **立体里"两点连成一条线段"**（2026-10-15 用户现场，四棱锥那道题的 `EF`）。
-   *
-   * 此前立体几何**没有**这个动作，而 `planCompiler` 还专门劝模型"别用 `planar.create_segment`
-   * 去补立体的边"（那条提示是对的：平面线段落在 `z=0` 上）—— 于是模型**无处可去**。
-   *
-   * **只收点名**（`vertexNames`，恰好两个）：两端必须是文档里已经建出来的点，
-   * 坐标由那几笔决定 —— 再让模型写一遍坐标就是第二个真源（现场为这件事栽过很多次）。
-   */
+  /** 立体里"两点连成一条线段"：此前立体几何没有这个动作，而 `planCompiler` 还专门劝模型"别用 `planar. */
   "solid.create_point": {
     inputFields: ["alias", "position", "label"],
     requiresAlias: true,
@@ -551,16 +480,8 @@ export const ACTIONS = {
     defaults: { vertexNames: { policy: "ask_user", question: "这条线段连的是图上哪两个点？给两个点名。" } }
   },
   /**
-   * **把一只平面片沿折痕折起来**（2026-10-11 用户现场）。
-   *
-   * 现场那句话「将三角形AEF沿EF翻折至三角形PEF」连发 7 次、7 次死因各不相同，其中查实的一条是
-   * 模型**在自己手算折后的空间坐标**（同一份计划里它给的 `C` 两个条件一个都不满足）。
-   * 这一条把"算坐标"从模型手里拿走：它只报**折前**的平面坐标、折痕、被带走的点与折角，
-   * 折后的坐标由内核的刚体旋转算出来。
-   *
-   * 形状校验只挡"点数 ≥ 3 / 有限坐标 / 点名齐全不重名 / `angle` 是有限数"；
-   * **几何语义**（折痕在不在片上、顶点在不在折痕上、折角在不在 `(0°,180°]`、折完退不退化）
-   * 全部留给内核 —— 与 `solid.create_face` 那条边界同源，不在传输层抄第二遍。
+   * 把一只平面片沿折痕折起来：现场那句话「将三角形AEF沿EF翻折至三角形PEF」连发 7 次、7 次死因各不相同，
+   * 其中查实的一条是模型在自己手算折后的空间坐标（同一份计划里它给的 `C` 两个条件一个都不满足）。
    */
   "solid.fold": {
     inputFields: ["alias", "vertices", "vertexNames", "hinge", "apex", "apexAs", "angle", "label"],
@@ -568,10 +489,8 @@ export const ACTIONS = {
     /** `hinge` 是"哪两个点之间那条折痕"：两个点名（`{ from, to }`），与 `hostEdge` 同一种约定。 */
     rawFieldTypes: { hinge: "namePair" },
     /**
-     * **`vertices` 不在必填里**（Task 13，2026-10-12）：省了就按 `vertexNames` 从文档取点
-     *（那些点通常是同一份计划里前面几笔按定比分点建出来的 `E`、`F`）。让模型把系统已经算好的
-     * 坐标再抄一遍只会抄错 —— 现场 7 次失败里查实的一条正是"**模型在自己手算折后坐标**"。
-     * 不写它的代价是：这些点名必须**由前面几笔真的建出来**，取不到就整体拒绝（`fold_reference_missing`）。
+     * `vertices` 不在必填里：省了就按 `vertexNames` 从文档取点（那些点通常是同一份计划里前面几笔按定比分点建出来的
+     * `E`、`F`）。让模型把系统已经算好的坐标再抄一遍只会抄错 —— 现场 7 次失败里查实的一条正是"模型在自己手算折后坐标"。
      */
     required: ["vertexNames", "hinge", "apex", "apexAs", "angle"]
   },
@@ -627,17 +546,7 @@ export const ACTIONS = {
       height: { policy: "infer_from_facts", infer: "height", value: DEFAULT_SOLID_HEIGHT, reason: `高未指定：先从你的话里读，读不到取 ${DEFAULT_SOLID_HEIGHT}。` }
     }
   },
-  /**
-   * **任意多面体**（第 2 层）：**顶点 + 面环** —— 就是内核 `fromPoints`（"点集构造多面体"）的形状。
-   *
-   * 它是不规则图形的**唯一通用入口**：正八面体、棱台、题面直接给了坐标的那些，全都走这一条。
-   * 两个字段都**必填**（没有"公认默认值"这回事）；传输层只挡**明显畸形**的形状，
-   * **几何语义**（共面、自交、非零体积、绕向一致、未用顶点、连通性）全部留给内核 `buildFromPoints` ——
-   * 模型算错时它给的是**逐条诊断**（还能走一次性修复），在这里抄一遍只会变成一句 `invalid_type`。
-   *
-   * **1 个面环 = 平面多边形**（2026-10-17 用户裁定）：物化成 `face3`（与 `solid.create_face` 同一实现），
-   * 环必须用上每一个顶点。2–3 个面是开放壳、**明确拒绝**；≥4 个面才走内核的闭合体构造。
-   */
+  /** 任意多面体（第 2 层）：顶点 + 面环 —— 就是内核 `fromPoints`（"点集构造多面体"）的形状。 */
   "solid.create_polyhedron": {
     // `vertexNames`：**可选**的点名（`["P","A","B","C","D"]`），让系统能把"关系里的点名"
     // 与"顶点下标"对上，而不是假设 vertices 的顺序就等于题面点名的顺序（那是个会静默出错的假设）。
@@ -657,19 +566,7 @@ export const ACTIONS = {
     required: ["target", "host"],
     defaults: { parameter: { policy: "safe_default", value: DEFAULT_DYNAMIC_POINT_PARAMETER, reason: `动点位置未指定，取参数 ${DEFAULT_DYNAMIC_POINT_PARAMETER}。` } }
   },
-  /**
-   * 新建宿主驱动的动点。指定**哪条棱**有两条路，二者**互斥**：
-   *
-   * - `hostEdge: { from, to }`（**2026-10-05 新增，推荐**）：直接说"**from 与 to 之间那条棱**"，
-   *   两个值是**点名**（顶点的 label）。编译器拿宿主物化出来的棱去比对两端点名 ——
-   *   于是模型**不必知道内部棱下标**（那在一批之内是拿不到的：要等这一批走完才看得到观察结果，
-   *   而猜错会被几何语义校验当场拒绝）。
-   * - `hostSub: number`：宿主内部第几条棱（规格 §3.3 的 `solidId:e{i}` 命名）。
-   *   两条都给了**不猜**，报 `ambiguous_host_edge`。
-   *
-   * `parameter` 的默认是 **0.4**（规格 §6.3 的普通动点），而**中点由调用方显式给 0.5** ——
-   * 审计不许把显式约束覆盖成默认值（`parameterAudit.test.ts` 钉住这条）。
-   */
+  /** 新建宿主驱动的动点。指定哪条棱有两条路，二者互斥。 */
   "dynamic.create_face_point": {
     inputFields: ["alias", "face", "faceSub", "uv", "parameterIds", "label"],
     requiresAlias: true,
@@ -721,7 +618,7 @@ export const ACTIONS = {
     rawFieldTypes: {},
     // 平铺的 `sourceId` 与**嵌套的** `anchor.pointId`：跟随动点时两处都是那个点，
     // 都可以指向同一份计划里新建的对象（漏掉嵌套那条会报 `target_not_found: draft:P`）。
-    // **过外点那条同样要解析**（2026-10-16）：它引用的也是同一份计划里刚建出来的那个点名。
+    // 过外点那条同样要解析：它引用的也是同一份计划里刚建出来的那个点名。
     references: [
       { field: "sourceId", kind: "id", nested: { outer: "anchor", inner: "pointId", when: { field: "kind", equals: "point" } } },
       { field: "sourceId", kind: "id", nested: { outer: "anchor", inner: "pointId", when: { field: "kind", equals: "through" } } },
@@ -731,29 +628,13 @@ export const ACTIONS = {
     defaults: {
       x: { policy: "safe_default", value: 0, reason: "切点横坐标未指定，取 x = 0。" }
       /**
-       * **`anchor` 刻意没有默认值**（2026-10-06 修）。
-       *
-       * 它原来有一个 `{ kind: "parameter", parameter: 0 }` 的默认，而那会**盖掉题面写明的 `x`**：
-       * 计划里写 `x: 1`、没写 `anchor` ⇒ 审计补上默认 anchor ⇒ 编译器走 anchor 那条路
-       * ⇒ 切线画在参数 0 的位置。实测症状：题面说"在 `x = 1` 处"，草稿里那条切线的 `x` 是 0。
-       * 更糟的是它让 `compileTangent` 里"都不给就按 `x` 定位"那一支**永远不可达**。
-       *
-       * 去掉默认之后：给了 `x` 就按 `x`；两样都没给仍然落到 `x = 0`（与原来同解），
-       * 所以这是**纯修复**，不是行为变更。
+       * `anchor` 刻意没有默认值：它原来有一个 `{ kind: "parameter", parameter: 0 }` 的默认，
+       * 而那会盖掉题面写明的 `x`：计划里写 `x: 1`、没写 `anchor` ⇒ 审计补上默认 anchor ⇒ 编译器走 anchor
+       * 那条路⇒ 切线画在参数 0 的位置。
        */
     }
   },
-  /**
-   * **新建函数图像**（计划 V0d）。
-   *
-   * 为什么现在才需要它：`function.analyze` / `function.create_tangent` **都要求先有一条曲线**，
-   * 而动作表里没有任何一笔能**创建**那条曲线 —— 函数图像这一类题从入口就是断的。
-   *
-   * 两个字段的风险不同，处理方式也不同：
-   * - `expression` 是**题目本身**，缺了就没得画 ⇒ `ask_user`；
-   * - `domain` 不是"安全"，而是"有代价但可以明说"：取 `[-2, 2]` 走 `safe_default`，
-   *   并**写进 assumptions**（与 `function.create_tangent` 的 `x = 0` 同一条口径）。
-   */
+  /** 新建函数图像：为什么现在才需要它：`function. */
   "function.create_graph": {
     inputFields: ["alias", "expression", "domain", "label"],
     requiresAlias: true,
@@ -771,7 +652,7 @@ export const ACTIONS = {
     references: [{ field: "sourceId", kind: "id" }],
     required: ["sourceId", "analysis"],
     /**
-     * `analysis` 是**闭集**（Fix round 1 / I15）：不校验的话，编译器的兜底分支会把任何取值
+ * `analysis` 是闭集：不校验的话，编译器的兜底分支会把任何取值
      * 编成一条切线（要"定积分"、文档里多出一条切线），而规格 §7 明令不许这种静默错误。
      */
     enumValues: { analysis: ANALYSIS_KINDS },
@@ -835,7 +716,7 @@ export const ACTIONS = {
     references: [{ field: "id", kind: "parameter" }],
     required: ["id"],
     /**
-     * **缺新值就问，不取 0**（Fix round 1 / M24）：用户说"把 θ 调大一点"而模型漏了数值时，
+ * 缺新值就问，不取 0：用户说"把 θ 调大一点"而模型漏了数值时，
      * 取 0 会把一个活参数清零 —— 那不是一个"公认默认"，而是一次静默的破坏。
      */
     defaults: { value: { policy: "ask_user", question: "这个参数要改成多少？" } }

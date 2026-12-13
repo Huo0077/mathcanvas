@@ -1,17 +1,6 @@
 import { compileExpression, evaluateExpression } from "@draw/geometry-kernel"
 
-/**
- * **独立判据**（T01/T02，2026-10-27）：不经过产品解析器与产品核验器，直接从**候选文档**的
- * 点坐标回代题单里写死的期望。
- *
- * 为什么必须独立：
- * - 产品自己的 `diagramVerification` 是"用同一份解析结果证明自己没漏读"；
- * - 题单的 oracle 由题面独立推导（例如矩形折后 `|B′D| = 2√85/5`），只读候选几何的点名与坐标；
- * - 两边都过才算一条题成立。
- *
- * 这一层刻意只依赖"点名字 + 坐标"这一种最小事实（`point3` 图元的 `label` / `position`），
- * 不 import 任何 agent-core 的解析/核验模块 —— 否则"独立"就名不副实。
- */
+/** 独立判据：不经过产品解析器与产品核验器，直接从候选文档的点坐标回代题单里写死的期望。 */
 
 export interface OraclePoint {
   label: string
@@ -29,16 +18,14 @@ export type OracleFact =
   /** 候选文档里某类图元至少有几个（`type` 省略时数全部）。 */
   | { kind: "primitive-count"; type?: string; minimum: number }
   /**
-   * **两段长度之比** `|ab| / |cd|`（2026-10-27）：题面里"两条边的长度比"那一族（`AB=2BC`、
+ * 两段长度之比 `|ab| / |cd|`：题面里"两条边的长度比"那一族（`AB=2BC`、
    * `AB=2BC=4`）与"定比分点"在形状上分不开，产品侧改成读读取器写下的来源；
-   * oracle 侧就**只量比值** —— 两边各量各的，谁都不看对方的解析结果。
+ * oracle 侧就只量比值 —— 两边各量各的，谁都不看对方的解析结果。
    */
   | { kind: "segment-ratio"; a: string; b: string; c: string; d: string; value: number }
   /**
-   * **两条向量的夹角（度）** `∠((b−a), (d−c))`（2026-10-27）。
-   *
-   * 翻折题里最有用的不变量是"折片与折痕的夹角折叠前后不变"（`∠(AB′, AC) = ∠BAC`）：
-   * 它只依赖刚体运动，不依赖折起多少度，所以能独立地把"折片没被拉长/压扁"钉住。
+   * 两条向量的夹角（度） `∠((b−a), (d−c))`：翻折题里最有用的不变量是"折片与折痕的夹角折叠前后不变"（`∠(AB′, AC) =
+   * ∠BAC`）：它只依赖刚体运动，不依赖折起多少度，所以能独立地把"折片没被拉长/压扁"钉住。
    */
   | { kind: "angle"; a: string; b: string; c: string; d: string; value: number }
 

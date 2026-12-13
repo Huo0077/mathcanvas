@@ -1,20 +1,9 @@
 import type { DraftObjectCounts } from "@draw/agent-core"
 
 /**
- * **隔离草稿的预览面板**（Task 0.8 Step 4）。
- *
- * 计划要求的原话是"Show user/derived/internal counts, assumptions, evidence, approximation,
- * omitted exports, and the exact one-undo statement"。这些不是装饰：用户在按下"确认"之前，
- * 只能靠这块面板知道**将要发生什么**，所以每一条都必须如实、不能省略"不好看"的部分
- *（例如"这一步会删掉 3 个对象"或"导出会丢掉这些内容"）。
- *
- * 三条纪律写进类型里，而不是靠注释提醒：
- * 1. **它不持有文档**：props 里没有 `document`，也没有任何 store 写入口。预览绝不落盘，
- *    提交只能走 `HostBridge`（那里有一次性同意与 Compare-and-Swap）。
- * 2. **它不判断能不能提交**：`onConfirm` 只是个回调，授权与校验都在 `HostBridge`。
- *    在这里加"看起来没问题就放行"的判断，等于把安全边界搬进渲染层。
- * 3. **它不算数**：计数由 `countDraftObjects` 给出（与画布/对象树同一份判据），
- *    面板只负责显示。两处各算一次必然漂移。
+ * 隔离草稿的预览面板：计划要求的原话是"Show user/derived/internal counts, assumptions,
+ * evidence, approximation,omitted exports, and the exact one-undo
+ * statement"。
  */
 
 export interface DraftPreviewProps {

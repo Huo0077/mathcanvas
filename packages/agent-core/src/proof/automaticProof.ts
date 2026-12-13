@@ -8,31 +8,7 @@ import { bridgeProofPremises, type PremiseBridgeGoal, type PremiseBridgeResult }
 import { buildProofScopeReport, type ProofScopeReport } from "./proofScope"
 import type { ReadProofGoalResult } from "./proofGoalReader"
 
-/**
- * **产品侧自动调用与产物通道**（V2 GREEN 缺口③）。
- *
- * ## 它把已有的三块接起来
- *
- * ```
- * 题设（解析层的 givens）
- *   → 前提桥（每条前提指得出出处；有凭空编的就到此为止）
- *   → 适配器（生成命题 + 跑 + 判公理 + 造产物 + 过校验器）
- *   → 证据状态
- * ```
- *
- * ## 它**不做**的四件事（每一条都是一条边界）
- *
- * 1. **不判定**：证明成没成只由 `judgeLean4Run` 与 `checkAxiomsReport` 说（那一层已经写过"正文不是判据"）；
- * 2. **不猜前提**：前提桥说"有一条指不出出处"就**不跑**（不是"跑了再拒"）；
- * 3. **不阻塞作图**：这个函数**不抛**，最坏情况是一个如实的结局对象 —— 调用方永远可以继续画图；
- * 4. **不自己拼 Lean 源码**：交给 `lean4Adapter` 的模板生成（桌面命令那边还要再查一遍形状）。
- *
- * ## `ProofChannel` 是**端口**，不是实现
- *
- * 桌面壳里它是 Tauri 命令（`check_lean_proof`，源码见 `apps/desktop/src-tauri/src/proof/`）；
- * 浏览器里它根本不存在 —— 所以注入的缺省是"不可用"，那种情况下**如实报**"这台机器上没法跑"，
- * 而不是假装证过、也不是报错。
- */
+/** 产品侧自动调用与产物通道。 */
 
 /** 通道的结局词表（与 Rust 侧 `LeanOutcome` **逐字同形**）。 */
 export type ProofChannelOutcome = "exited" | "failed" | "timeout" | "unavailable"
@@ -98,10 +74,7 @@ export interface AutomaticProofRequest {
   /** 这份题面读出来的题设（前提桥要用）。 */
   obligations: DiagramObligationSet
   /**
-   * **正文草稿**：模型给的那一份。
-   *
-   * **可以不给**（2026-10-10 改）：不给就走 `canonicalProofBody`（系统按类给的那一份）——
-   * 产品侧那条自动调用不一定有模型在场。两样都没有 ⇒ `no_proof_body`（不跑）。
+   * 正文草稿：模型给的那一份：可以不给：不给就走 `canonicalProofBody`（系统按类给的那一份）——产品侧那条自动调用不一定有模型在场。
    */
   proof?: string
   /** 正文从哪来。缺省按 `proof` 在不在推：有就用它（`model`），没有就用系统那份（`system-canonical`）。 */
@@ -115,11 +88,8 @@ export interface AutomaticProofRequest {
   timeoutMs?: number
   verifyOptions?: ProofVerifyOptions
   /**
-   * **目标句的读法**（Task 17）。
-   *
-   * 有它，范围报告才能带出"目标句在 IR 里的 id / 原文区间"与**系统替用户做的选择**；
-   * 没有它，这一层用 `claimSourceText` 造一份等价的最小读法 —— 范围照样建得出来，
-   * 只是 `choices` 为空（**不编**）。
+   * 目标句的读法：有它，范围报告才能带出"目标句在 IR 里的 id / 原文区间"与系统替用户做的选择；没有它，这一层用
+   * `claimSourceText` 造一份等价的最小读法 —— 范围照样建得出来，只是 `choices` 为空（不编）。
    */
   reading?: ReadProofGoalResult
   /** 图上**真的物化**了的点名（判前提桥那些"图上前提"有没有落到图上）。 */
@@ -143,12 +113,7 @@ export interface AutomaticProofResult {
   detail: string
   /** 前提桥的结论（跑没跑都留着：调用方要能显示"哪些前提是系统补的"）。 */
   bridge: PremiseBridgeResult | null
-  /**
-   * **这一次到底证了什么**（Task 17）：受限引理 / 整题 / 不支持，以及逐条原题条件在不在命题里。
-   *
-   * 为什么它**必填**：`verified: true` 只说明"模板定理成立"，而用户读到的往往是"已验证"。
-   * 把这个字段做成必填，就没有一条返回路径能省掉"证的是哪一档"这句话。
-   */
+  /** 这一次到底证了什么：受限引理 / 整题 / 不支持，以及逐条原题条件在不在命题里。 */
   scope: ProofScopeReport
 }
 
@@ -230,9 +195,7 @@ function adapterInputFor(request: AutomaticProofRequest, proof: string): Lean4Pr
  */
 export async function attemptAutomaticProof(request: AutomaticProofRequest): Promise<AutomaticProofResult> {
   /**
-   * **范围报告**（Task 17）：无论走哪一条出口都要交出来。
-   *
-   * 建不起来时**不许编**：如实给一个 `unsupported` + 一句"范围报告没建起来"，
+   * 范围报告：无论走哪一条出口都要交出来：建不起来时不许编：如实给一个 `unsupported` + 一句"范围报告没建起来"，
    * 而不是悄悄退化成"看起来像通过了"。
    */
   const reading: ReadProofGoalResult = request.reading ?? { ok: true, reading: { goal: request.goal, sourceText: request.claimSourceText, choices: [] } }
@@ -274,8 +237,8 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
   }
 
   /**
-   * **先问"这一类能不能试"**（2026-10-10 把顺序调过来的）：表外目标类连正文都不该有 ——
-   * 先判正文会让"这一类我们不支持"被报成"没有正文"，那是**误导**。
+ * 先问"这一类能不能试"：表外目标类连正文都不该有 ——
+ * 先判正文会让"这一类我们不支持"被报成"没有正文"，那是误导。
    */
   if (!LEAN4_SUPPORTED_GOAL_KINDS.includes(request.goal.goalKind)) {
     // 类型上今天进不来（`PremiseBridgeGoal` 只有那几类），但**先判一次**：桥对表外类是抛，
@@ -283,14 +246,7 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
     return unchanged("goal_unsupported", `目标类「${request.goal.goalKind}」不在适配器覆盖范围 ${LEAN4_SUPPORTED_GOAL_KINDS.join(" / ")} 内。`)
   }
 
-  /**
-   * **正文从哪来**（改成**显式开关**，2026-10-10；起因是一条用例红了）。
-   *
-   * 第一版写的是"`proof` 空 ⇒ 自动用系统那份"。用例当场指出了问题：调用方给一个**空正文**时
-   * 的意思是"**别跑**"，而静默换成系统正文会让这条意图消失（它可能是有意的）。
-   * 所以现在只有**明说** `proofSource: "system-canonical"` 才走系统那张表；
-   * 否则 `proof` 是空的就如实 `no_proof_body`。
-   */
+  /** 正文从哪来：第一版写的是"`proof` 空 ⇒ 自动用系统那份"。 */
   const wantsCanonical = request.proofSource === "system-canonical"
   const canonical = wantsCanonical ? canonicalProofBody(request.goal) : null
   const proof = wantsCanonical ? canonical?.body ?? "" : request.proof ?? ""
@@ -317,16 +273,7 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
 
   const timeoutMs = request.timeoutMs ?? DEFAULT_PROOF_TIMEOUT_MS
   try {
-    /**
-     * **版本串的接线（2026-10-10，第一版写错了、被用例抓出来）**：
-     *
-     * 第一版想的是"传同一个 options 对象进去、让通道回调把 `backendVersion` 补上"。**那行不通**：
-     * `runLean4ClosedLoop` 会 `{ ...options, claimId }` **拷贝**一份再往下传，所以改原对象到不了适配器。
-     * 现在改成让**运行结果自己带版本**（`Lean4RunResult.backendVersion`，由通道填），
-     * 适配器在跑完之后读它 —— 顺序天然对：版本本来就来自"刚刚那次运行"。
-     *
-     * 调用方显式给的 `backendVersion` **优先**（测试与将来的固定版本场景要用它）。
-     */
+    /** 版本串的接线：第一版想的是"传同一个 options 对象进去、让通道回调把 `backendVersion` 补上"。 */
     const outcome = await runLean4ClosedLoop(request.base, adapterInputFor(request, proof), request.claimId, {
       // 通道自己决定跑什么（桌面命令）；这里只告诉适配器"工具链存在"。
       runner: channelAsRunner(request.channel, timeoutMs),
@@ -341,8 +288,8 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
     const verifiedArtifact = outcome.verification.status === "verified" ? outcome.verification.artifact : null
     if (verifiedArtifact !== null) {
       /**
-       * **升到 `formally_proved` 的同时把"证的是哪一档"一起写出来**（Task 17）：
-       * `verified: true` 说的是"模板定理成立且产物过了校验器"，**不是**"这道题证完了"。
+ * 升到 `formally_proved` 的同时把"证的是哪一档"一起写出来：
+ * `verified: true` 说的是"模板定理成立且产物过了校验器"，不是"这道题证完了"。
        */
       const scope = scopeFor(bridge, true)
       return {

@@ -5,18 +5,8 @@ import { CAPABILITY_REGISTRY_REVISION } from "./capabilityRevision"
 export { CAPABILITY_REGISTRY_REVISION }
 
 /**
- * **能力注册表**：Agent 能做什么、不能做什么的单一事实来源。
- *
- * 计划（`docs/superpowers/plans/2026-09-18-desktop-agent-implementation-plan.md` Task 0.1）的硬要求：
- * 把当前 **43 个图元类型**与 **39 个 `DomainOperation` 变体**全部映射到"可用处理器"或**显式阻止状态**。
- *
- * （这里原写作"38 个变体"，是计划正文自己的一处笔误：`DOMAIN_OPERATION_NAMES` 与
- * `capabilities.test.ts` 的断言都是 **39**；`G2 Gate` 里那行"42/38"同样按 39 读。）
- *
- * 三条纪律：
- * 1. 可用性**只能来自这张签入的描述符表**，不许从模型回答或界面标签里推断；
- * 2. 没有行动处理器的类型写成 `temporarily_unavailable`，**不许装作可用**（计划 Global Constraints）；
- * 3. 两个方向的漂移都在**编译期**被拦住（见下面两处 `satisfies`），不靠"记得同步"。
+ * 能力注册表：Agent 能做什么、不能做什么的单一事实来源：计划的硬要求：把当前 43 个图元类型与 39 个
+ * `DomainOperation` 变体全部映射到"可用处理器"或显式阻止状态。
  */
 
 export const CAPABILITY_STATUSES = ["available", "unsupported", "legacy_readonly", "temporarily_unavailable", "diagnosis_only"] as const
@@ -52,10 +42,9 @@ function describeCapability(id: string, status: CapabilityStatus, workspaces: Wo
 }
 
 /**
- * 每个图元类型一条能力记录。**43 个键一个不能少**。
- *
- * 计划 Step 4 点名的阻止项就落在这里：`intersectionSolid` → `legacy_readonly`；
- * 内核物化的拓扑（`edge3` / `face3` / `polyhedron3`）→ `temporarily_unavailable`（没有 action handler）。
+ * 每个图元类型一条能力记录。43 个键一个不能少：计划 Step 4 点名的阻止项就落在这里：`intersectionSolid` →
+ * `legacy_readonly`；内核物化的拓扑（`edge3` / `face3` / `polyhedron3`）→
+ * `temporarily_unavailable`（没有 action handler）。
  */
 const PRIMITIVE_CAPABILITIES = {
   point: describeCapability("create-planar-point", "available", PLANAR, ["workspace is conics", "coordinates are finite"]),
@@ -99,13 +88,8 @@ const PRIMITIVE_CAPABILITIES = {
   intersectionPoint3: describeCapability("create-intersection-point-3d", "available", SOLID, ["two objects meeting at a point"]),
   edge3: describeCapability("generated-solid-edge", "temporarily_unavailable", SOLID, ["no action handler: edges are materialised by the kernel"]),
   /**
-   * **空间面**（2026-10-10）：原先这里是 `temporarily_unavailable`，理由正是"没有 action handler：
-   * 面只由内核物化"。现在 `solid.create_face`（顶点环 → 一只 `face3`）就是那个 handler，
-   * 所以它走上一条与 `polyhedron3` 相同的路：文本从"没有入口"改成"**怎么用**"。
-   *
-   * 手工工具（工具条「绘制空间面」）与这条动作**同口径**：至少三点、互异、不共线、共面。
-   * 它是"平面四边形 + 翻折片"这类**开放曲面**唯一的表达方式 —— 拿 `solid.create_polyhedron`
-   * 去套必然被拒（至少四个面、内核还要体积）。
+   * 空间面：原先这里是 `temporarily_unavailable`，理由正是"没有 action handler：面只由内核物化"。现在
+   * `solid.
    */
   face3: describeCapability("create-spatial-face", "available", SOLID, ["workspace is geometry3d", "at least three distinct coplanar vertices"], [...CORE_TESTS]),
   /**
@@ -178,18 +162,7 @@ const OPERATION_ONLY_CAPABILITIES: CapabilityDescriptor[] = [
   describeCapability("batch-primitive-style", "available", [...PLANAR, ...SOLID, ...CAD_WORKSPACE], ["at least one selected primitive"]),
   describeCapability("annotation-authoring", "available", [...PLANAR, ...SOLID], ["target primitive exists"]),
   describeCapability("engineering-annotation", "available", CAD_WORKSPACE, ["a drawing view with measurable sources exists"]),
-  /**
-   * **收窄到平面**（Task 5，2026-10-12）。
-   *
-   * 原先这里写的是 `[...PLANAR, ...SOLID]`，宣称**立体**侧也能"创建约束" ——
-   * 而 2026-10-10 查实的结论是：**没有任何入口能声明一条空间约束**
-   *（题面解析不产出它、`DRAFT_ACTION_IDS` 里没有一个约束类动作、`apps/web/src` 下没有约束编辑器组件）。
-   * 能力表是给调用方（Agent 策略、模型上下文）看的承诺，**承诺一件做不到的事比不说更贵** ——
-   * 下游会据此规划，然后在执行时撞墙。
-   *
-   * 收窄口径是**按可到达的操作**：平面侧的约束操作与约束拖动仍在役，所以只拿掉立体那一半。
-   * **不为修这条元数据去实现一个无人能用的隐形求解器**（计划原话）。
-   */
+  /** 收窄到平面：原先这里写的是 `[. */
   describeCapability("constraint-authoring", "available", [...PLANAR], ["targets exist in the same document", "平面侧才有作者入口；立体侧没有任何题面 / 动作 / 界面能声明一条空间约束"]),
   describeCapability("measurement-authoring", "available", [...PLANAR, ...SOLID], ["sources are valid for the requested metric"]),
   describeCapability("cad-layer-authoring", "available", CAD_WORKSPACE, ["workspace is cad"]),
@@ -198,12 +171,12 @@ const OPERATION_ONLY_CAPABILITIES: CapabilityDescriptor[] = [
   describeCapability("section-plane-control", "available", SOLID, ["a section primitive exists"])
 ]
 
-/** 计划 Step 4 点名的**显式阻止**：三维约束只能诊断、不做求解。 */
+/** 计划 Step 4 点名的显式阻止：三维约束只能诊断、不做求解。*/
 const DIAGNOSIS_CAPABILITIES: CapabilityDescriptor[] = [
   describeCapability("diagnose-constraints-3d", "diagnosis_only", SOLID, ["diagnosis reads residuals only; solving 3D constraints is out of scope"])
 ]
 
-/** 计划 Step 4 点名的**显式阻止**：3D 没有直接的 SVG / PNG 导出。 */
+/** 计划 Step 4 点名的显式阻止：3D 没有直接的 SVG / PNG 导出。*/
 const UNSUPPORTED_EXPORT_CAPABILITIES: CapabilityDescriptor[] = [
   describeCapability("export-svg-3d", "unsupported", SOLID, ["3D scenes are not exported as SVG; use CAD projections instead"]),
   describeCapability("export-png-3d", "unsupported", SOLID, ["3D scenes are not exported as PNG; use the CAD sheet instead"])

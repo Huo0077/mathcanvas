@@ -1,50 +1,4 @@
-/**
- * **去哪儿找 Lean**（N5b 的 §三"工程放哪"那条裁决的另一半）。
- *
- * ## 这一层要解决的问题（简报里点名的那个环境坑）
- *
- * 本仓的开发机装的是 **elan**（Lean 的版本管理器），它把 `lean.exe` / `lake.exe` 放在
- * `<ELAN_HOME>/bin/` 下。而那是 **elan 的垫片（shim）**：每次调用它都要解析 `lean-toolchain`、
- * 定位真正的工具链、再转发 —— 实测 `lean --version` 走垫片是 **1657 / 1799 / 1865 ms**，
- * 而直接调工具链自己的 `bin/lean.exe` 是 **138 / 134 / 125 ms**。差了**一个量级**，
- * 而证明路径上每次调用都要付这份钱。
- *
- * 所以解析顺序是：**先找真正的工具链 `bin/`**，垫片只当兜底。
- *
- * ## 解析顺序（每一步都"查得到才算"，查不到就往下走）
- *
- * 1. **显式配置**（`DRAW_LEAN4_TOOLCHAIN_BIN`）：给部署方一个不靠猜的入口。
- * 2. **elan 的工具链目录**：`<ELAN_HOME>/toolchains/*<name>/bin` 或
- *    `<USERPROFILE>/.elan/toolchains/*<name>/bin` —— 同名工具链取**版本最高**的那个
- *    （按数字段比较，不是字符串比较：`v4.35.0-rc3` 必须排在 `v4.34.1` 前面）。
- * 3. **PATH**：`lean` / `lake` 能找到就用（可能是垫片，也可能是真工具链）。
- * 4. **`<ELAN_HOME>/bin` / `<USERPROFILE>/.elan/bin`**：垫片兜底。
- * 5. 一处都没有 ⇒ **返回 `null`，由调用方如实报"后端不可用"**（fail-closed）。
- *
- * ## 为什么**不**写死机器路径
- *
- * `D:\...` / `C:\Users\某个人\...` 写进产品代码就等于"这台机器上能跑"。
- * 这条链的每一步都是**环境变量或用户目录**，所以同一份代码在只装了 elan 的机器上成立；
- * 不成立时它**说出来**，而不是去猜一个看起来对的路径。
- *
- * ## 这个模块**没有任何 import**
- *
- * 它是一个**纯函数 + 注入的文件系统探针**：`existsSync` / `readdirSync` 由调用方通过
- * `Lean4ResolveOptions` 传进来。理由不是洁癖 —— 这个包（`@draw/agent-core`）会被**浏览器**
- * 打包，而它今天在 `packages/agent-core/src` 里**一个 `node:` import 都没有**；
- * 为了让"找个可执行文件"这件事把整包的这条性质弄坏并不划算。
- * 而且：**没有注入探针时它返回 `null`**（"查不到"），这正是浏览器里的正确答案。
- *
- * ## 已知的粗糙处（写出来，不藏着）
- *
- * - **目录枚举不做 glob**：`toolchains` 下的名字不是严格可预测的
- *   （`leanprover--lean4---v4.34.1` 这种是 elan 自己拼的），所以这里 `readdir` + 前缀筛。
- * - **版本比较只看版本号里前三段**：够用来在同名工具链之间挑新的那个；它不是语义化版本的
- *   完整实现（预发布号如 `-rc3` 不参与比较，被当作与正式版同级）。
- * - **`PATH` 那一步不区分垫片与真工具链**：PATH 上第一个是垫片就用垫片（慢，但正确）。
- *   要拿快的那个，部署方应当用第 1 步显式配置。
- * - **`resolvedBy` 是给人看的**：报告里要能说清"这次是怎么找到它的"。
- */
+/** 去哪儿找 Lean：本仓的开发机装的是 elan（Lean 的版本管理器），它把 `lean. */
 
 /** 一次解析的结果。 */
 export interface Lean4Toolchain {
@@ -152,7 +106,7 @@ export function resolveLean4Toolchain(options: Lean4ResolveOptions = {}): Lean4T
   const suffix = defaultSuffix(options)
   const fileExists = options.fileExists
   const listDir = options.listDir ?? (() => [] as string[])
-  // **没有文件系统探针就没有答案**：浏览器、或调用方忘了注入。
+  // 没有文件系统探针就没有答案：浏览器、或调用方忘了注入。
   if (fileExists === undefined) return null
 
   // 1. 显式配置（部署方的入口）。

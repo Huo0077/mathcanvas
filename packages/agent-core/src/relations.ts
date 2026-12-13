@@ -2,31 +2,7 @@ import type { Vector3 } from "@draw/geometry-kernel"
 
 import type { PlanRelation, PlanRelationKind, PlanRelationTarget } from "./contracts"
 
-/**
- * **关系判据的唯一真源**（设计 2026-10-03 §5.3）。
- *
- * ## 为什么是坐标版，而不是直接用内核的 `constraintResidual3`
- *
- * `packages/geometry-kernel/src/constraints3d.ts` 的 `constraintResidual3` 吃的是
- * `ConstraintSpec.targets: string[]`（**图元 id**）+ 一份文档上下文。而本层要在
- * **草稿物化之前**判定"这批即将产出的坐标"—— 那时文档里还没有任何图元 id。所以这里的入参是
- * 坐标，数学与内核**逐式相同**：
- *
- * - 平行（线∥线）：`|u × v| / (|u||v|)`
- * - 垂直（线⊥线）：`|u · v| / (|u||v|)`
- * - 共面：`|n · (p − p0)|`，`n` 由三点叉积给出（与 `planeFromPoints` 同款）
- * - 线⊥平面：方向与法向的 `|u × n| / (|u||n|)`；线∥平面：`|u · n| / (|u||n|)`
- *
- * **同源不靠自己声明，靠测试核对**：`relations.test.ts` 里有一条把同一组几何同时喂给
- * 内核的 `diagnoseConstraints3` 与本模块，要求两者的 `satisfied` 判定落在同一个结论上。
- * 否则"容差有两套"这件事会以"这里说满足、内核说不满足"的形式出现，而且很难查。
- *
- * ## 容差
- *
- * 退化保护用内核同一个常量 `1e-10`（`constraints3d.ts` 的 `EPSILON`），"方向是否可用"的判据
- * 也照它。**不许在这里另发明一套精度** —— 内核在 `constraints3d.ts` 里已经为同一类陷阱
- * （归一化失败导致"永远满足"的假约束）写过注释。
- */
+/** 关系判据的唯一真源：`packages/geometry-kernel/src/constraints3d. */
 
 /** 退化保护：与 `packages/geometry-kernel/src/constraints3d.ts` 的 `EPSILON` 同值。 */
 const EPSILON = 1e-10
@@ -156,17 +132,7 @@ export interface RelationCheck {
   failures: RelationFailure[]
 }
 
-/**
- * 逐条核验；`tolerance` 缺省用 `RELATION_TOLERANCE`。
- *
- * **取不到顶点也算失败**（进 `failures`）：另一种做法是"无法判定就不管它"，但那会让
- * "顶点名没映射上"变成**静默通过** —— 与设计 §6「不静默给残图」直接冲突。
- *
- * 但**"取不到顶点"与"几何不成立"必须报得不一样**（2026-10-03 补）：它们原先共用同一句
- * "缺少有效顶点来源，无法计算残差"，而修法完全不同 ——
- * 前者是**命名/顺序**问题（模型没给 `vertexNames`，或顶点顺序与题面点名不一致），
- * 后者是**坐标**问题。用户现场的风险正是这个混淆：明明是顺序错了，报出来却像是几何算错了。
- */
+/** 逐条核验；`tolerance` 缺省用 `RELATION_TOLERANCE`。 */
 export function verifyRelations(relations: readonly Relation[], lookup: RelationLookup, tolerance = RELATION_TOLERANCE): RelationCheck {
   const failures: RelationFailure[] = []
   relations.forEach((relation, index) => {
@@ -199,24 +165,8 @@ export function verifyRelations(relations: readonly Relation[], lookup: Relation
 }
 
 /**
- * 关系关键词表：**只在这里定义一次**（沿用 `underdetermined.ts` 把关键词写成唯一来源的做法，
+ * 关系关键词表：只在这里定义一次（沿用 `underdetermined.ts` 把关键词写成唯一来源的做法，
  * 避免"提示词说一套、判据认另一套"两处分叉）。
- *
- * 覆盖度**只查"有没有回应"**，不试图从自然语言里抠出"是哪四个点"—— 那是模型声明表的职责
- * （设计 §5.2）。这条边界必须同时写进提示词，否则模型会以为系统也在解析。
- *
- * ## 关键词必须**窄**，宽一个就误伤一大片
- *
- * 这张表的第一版是宽口径的，实测直接打红了两个既有夹具（它们本来好端端的）：
- * - `角` —— "底面边长 2、一**角** 60° 的菱形斜四棱柱" 里的"一角"是"一个角"，
- *   与"AB ⊥ AD"这种**两个对象之间的关系**不是一回事；
- * - `相等` / `比` —— "边长**相等**的…"、"**比**如"、"相**比**"这类日常用词到处都是。
- *
- * 所以这里只留**高精度**写法。代价：口语化的关系表述可能漏检（覆盖度只查漏，
- * 漏检等于少查一条，不会误报）；收益：不把一句与关系无关的话判成"你漏声明了关系"。
- * 覆盖度是**噪声敏感**的判据 —— 它每次误报都会让一次正常作图被拒回去重做。
- *
- * 关于 `//`：题面里出现两个斜杠（例如"平面 // 平面"）是平行的一种写法，认它。
  */
 const RELATION_KEYWORDS: readonly { kind: RelationKind; keywords: readonly string[] }[] = [
   { kind: "perpendicular", keywords: ["垂直", "⊥", "perp"] },
@@ -270,21 +220,7 @@ export function missingRelationKinds(prompt: string, declared: readonly Relation
   return [...relationKindsInText(prompt)].filter((kind) => !answered.has(kind))
 }
 
-/**
- * 计划里**由动作本身就表达了**的关系种类（设计 §5.2 的补充，2026-10-03 实测后加）。
- *
- * 为什么需要它：覆盖度如果只认"声明表"，就会误伤一大批**已经用构造表达了关系**的计划。
- * 实测踩到的那一个：代表题「…过三条棱的**中点**作截面…」的计划里，中点是用
- * `dynamic.create_bound_point` + `parameter: 0.5` 建出来的 —— 这就是"中点"最好的表达，
- * 再要求它另外声明一条 `midpoint` 关系是重复劳动，而覆盖度会因此把一次正常作图拒回去重做。
- *
- * 只覆盖**动作层真能表达**的那几种：
- * - `midpoint` ← `dynamic.create_bound_point` 取 `parameter === 0.5`；
- * - `pointOn` ← `dynamic.create_bound_point`（绑在宿主上的点，本来就"在对象上"）。
- *
- * `equalLength` / `ratio` / `perpendicular` / `parallel` / `coplanar` **没有对应的构造动作**
- * （它们只能靠坐标满足），所以那几种仍然必须由声明表回应 —— 不能在这里假装它们被表达了。
- */
+/** 计划里由动作本身就表达了的关系种类：为什么需要它：覆盖度如果只认"声明表"，就会误伤一大批已经用构造表达了关系的计划。 */
 export function relationKindsConstructed(actions: readonly { actionId: string; inputs: unknown }[]): Set<RelationKind> {
   const kinds = new Set<RelationKind>()
   for (const action of actions) {

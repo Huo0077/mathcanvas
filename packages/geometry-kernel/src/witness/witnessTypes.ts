@@ -29,31 +29,14 @@ export type WitnessRelation =
    */
   | { kind: "equal-length"; segments: readonly (readonly string[])[] }
   | { kind: "segment-length"; segments: readonly (readonly string[])[]; value?: number | WitnessStatedValue }
-  /**
-   * **点名的数值角**（§3-F，2026-10-10）：`∠ABC=60°`。
-   *
-   * `targets` **恰好三个点名**，中间那个是顶点（`["A","B","C"]` 读作 `∠ABC`）。
-   * 语义是**内部角**、取值 `(0°, 180°)` —— 与"两条直线的夹角"（取 `[0°,90°]`）**不是一回事**，
-   * 所以它是独立的一档，不借 `perpendicular` / `parallel` 的名字（判据写混了不会红）。
-   *
-   * **本批只支持三角形底面**把它闭式造出来（见 `deriveAngledTriangleBase`）；
-   * 四边形底部与涉及环外点的角一律拒绝，理由由那些分支的文案说清。
-   */
+  /** 点名的数值角：`∠ABC=60°`：`targets` 恰好三个点名，中间那个是顶点（`["A","B","C"]` 读作 `∠ABC`）。 */
   | { kind: "planarAngle"; targets: readonly string[]; value?: number | WitnessStatedValue; unit?: string }
-  /**
-   * **面积**（Task 11，2026-10-12）：`△ABC的面积为6` ⇒ `targets` 三个点名、`value` 是面积。
-   *
-   * 它在平面构造里的作用是**把一条自由的臂定下来**：`面积 = ½·底·臂·sin(夹角)`
-   * ⇒ 已知底、夹角与面积时臂长唯一（见 `planarRuleFromArea`）。
-   */
+  /** 面积：`△ABC的面积为6` ⇒ `targets` 三个点名、`value` 是面积。 */
   | { kind: "area"; targets: readonly string[]; value?: number | WitnessStatedValue }
   | { kind: "dihedral"; segments: readonly WitnessPlaneTarget[]; value?: number | WitnessStatedValue; unit?: string }
   /**
-   * **点名的中点**（T5，2026-11-05）：`E 为 PB 的中点` ⇒ `targets: ["E", "P", "B"]`
-   *（被定义的点在先，线段两端在后 —— 与 `pointOnSegment` 同一条约定）。
-   *
-   * 它**不参与底面构造**：中点是构造完成之后、按最终坐标算出来的**辅助点**，
-   * 与 `derivedBasePoints` 走同一条 `auxiliaryPoints` 通道（见 `assembleCandidate`）。
+   * 点名的中点：`E 为 PB 的中点` ⇒ `targets: ["E", "P", "B"]`（被定义的点在先，线段两端在后 —— 与
+   * `pointOnSegment` 同一条约定）。
    */
   | { kind: "midpoint"; targets: readonly string[] }
   /**
@@ -114,15 +97,7 @@ export interface PrismConstructRequest {
   base: readonly string[]
   relations: readonly WitnessRelation[]
   extrusion: WitnessExtrusionSpec
-  /**
-   * **题面已经给出的顶面点名**（T2，2026-11-05）。
-   *
-   * 联考卷常写 `ABC-A₁B₁C₁`（下标），而内核的默认顶面命名是"底面名 + `′`"。
-   * 没有这一栏时，题面写 `A₁` 就会被默认的 `A′` **覆盖** —— 那是"悄悄改题面"。
-   * 给了就必须与底环**逐一对应**（同一个后缀），否则拒绝。
-   *
-   * 省略 = 保持原有行为（`withPrimes` 自动派生 `A′`）；既有调用点一个都不用改。
-   */
+  /** 题面已经给出的顶面点名：联考卷常写 `ABC-A₁B₁C₁`（下标），而内核的默认顶面命名是"底面名 + `′`"。*/
   topNames?: readonly string[]
 }
 
@@ -146,15 +121,8 @@ export interface FrustumConstructRequest {
 }
 
 /**
- * **平面图形**（乙案 Task 3A / 设计 §4）：一只环 + **钉住它的度量条件**。
- *
- * 与上面那三族的分工：这里没有顶点、没有拉伸向量、没有高 —— 坐标一律落在 `z = 0` 平面上，
- * 由题面的**定长**与**点名的角**逐点定出来。环本身就是那只多边形，所以 `faces` 只有一只环，
- * 物化走的是 `solid.create_face` 那条（平面片），不是多面体。
- *
- * **它为什么是一个独立成员**：Task 3 第一步的探针实测，平面规格喂进内核时落到
- * `constructPyramidWitness`，被 `missing-apex` 拒掉 —— 那说明候选构造这一层缺的不是一个函数，
- * 而是一条**按 family 分派**的分支。
+ * 平面图形：一只环 + 钉住它的度量条件：与上面那三族的分工：这里没有顶点、没有拉伸向量、没有高 —— 坐标一律落在 `z = 0` 平面上，
+ * 由题面的定长与点名的角逐点定出来。
  */
 export interface PlanarFigureConstructRequest {
   shape: "planar-figure"
@@ -212,16 +180,7 @@ export type WitnessConstructRejectionCode =
    */
   | "contradictory-angle"
   | "unsupported-angle-shape"
-  /**
-   * **平面图形那一族的三分**（乙案 Task 4 / 设计 §5）。三种成因**各自一个码**，
-   * 因为它们的处置完全不同 —— 混成一个码就等于把"下一步怎么办"也一起丢掉：
-   *
-   * - `underdetermined-planar`：条件不足以定形 ⇒ 说清**还缺哪一类**条件（缺定长 / 缺角）；
-   * - `contradictory-planar`：条件互相不可能同时成立 ⇒ 说清**是哪两条、差多少**（含实测值）；
-   * - `unsupported-planar-condition`：这一族还没有对应条件的构造器 ⇒ 如实说，并**列出认得哪几类**。
-   *
-   * **不许**把"构造不出"降级成"未核验"（那是两件事）；**不许**把"没找到"升级成"矛盾"。
-   */
+  /** 平面图形那一族的三分。三种成因各自一个码，因为它们的处置完全不同 —— 混成一个码就等于把"下一步怎么办"也一起丢掉。 */
   | "underdetermined-planar"
   | "contradictory-planar"
   | "unsupported-planar-condition"

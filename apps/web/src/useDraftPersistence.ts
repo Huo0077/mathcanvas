@@ -10,27 +10,8 @@ import { migrateLegacySolids } from "./solidTemplates"
 import { useSceneStore } from "./store"
 
 /**
- * **启动恢复 + 自动保存**（从 `App.tsx` 搬出来的两个 effect，评审方案 2）。
- *
- * 这是整个 App 里**时序最敏感**的一段：它有两个 effect，而它们之间隔着一条异步的恢复，
- * 于是"谁先跑"直接决定数据会不会丢。两条守卫全部是**被 e2e / 探针抓出来的**，
- * 注释随代码一起搬过来，别删：
- *
- * 1. **恢复没结束就不许写**（`restoreSettledRef`）：自动保存挂在 `[document]` 上，
- *    挂载时就会跑一次 —— 那时恢复还没回来，它会把**初始的空文档**写进 localStorage，
- *    覆盖掉上一轮的草稿（实测：刷新后草稿 3044 → 2663 字符、`图层 1` 消失，页面上没有任何报错）。
- * 2. **用户动过手就不覆盖**（`actedSinceStartup`）：恢复是异步的，回来就 `replace(...)`；
- *    如果用户在它返回之前建了一个对象，那次 `replace` 会把用户刚做的事整个盖掉。
- *
- * ## 为什么"读当前值"这件事要写成一道缝
- *
- * 守卫必须读**当前**的 store（`readLive`），不能读 effect 闭包里的那个 `document` ——
- * 后者是"切换工作区之前"的 revision，会让"切回上次工作区"这一步本身被判成"用户动过手"，
- * 于是刷新之后**永远不恢复草稿**（这三条用例就是当时失败的那三条）。
- * 把"读当前值"提成一个参数，是为了让这条区别在类型上就是显式的，也让它能被单独验。
- *
- * 另一道缝 `persistence` 是给测试用的：这两条守卫**只在恢复是异步的时候才有意义**，
- * 所以必须能在"控制 `restore()` 何时返回"的地方验（见 `useDraftPersistence.test.tsx`）。
+ * 启动恢复 + 自动保存：这是整个 App 里时序最敏感的一段：它有两个 effect，而它们之间隔着一条异步的恢复，
+ * 于是"谁先跑"直接决定数据会不会丢。
  */
 export interface DraftPersistenceDeps {
   /** 当前这份文档（决定草稿写在哪个工作区、以及要不要写）。 */
@@ -86,7 +67,7 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
    * （实测：刷新后草稿从 3044 字符变成 2663、`图层 1` 消失，而页面没有任何报错）。
    */
   const restoreSettledRef = useRef(false)
-  /** 项目仓储的适配器（Task 1.6）。**惰性建**：在浏览器里它只会如实报"没有桌面外壳"。 */
+  /** 项目仓储的适配器。惰性建：在浏览器里它只会如实报"没有桌面外壳"。*/
   const persistenceRef = useRef<DocumentPersistence | null>(null)
   /** 保存失败的提示**只报一次**：反复弹同一条没有任何意义，还会把状态栏刷掉。 */
   const persistenceErrorShownRef = useRef(false)
@@ -158,13 +139,8 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
     const actedSinceStartup = () => readLive().document.revision !== revisionAtStartup
     const stillOnTheSameWorkspace = () => readLive().document.workspace === workspaceAtStartup
     /**
-     * **先从项目仓储恢复**（Task 1.6），再退回 localStorage 草稿。
-     *
-     * 顺序是有意义的：仓储是**事务性**的那一层（有历史、有 CAS），localStorage 只是
-     * "会话内别丢"的兜底。桌面版里两者都有 —— 仓储先答，因为它才是权威。
-     *
-     * 浏览器里 `restore()` 会如实报 `not_a_desktop_shell`，于是走到 localStorage 那条路，
-     * 行为与加这个功能之前**完全一样**（这一点很重要：不能在网页版上把已有草稿弄丢）。
+     * 先从项目仓储恢复，再退回 localStorage 草稿：顺序是有意义的：仓储是事务性的那一层（有历史、有 CAS），localStorage
+     * 只是"会话内别丢"的兜底。
      */
     void (async () => {
       if (!persistenceRef.current) persistenceRef.current = persistence ?? createDocumentPersistence({
@@ -172,18 +148,8 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
         projectId: "local",
         emptyDocument: () => createEmptyDocument(workspaceAtStartup),
         /**
-         * **探测要用"这一世真正会用的那个 documentId"**（2026-09-22 修 / 外部审查 X1）。
-         *
-         * 原先这里没有这一项，`restore()` 拿 `createEmptyDocument("conics")` 刚生成的
-         * **新随机 id** 去 `readHead`。Rust 侧按 `(project_id, document_id)` 过滤 ⇒
-         * 每次启动必然 `not_found` ⇒ 每次启动插一行新的空文档，而仓储里那份真正的内容
-         * 永远读不回来（设计里"仓储才是真源"因此是空的），重启后会话侧栏也是空的
-         * （`list_conversations` 按 document 过滤）。
-         *
-         * 取值顺序：**上次活动文档的 id**（`saveDraft` 与草稿一起记下的，不需要解码草稿、
-         * 因此没有副作用）→ 退回 store 当前那份文档的 id（全新用户第一次启动）。
-         * 这里刻意**不**读草稿本体：`loadDraft` 会把读不出来的草稿挪到旁路键并抛错，
-         * 而那段处置属于下面 558 行的恢复分支，不该在探测阶段提前发生一次。
+         * 探测要用"这一世真正会用的那个 documentId"：原先这里没有这一项，`restore` 拿
+         * `createEmptyDocument("conics")` 刚生成的新随机 id 去 `readHead`。
          */
         documentId: () => loadLastDocumentId() ?? readLive().document.metadata.id
       })
@@ -240,20 +206,8 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
       }
     })().finally(() => {
       /**
-       * **恢复这一段结束了**，自动保存从这一刻起可以写。
-       *
-       * ## 这条标记是探针抓出来的（本片最隐蔽的一个缺陷）
-       *
-       * 自动保存那个 effect 挂在 `[document]` 上，而它在**挂载时就会跑一次** ——
-       * 那时恢复还没回来，于是它把**初始的空文档**写进了 localStorage。
-       * 后果是：刷新之后草稿先被空文档覆盖（实测 3044 → 2663 字符、`图层 1` 消失），
-       * 恢复再去读那份**已经被覆盖了的**副本 —— 用户看到的就是"刷新之后我建的东西没了"。
-       *
-       * 探针输出的决定性证据就是那两行：
-       * `draft has 图层 1 = true`（刷新前）→ `false`（刷新后），而页面上没有任何报错。
-       *
-       * 为什么不在"恢复成功"时才置位：恢复**失败**时也必须放行自动保存，
-       * 否则用户之后的改动一次都存不下去 —— 那是比覆盖更糟的失败。
+       * 恢复这一段结束了，自动保存从这一刻起可以写：自动保存那个 effect 挂在 `[document]` 上，而它在挂载时就会跑一次
+       * ——那时恢复还没回来，于是它把初始的空文档写进了 localStorage。
        */
       restoreSettledRef.current = true
       if (stillOnTheSameWorkspace()) hydratedWorkspacesRef.current.add(workspaceAtStartup)
@@ -308,21 +262,7 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
   }, [document.workspace, startupReady, workspaceRestoreTick, readLive, replace, setFileError, registerProtectedDraft])
 
   useEffect(() => {
-    /**
-     * **"跳过一次"必须排在"恢复还没结束"之前消费**（2026-09-29 修，缺陷现场见下）。
-     *
-     * 恢复那一侧先 `skipNextDraftSaveRef = true` 再 `replace(...)`，而 `restoreSettledRef` 是在
-     * restore 那个 promise 的 `.finally()` 里才置位的 —— 两者是**赛跑**。恢复自身那次变化触发的
-     * effect 有可能先跑（那时 settled 还是 false）。原来的顺序（先判 settled、再判 skip）在这种情况下
-     * 会直接 return，把 skip 原封不动留着，最终被**用户恢复后的第一次改动**吃掉。
-     *
-     * 真机实测（`e2e/high-school-geometry-tasks.spec.ts` 的旧文档用例）：刷新后加一个立方体，
-     * 对象列表里已经有「立方体 1」，而 `mathcanvas:draft:geometry3d` 仍是 84 个 id；再加第二个才一次跳到 140。
-     * 后果是"刷新后只改一次就关页面，那次改动从草稿里丢了"。
-     *
-     * 顺序反过来之后不会变松：恢复**自身**那次变化消费掉 skip，用户的第一次改动照常写；
-     * 而"恢复没结束就一个字都不写"这条守卫仍在（skip 为假时依然先看 settled）。
-     */
+    /** "跳过一次"必须排在"恢复还没结束"之前消费：恢复那一侧先 `skipNextDraftSaveRef = true` 再 `replace(. */
     if (skipNextDraftSaveRef.current) { skipNextDraftSaveRef.current = false; return }
     if (!restoreSettledRef.current) return
     if (!hydratedWorkspacesRef.current.has(document.workspace)) {

@@ -1,16 +1,6 @@
 import { isPlainObject, MAX_DEPTH } from "./plainObject"
 
-/**
- * **确定性 ID 与规范化哈希**（从 `schemas.ts` 拆出，评审方案 2）。
- *
- * 两件事放在一个文件里是因为它们回答同一个问题："同一份内容，算出来的东西一样吗"。
- * ID 那一半是计数器 + 随机段（同一毫秒内不重复、跨进程不碰撞）；哈希那一半是**规范化**：
- * 键排序、丢视图 / 时间类字段、拒绝非有限数、`undefined` 视同"没有这个字段"。
- *
- * 最后一条是 2026-09-21 修的真实故障，说明随代码一起搬过来（见 `canonicalize`）：
- * `undefined` 当垃圾抛出去，会让"内核物化出来的子对象带 `style: undefined`"这种完全正常的
- * 数据把整轮 Agent 运行杀死在 `unsupported value of type undefined`。
- */
+/** 确定性 ID 与规范化哈希：两件事放在一个文件里是因为它们回答同一个问题："同一份内容，算出来的东西一样吗"。 */
 // ---------------------------------------------------------------- 确定性 ID
 
 let idCounter = 0
@@ -32,18 +22,7 @@ const HASH_IGNORED_KEYS = new Set([
   "updatedAt", "createdAt", "timestamp", "logs", "transcript", "cursor"
 ])
 
-/**
- * 规范化 JSON：键排序、丢视图/时间类字段、拒绝非有限数（NaN 会悄悄变成 null，语义必须显式）。
- *
- * **`undefined` 视同"没有这个字段"**（2026-09-21 修的真实故障）。判据是"哈希值等于同一份数据
- * JSON 往返之后的哈希值" —— 因为文档的**每一处**落盘与比对路径都是 JSON 语义：
- * `JSON.stringify` 直接丢键、`contentFingerprint`（CAS 基准）也是 JSON 比语义。
- * 只有这里曾经把 `undefined` 当垃圾抛出去，于是"内核物化出来的子对象带 `style: undefined`"
- * 这种完全正常的数据会让整轮 Agent 运行死在 `unsupported value of type undefined`
- * （现场：启动恢复 → `migrateLegacySolids` → 让 Agent 规划 → `run_failed`）。
- *
- * 真正无法用 JSON 表达的值（函数 / symbol / bigint）**照旧拒绝**，但错误信息必须指出**在哪**。
- */
+/** 规范化 JSON：键排序、丢视图/时间类字段、拒绝非有限数（NaN 会悄悄变成 null，语义必须显式）。 */
 export function canonicalize(value: unknown, path: string, depth: number): string {
   if (depth > MAX_DEPTH) throw new Error(`canonicalContentHash: value is too deep at ${path}`)
   // 对象里的 `undefined` 键在上面被丢掉了，所以走到这里只可能是数组元素 —— 与 JSON 一样记作 null。

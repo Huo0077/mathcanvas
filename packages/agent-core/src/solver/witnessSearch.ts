@@ -22,53 +22,8 @@ import {
 } from "./solverContracts"
 
 /**
- * **见证搜索的编排层**（N2 子任务 2b；计划 N2 的 Ownership / R13 / R15 / R16 / R25 / R26 / R32 / R34）。
- *
- * ## 这一层拥有的东西，与它**不许**拥有的东西
- *
- * 拥有：候选池、seed、上限与预算、排序、失败分类、`ClaimEvidence`，以及**既有 polyhedron
- * 候选的筛选与排序**（R13：这段逻辑从 `underdetermined.ts` 搬到这里，只留一份）。
- *
- * 不拥有：任何几何判据。坐标由内核 `witness/` 的解析构造器产出，形状自检由内核的
- * `residuals.ts` 负责，**题设是否成立**只由 `verifyDiagramObligations` +
- * `buildFromPoints` 判定（R15：不允许求解器自证）。这一层连一次点积都不算。
- *
- * ## 候选的一生（也是判据的唯一路径）
- *
- * ```text
- * ObligationIR（题设 + 解析残留 + 自由选择）    ← N1 的 IR，与产品路径同一份（R32）
- *   → toLegacyObligationSet(ir)               ← N1 的兼容适配：桥到核验器要的旧结构
- *   → constructWitnessShape(request)          ← 内核 2a：解析构造 / 结构化拒绝
- *   → buildFromPoints(...)                    ← 内核：拓扑构造（绕向 / 共面 / 零体积）；**平面图形不走这一关**
- *   → 一封单动作信封（solid.create_polyhedron，带 vertexNames；平面图形是 solid.create_face）
- *   → compilePlan(envelope, ...)              ← **产品用的那条**物化路径，不另造文档
- *   → verifyDiagramObligations(legacy, envelope, draftDocument)   ← 唯一的判定
- * ```
- *
- * 所以"候选合格了吗"这个问题的答案只有一处，不存在第二套残差或第二个判据。
- * 注意第一行：入参是 **IR 而不是裸数组**（R32）—— 早先这里只把 `role === "given"` 的
- * claim 交出去、还写死"没有残留"，那等于关掉核验器里"读不出的子句必须显形"那道强制守卫，
- * 于是搜索器能对一个产品路径会判 `unverified` 的题面报 `verified_instance`。
- *
- * ## 解析构造优先，有限网格只扫构造器已暴露的自由标量（R26）
- *
- * 解析候选（题面关系 → 2a 的默认特值）永远排第一；它没能通过核验时，才在**自由标量**
- * 上做有限网格：底面两条自由边长与自由高。**不做通用约束求解**（R18）：
- * 取值表是固定的小整数、无连续优化、无 RNG（只有一个由 seed 决定的排列）。
- *
- * ## 分类口径（R25）
- *
- * 三值 `status` 不变；原因落到 `ClaimEvidence.status`：
- * 预算耗尽 → `timeout`；题设自相矛盾且能给出冲突证据 → `inconsistent`；
- * 找到候选但验不过 / 无法判定 → `unknown`。每条 `failures` / `reasons` 都以机器可读码开头。
- * **文案纪律**：超时一律写成"在预算内没有找到"，绝不写成"不存在见证"。
- *
- * ## 一个仍然开放的出口：自由度（R33）
- *
- * Global Constraints 要求保留自由度，而本层**这一轮仍然不填**（`degreesOfFreedom: null`）：
- * N1 的 `reportFreeDegrees` 收的是 DSL 的 `ConstraintSpec[]`，那套词表装不下线 ⊥ 面与二面角
- * （详见 `evidenceFor` 的注释与报告 §11.3）。按裁决"诚实努力后仍无法在不编造的前提下填出 ⇒
- * 停下报告"，这一项归 N3。**不是"忘了算"**：`null` 在这套词表里的含义正是"没有算过"。
+ * 见证搜索的编排层：拥有：候选池、seed、上限与预算、排序、失败分类、`ClaimEvidence`，以及既有
+ * polyhedron候选的筛选与排序。
  */
 
 /** 自由底面边长的候选值：小整数（规格 §6.3 的优先级），2 是 2a 的默认值。 */
@@ -264,13 +219,8 @@ export function kernelRelationsFromObligations(givens: readonly GeometryObligati
       relations.push({ kind: "planarAngle", targets: [targets[0], targets[1], targets[2]], value: obligation.expected, unit: "degree" })
     }
     /**
-     * **二面角**（Task 13，2026-10-12）：`targets` 是**四个点名** `[一侧, 折痕1, 折痕2, 另一侧]`，
-     * 两个半平面即 `(t0,t1,t2)` 与 `(t3,t1,t2)`（与 `diagramVerification` 量它的口径一致）。
-     *
-     * **原先这一档根本没有映射** —— 于是内核里早就写好的"**由二面角求顶点高**"
-     *（`solveDihedralHeight` / `deriveApexHeight` 的 `dihedral` 支，连它的单测都在）
-     * 从**产品路径上根本够不着**：题面给了二面角，搜索层却当它不存在，高只能自由取。
-     * 这是计划 Task 13 RED 点名的"二面角"那一格。
+     * 二面角：`targets` 是四个点名 `[一侧, 折痕1, 折痕2, 另一侧]`，两个半平面即 `(t0,t1,t2)` 与 `(t3,t1,
+     * t2)`（与 `diagramVerification` 量它的口径一致）。
      */
     if (obligation.kind === "dihedral" && targets.length === 4 && typeof obligation.expected === "number") {
       relations.push({
@@ -281,8 +231,8 @@ export function kernelRelationsFromObligations(givens: readonly GeometryObligati
       })
     }
     /**
-     * **面积**（Task 11，2026-10-12）：三个点名 + 一个面积，原样交给内核。
-     * 内核用它把"角已知、另一条臂的长度自由"那个点**定下来**
+ * 面积：三个点名 + 一个面积，原样交给内核。
+ * 内核用它把"角已知、另一条臂的长度自由"那个点定下来
      *（`面积 = ½·底·臂·sin(夹角)` ⇒ 臂长唯一）。
      */
     if (obligation.kind === "area" && targets.length === 3 && typeof obligation.expected === "number") {
@@ -569,15 +519,8 @@ function specFor(structure: PyramidStructure | PrismStructure): SolidShapeSpec {
 }
 
 /**
- * **平面图形的构造规格**（乙案 Task 2）。
- *
- * 与台体那一支同一条理由：几何**不是从某一句题设读出来的**（棱锥 / 棱柱靠"侧棱 ⊥ 底面"
- * 那句定底环与拉伸），平面图形的环只能来自**入口语法**（`平面四边形ABCD中`），
- * 而钉死它的条件全部来自**解析器已经抽好的 `givens`** —— **不需要模型复述**。
- *
- * `freeScalars` 为空是**刻意的**：这一支的每条边、每个角都由题面给定。
- * 钉不全（欠定）时**内核如实报缺什么**，编排层不替它编一个自由量 ——
- * 编了就等于把"题面没说"悄悄变成一个系统自选的数，而用户看不见。
+ * 平面图形的构造规格：与台体那一支同一条理由：几何不是从某一句题设读出来的（棱锥 / 棱柱靠"侧棱 ⊥ 底面"那句定底环与拉伸），
+ * 平面图形的环只能来自入口语法（`平面四边形ABCD中`），而钉死它的条件全部来自解析器已经抽好的 `givens` —— 不需要模型复述。
  */
 function specForPlanarFigure(recognised: RecognisedShape, relations: readonly WitnessRelation[]): SolidShapeSpec {
   const ring = new Set(recognised.base)
@@ -595,16 +538,8 @@ function specForPlanarFigure(recognised: RecognisedShape, relations: readonly Wi
 const FREE_TOP_SCALE_VALUES: readonly number[] = [0.5, 0.6, 0.75]
 
 /**
- * **正 / 直棱柱：两个环都由入口语法给出**（T2，2026-11-05 四题修复）。
- *
- * 与台体同一条理由：**几何不是从"侧棱 ⊥ 底面"那一句读出来的** —— 联考卷里的
- * `在正三棱柱ABC-A₁B₁C₁中` 把两个环都写清楚了，`正` 这个修饰词已经在入口层被读出来
- * （`RecognisedShape.modifier`），它就是"侧棱垂直于底面"的同义说法。
- *
- * 三条纪律：
- * - **题面原名原样保留**：`top` 是 `A₁B₁C₁` 就交给内核 `A₁B₁C₁`，不许被默认 `A′` 覆盖；
- * - **没写 `正` / `直` 就不猜**（调用方只在修饰词明确时才走这一支）—— 斜棱柱另有分支；
- * - 自由标量与别的族同一个口径：题面没定长的底边（`base-edge`）+ 题面没定的高（`height`）。
+ * 正 / 直棱柱：两个环都由入口语法给出：与台体同一条理由：几何不是从"侧棱 ⊥ 底面"那一句读出来的 ——
+ * 联考卷里的`在正三棱柱ABC-A₁B₁C₁中` 把两个环都写清楚了，`正` 这个修饰词已经在入口层被读出来（`RecognisedShape.
  */
 function specForRightPrism(rings: RecognisedShape, relations: readonly WitnessRelation[]): SolidShapeSpec {
   /**
@@ -682,22 +617,7 @@ function specForFrustum(rings: RecognisedShape, relations: readonly WitnessRelat
  */
 const OBLIQUE_TILT_DEGREES = 60
 
-/**
- * **题面明说的斜向**（Task 13 边界，2026-10-14）：`AA′与底面所成角为45°` ⇒ 用 45°，
- * 不再取代表值。
- *
- * ## 两个角不能写反
- *
- * `lateralTiltDegrees` 的口径是**侧棱与底面法向**的夹角，而题面写的是**线面角** ——
- * 两者互为余角：题面 45° ⇒ 法向 45°，题面 60° ⇒ 法向 30°。`OBLIQUE_TILT_DEGREES = 60`
- * 之所以是 60，正是"代表线面角 30°"那一侧的口径（60 = 90 − 30）。
- *
- * ## 只认**侧棱 + 底面**那一条
- *
- * 不能拿"第一条线面角"顶上：题面完全可能写的是 `A′B 与平面 ABC 所成角`（那不是侧棱）。
- * 所以判据两条同时成立才算：① 线段的两个点名是 `X` 与 `X′`（`canonicalPointName` 同一套口径）；
- * ② 平面点名与底环**同集合**。不成立 ⇒ 返回 `null`（回落代表值），不猜。
- */
+/** 题面明说的斜向：`AA′与底面所成角为45°` ⇒ 用 45°，不再取代表值。 */
 function statedLateralTilt(givens: readonly GeometryObligation[], base: readonly string[]): number | null {
   for (const obligation of givens) {
     if (obligation.kind !== "linePlaneAngle" || typeof obligation.expected !== "number") continue
@@ -755,7 +675,8 @@ function specForObliquePrism(rings: RecognisedShape, relations: readonly Witness
   return skeleton
 }
 
-/** `specForPrompt` 的结果：要么一份可用的 spec，要么**问路**的理由。 */export type PromptShapeResult =
+/** `specForPrompt` 的解析结果：成功返回几何规格，否则返回缺失信息说明。 */
+export type PromptShapeResult =
   | { status: "ok"; spec: SolidShapeSpec; recognised: RecognisedShape }
   | { status: "unrecognised"; reason: string }
 
@@ -803,17 +724,8 @@ export function specForPrompt(prompt: string, givens: readonly GeometryObligatio
   const relations = kernelRelationsFromObligations(givens)
   if (recognised.family === "frustum") return { status: "ok", spec: specForFrustum(recognised, relations), recognised }
   /**
-   * **平面图形：由度量条件钉死的环**（2026-10-11 用户现场；乙案 Task 2）。
-   *
-   * 与立体那几族**共用同一套关系词表** —— `kernelRelations` 早就把 `fixedLength` 读成
-   * `segment-length`、把 `planarAngle` 读成带值的角，所以这一支**不新造任何东西**，
-   * 只把**环上点名**的那些条件挑出来交给内核。
-   *
-   * **环外的条件一律不收**：`PC=4√3` 属于折、不属于这个四边形；收进来会让"读得出但造不出"
-   * 变成一句没有下一步的失败。
-   *
-   * 自由标量为空：这一支的每条边、每个角都由题面钉死；**钉不全时由内核如实报"缺条件"**，
-   * 编排层不替它编一个自由量。
+   * 平面图形：由度量条件钉死的环：与立体那几族共用同一套关系词表 —— `kernelRelations` 早就把 `fixedLength`
+   * 读成`segment-length`、把 `planarAngle` 读成带值的角，所以这一支不新造任何东西，只把环上点名的那些条件挑出来交给内核。
    */
   if (recognised.family === "planar-figure") {
     return { status: "ok", spec: specForPlanarFigure(recognised, relations), recognised }
@@ -821,13 +733,8 @@ export function specForPrompt(prompt: string, givens: readonly GeometryObligatio
   const derived = recognised.family === "prism" ? derivePrismStructure(givens) : derivePyramidStructure(givens)
   if (derived.status === "rejected") {
     /**
-     * **正 / 直棱柱的两环由入口语法给出**（T2）：`在正三棱柱ABC-A₁B₁C₁中` 已经写清底环与顶环，
-     * 而 `正` / `直` 这两个修饰词就是"侧棱垂直于底面"的同义说法 —— 题面并没有欠定。
-     * 此前这一支直接返回 `unrecognised`（理由写的是"没有给出侧棱⊥底面"），
-     * 于是联考卷里最常见的三棱柱题一句都读不出来。
-     *
-     * **只有 `正` / `直` 才走这里**：没写修饰词、也没有"侧棱 ⊥ 底面"时，"直不直"仍是未知，
-     * 由下面的 `unrecognised` 如实问路（不替题面挑一个形状）。
+     * 正 / 直棱柱的两环由入口语法给出（T2）：`在正三棱柱ABC-A₁B₁C₁中` 已经写清底环与顶环，而 `正` / `直`
+     * 这两个修饰词就是"侧棱垂直于底面"的同义说法 —— 题面并没有欠定。
      */
     const rightPrism = recognised.family === "prism"
       && (recognised.modifier === "正" || recognised.modifier === "直")
@@ -914,15 +821,7 @@ type CandidateJudgement =
     lines: string[]
   }
 
-/**
- * **候选 → 一封单动作信封**（乙案 Task 3A 起按 `family` 分派）。
- *
- * 立体那几族用 `solid.create_polyhedron`（顶点 + 面环 → 内核 `fromPoints`）；
- * **平面图形用 `solid.create_face`** —— 它是一只**开放**的多边形，不是多面体：
- * 拿多面体去套必然被信封拒（`a polyhedron needs at least four faces`，
- * 用户现场看到的就是这一句，`planCompiler.face.test.ts` 记着同一个读数）。
- * 两条路都在**产品用的那一条**物化路径上（`compilePlan`），不另造文档。
- */
+/** 候选 → 一封单动作信封：立体那几族用 `solid. */
 /**
  * **辅助点的动作链**（T4）：把 `O = AC ∩ BD` 这类点落成**绑定点**。
  *
@@ -1119,14 +1018,7 @@ function judgeCandidate(plan: CandidatePlan, legacy: DiagramObligationSet): Cand
     }
   }
   const vertices = witness.buildOrder.map((index) => witness.points[index])
-  /**
-   * **平面图形不走 `buildFromPoints`**（乙案 Task 3A）。
-   *
-   * 那一关判的是**闭合多面体**：至少四个顶点、**至少四个面环**、顶点不共面（体积非零）。
-   * 平面图形三条都不满足，而且三条都**不该**满足 —— 它是一只开放的多边形。
-   * 它的形状判据在物化那一步（`compileSolidFace`：互异 / 不共线 / 共面），
-   * 以及构造器自己的自交判据 —— 都是**同一份**实现，这里不再抄第三份。
-   */
+  /** 平面图形不走 `buildFromPoints`：那一关判的是闭合多面体：至少四个顶点、至少四个面环、顶点不共面（体积非零）。 */
   if (plan.spec.family !== "planar-figure") {
     const topology = buildFromPoints({ vertices: vertices.map((point) => ({ ...point })), faces: witness.faces.map((ring) => [...ring]) }, createBuilderContext())
     if (topology.diagnostics.length > 0) {
@@ -1227,20 +1119,9 @@ function normaliseObligationIR(ir: ObligationIR | undefined | null): ObligationI
   const rawObligations = Array.isArray(ir?.obligations) ? ir.obligations : []
   const rawUnverified = Array.isArray(ir?.unverified) ? ir.unverified : []
   /**
-   * **Task 5（2026-10-12）：逐条查形状，坏条目丢掉 —— 绝不读它的字段。**
-   *
-   * 上面那段注释写着"坏形状退化成'没有题设 / 没有残留'，**绝不抛异常跨边界**"，
-   * 而原先的实现只查了**容器**是不是数组、没查**元素**：
-   * `unverified: [null]` 直接 `TypeError: Cannot read properties of null (reading 'sourceText')`，
-   * `obligations: [null]` 也活过 `[...obligations]`（那是引用复制、不是拷贝），
-   * 然后在下面 `obligation.role` 上炸。
-   *
-   * 入参来自**不可信的一侧**（模型草稿 → Worker → 库），所以这是边界问题：
-   * 异常跨过边界之后，上层只看到一句 `TypeError` —— 没有路径、没有可执行的下一步，
-   * 而按本包口径它本该得到"没有题设"这个**可用**的结局。
-   *
-   * **丢弃 ≠ 洗白**：合法的题设一条都不动（下面只是把非对象/缺字段的条目滤掉），
-   * 而"丢掉了坏条目"这件事由核验器的既有诊断承担（题设没进核验器，就不可能被判通过）。
+ * Task 5：逐条查形状，坏条目丢掉 —— 绝不读它的字段：上面那段注释写着"坏形状退化成'没有题设 / 没有残留'，绝不抛异常跨边界"，
+   * 而原先的实现只查了容器是不是数组、没查元素：`unverified: [null]` 直接 `TypeError: Cannot read
+   * properties of null (reading 'sourceText')`，`obligations: [null]` 也活过 `[.
    */
   const obligations = rawObligations.filter((entry): entry is (typeof rawObligations)[number] => typeof entry === "object" && entry !== null)
   const unverified = rawUnverified
@@ -1256,25 +1137,13 @@ function normaliseObligationIR(ir: ObligationIR | undefined | null): ObligationI
   }
 }
 
-/**
- * **搜索一个通过核验的候选**（计划 N2 的 `WitnessSearchInput` / `WitnessSearchResult`）。
- *
- * 保证：
- * - 同一个 seed + 同样的题面 + 同样的预算 ⇒ 同样的结果（没有时钟进入排序，只有 `timeoutMs` 会终止搜索）；
- * - `verified_instance` 只可能来自统一核验器的 `passed`；
- * - 不给不出的时候，一定说清是哪一种给不出（超时 / 矛盾 / 不支持 / 没验过）。
- */
+/** 搜索一个通过核验的候选。 */
 export function searchWitness(input: WitnessSearchInput): WitnessSearchResult {
   /** R32：入参是 N1 的 `ObligationIR`（题设 + 解析残留）。守卫按"库边界"对待，坏形状退化成空。 */
   const ir = normaliseObligationIR(input.obligations)
   const givens = ir.obligations.filter((obligation) => obligation.role === "given")
 
-  /**
-   * **棱柱那两条旧依赖都已解开**（2026-10-07）：这段原先写着两句话 ——
-   * ① "原话解析只保留单个大写字母点名（`A′` 会被截成 `A`）" ⇒ **S1.2 起解析器认 `A′` / `A₁`**；
-   * ② "核验器的点名映射只接受 `/^[A-Z]$/`" ⇒ **S1.3 起两边共用 `pointNames` 的同一份定义**。
-   * 两条都不再成立，所以 `prism` 现在走 `derivePrismStructure`，不再从这里提前返回。
-   */
+  /** 棱柱那两条旧依赖都已解开：这段原先写着两句话 ——。 */
   const providedSpec = input.spec
   if (providedSpec !== undefined && providedSpec.family !== input.shape) {
     return {

@@ -18,28 +18,7 @@ import { commitTransaction, type DocumentHandle } from "@draw/scene-graph"
 
 import type { DraftStore } from "./draftStore"
 
-/**
- * **HostBridge 与一次性同意**（Task 0.8）。
- *
- * 设计规格 §9.2 把"确认授权"定义成一条**不可伪造、一次性、绑定内容**的记录：
- * - 同意由**宿主/UI**创建，`commit` **不是模型可见的工具**（模型只能产出草稿动作）；
- * - 同意绑定 `previewHash`：预览之后草稿再变，旧同意立刻作废；
- * - 同意绑定 `runId`：别的运行拿不到这次授权；
- * - 同意**一次性**（nonce 消费即失效）且**会过期**。
- *
- * 这四条各有一条用例，且每条都断言"真文档没有被替换"——**过期授权绝不能写入**。
- *
- * ## "不可伪造"原先只是注释（2026-09-21 修）
- *
- * 上面那句"由宿主创建"原先是**靠没人调别的路径**成立的，而不是靠代码：`commit` 只看
- * nonce 是否已消费、`runId` 是否相同、是否过期、`previewHash` 是否与当前草稿一致 ——
- * 这四条**调用方自己就能凑齐**（`preview()` 是公开的，`previewHash` 随手可读，
- * `expiresAt` 填一个未来时间即可）。也就是说：任何能调到 `commit` 的代码都能**自带一份"同意"**，
- * 而 `ConsentToken` 的注释却写着"协调器既不能伪造它，也不能从模型输出里读出一个来"。
- *
- * 现在桥里记着**自己铸造过的 nonce**（`minted`），`commit` 拒绝任何没铸造过的 nonce，
- * 消费时同时从 `minted` 里删掉 —— 注释里那句话这才真的成立。
- */
+/** HostBridge 与一次性同意。 */
 
 export interface ConsentRecord {
   runId: string
@@ -51,11 +30,8 @@ export interface ConsentRecord {
   /** 这次同意允许产生的效果（供 UI 说明"将要发生什么"）。 */
   allowedEffects: string[]
   /**
-   * **这一轮钉住的那条会话**（Fix round 1 / C2；规格 §5.4："确认提交时检查会话…"）。
-   *
-   * 同意是"用户在**这条会话**里点了确认"，而用户完全可能在点之前切走 ——
-   * 少了这一项，一份属于 A 的同意会在 B 的会话里被消费掉，文档按 B 的草稿被改，
-   * 事后谁也说不清是哪一个会话提交的。可选：没有会话概念的调用方（纯草稿层测试）不受影响。
+   * 这一轮钉住的那条会话：同意是"用户在这条会话里点了确认"，而用户完全可能在点之前切走 ——少了这一项，一份属于 A 的同意会在 B
+   * 的会话里被消费掉，文档按 B 的草稿被改，事后谁也说不清是哪一个会话提交的。
    */
   conversationId?: string
   expiresAt: number
@@ -82,17 +58,11 @@ export type PreviewArtifact = {
   /** **题面改写（原件 → 我这样读）**：改写要看得见，所以它随预览一起回带给界面。 */
   promptNormalisation?: import("@draw/agent-core").NormalisationReport
   /**
-   * **形式证明那一次尝试**（§3-D，2026-10-10）：开关关着时这个键不存在。
-   * 面板要显示"证了没有 / 正文是谁给的 / 系统替你选了哪些值"，而这三样只在**这一次草稿**上才有意义。
+ * 形式证明那一次尝试：开关关着时这个键不存在。
+ * 面板要显示"证了没有 / 正文是谁给的 / 系统替你选了哪些值"，而这三样只在这一次草稿上才有意义。
    */
   proofAttempt?: import("./automaticProofStage").DraftProofAttempt
-  /**
-   * 候选文档里各类对象的**精确计数**（用户可编辑 / 隐藏 / 派生 / 内部近似）。
-   *
-   * 计划 Step 4 要求确认面板给出 "exact changed IDs/counts"。数字**必须来自真实候选文档**，
-   * 而不是界面自己估的 —— 界面估出来的数字与真正要落盘的东西一旦不一致，
-   * 用户就是在确认一件他没看见的事。
-   */
+  /** 候选文档里各类对象的精确计数（用户可编辑 / 隐藏 / 派生 / 内部近似）。 */
   counts: DraftObjectCounts
   /** 基础文档的对象数，供面板说清"这次会多出/少掉多少"。 */
   baseCounts: DraftObjectCounts
@@ -128,13 +98,8 @@ export type CandidateRenderVerification = {
 export type ConsentResult = { ok: true; record: ConsentRecord } | { ok: false; reason: "unknown_draft" | "unverified_diagram" | "unverified_render" | "stale_render" | "failed_render"; detail?: string }
 
 /**
- * 提交**被拒**的理由。
- *
- * 注意 `no_change`（"无需改动"）**刻意不在**这一支里（2026-09-22 / 外部审查 A1）：
- * 它是一次成功的提交，走 `{ ok: true, receipt: { changed: false } }`。
- * 原先它作为一条理由放在这里，于是适配器把它折成了 `rejected`，
- * 协调器里 `no_change → completed` 成了死代码、用户看到"运行失败"。
- * 从类型上去掉它，将来再想让"成功"走失败通道就会被 `tsc` 拦下。
+ * 提交被拒的理由：注意 `no_change`（"无需改动"）刻意不在这一支里：它是一次成功的提交，走 `{ ok: true, receipt:
+ * { changed: false } }`。
  */
 export type CommitReason = "missing_consent" | "consumed_consent" | "unminted_consent" | "wrong_run" | "expired_consent" | "stale_preview" | "stale_conversation" | "unknown_draft" | "stale_source" | "unverified_diagram" | "unverified_render" | "stale_render" | "failed_render" | "commit_rejected"
 
@@ -311,24 +276,7 @@ export function createHostBridge(dependencies: HostBridgeDependencies): HostBrid
         })
       if (renderVerification.status !== "passed") return { ok: false, ...renderFailure(renderVerification) }
       const handle = current.handle
-      /**
-       * **CAS 的基准是"草稿编译时"的那份文档，不是"点确认时"的这一份**（2026-09-22 修 / 外部审查 X2）。
-       *
-       * 这里原先取的是 `current.handle`。单看这一行没问题，但生产的调用顺序是
-       * `stage →（用户盯着确认面板）→ 用户手工改了画布 → 点确认`，而
-       * `agentRuntime.confirmDraft` 里 `requestConsent` 与 `commit` **紧挨着**发生 ——
-       * 于是"取样那一刻"与"比较那一刻"永远是同一版，下面那道 CAS **必然通过**：
-       * 用户在看过预览之后做的编辑会被静默合并，而"确认的就是落盘的那一份"成了空话。
-       *
-       * 既有测试一直是绿的，正因为它们按的是"先同意、后编辑"的顺序
-       * （`pipeline.test.ts` 的 Gate 2）——反过来才是真实顺序。
-       *
-       * 绑到**草稿的基准句柄**上，"这份候选是从哪一版文档算出来的"就重新变得可检查：
-       * 文档在草稿创建之后变过 ⇒ 提交时 `expectedHandles.target` 与实时句柄不等 ⇒
-       * 走既有的 `stale_source` 分支（运行时已经会把它如实报成"世界变了"，
-       * 拒绝路径一个字节都不写）。草稿没有基准句柄时（纯草稿层的调用方不传）
-       * 退回旧行为，不凭空制造新的失败面。
-       */
+      /** CAS 的基准是"草稿编译时"的那份文档，不是"点确认时"的这一份。 */
       const base = drafts.baseHandleOf(draftId) ?? handle
       const nonce = mintNonce(runId)
       // 记下来：只有这里铸造过的 nonce 才会被 `commit` 认。
@@ -360,10 +308,8 @@ export function createHostBridge(dependencies: HostBridgeDependencies): HostBrid
       if (consent.runId !== runId) return { ok: false, reason: "wrong_run" }
       if (consent.expiresAt <= now()) return { ok: false, reason: "expired_consent" }
       /**
-       * **会话也要对得上**（Fix round 1 / C2；规格 §5.4）。
-       *
-       * 这一条排在预览与文档 CAS 之前：如果用户在拿到同意之后切到了别条会话，
-       * "这份同意属于哪条会话"就已经不成立了 —— 继续走下去会按另一条会话的草稿改文档。
+       * 会话也要对得上：这一条排在预览与文档 CAS 之前：如果用户在拿到同意之后切到了别条会话，"这份同意属于哪条会话"就已经不成立了 ——
+       * 继续走下去会按另一条会话的草稿改文档。
        */
       const liveConversation = dependencies.readConversationId?.() ?? null
       if (consent.conversationId !== undefined && liveConversation !== null && consent.conversationId !== liveConversation) {

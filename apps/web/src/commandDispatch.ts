@@ -6,25 +6,7 @@ import type { CadMode } from "./components/EngineeringWorkbench"
 import type { CreationMode, CreationStep } from "./draftingCommands"
 import type { ProjectedDrawing } from "./projectionVisuals"
 
-/**
- * **功能区与 CAD 命令的分发**（从 `App.tsx` 搬出来的两张 switch 表，评审方案 2）。
- *
- * 它是"用户按了一个命令按钮"到"哪个 handler 真的去做"之间那一段。搬出来之前，
- * 它与二十来个闭包 handler 一起挤在组件体里、**只能靠点界面来验**；现在它是一张纯表：
- * 给一个 commandId 与一组替身 handler，就能直接问"这一步该谁做、不该谁做"。
- *
- * ## 三个口径（都是搬动时逐字保留下来的）
- *
- * 1. **CAD 工作区里"能不能新建"先看活动图层**：锁定或隐藏时**只提示不创建**，
- *    而提示走状态栏（`setLayerNotice`），不是弹一条不知道怎么做的报错。
- * 2. **`runRibbonCommand` 在 CAD 工作区**直接转给 `runCadCommand` —— 也就是说
- *    两边的命令 id 有意共用一张表，改其中一个的语义要同时想另一个。
- * 3. **`handleCadModeChange` 要清干净**（创建步骤 / 活动命令 / 图层提示）：换了模式还留着上一步的
- *    半成品状态，用户点画布的那一下会落在旧模式的语义上。
- *
- * deps 一律是"handler 与 setter 本身"，这个模块**不认识 store，也不认识 React** ——
- * 所以它没有任何副作用来源，测起来就是喂替身。
- */
+/** 功能区与 CAD 命令的分发：它是"用户按了一个命令按钮"到"哪个 handler 真的去做"之间那一段。 */
 export interface CommandDispatchDeps {
   document: GeometryDocument
   selectedIds: string[]

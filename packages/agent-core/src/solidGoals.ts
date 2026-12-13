@@ -1,23 +1,4 @@
-/**
- * **目标层：题设核验通过之后，单独判断"所求结论"**（T7，2026-11-05 四题修复）。
- *
- * 见 [修复设计](../../../../docs/superpowers/specs/2026-11-05-solid-geometry-four-cases-design.md) §4.2 第 7 条。
- *
- * ## 为什么必须与题设核验分开
- *
- * Case 1 的 `AE⊥平面PBC` 与 Case 2 的 `A₁C∥平面B₁DE` 都是**假**的。把目标混进题设去核，
- * 就会得出"这道题画错了"；而正确的读法是：**题设全部成立、图形可以留着**，
- * 只是这条**待证结论**不成立。所以本模块：
- *
- * - 只在题设已经通过独立核验的候选上运行；
- * - 每个目标给出**自己的**证据状态与量值，不写回 givens；
- * - 数值（1/√2、0、√3、acos(1/√3)）用 T7 的坐标量测，**不硬编码题号**。
- *
- * ## 证据口径
- *
- * `holds` / `disproved` / `measured` 都是"在这个实例上量出来的"——不是"对所有情形成立"。
- * 文案里必须写清这一点；`formally_proved` 只有走证明产物那条路才允许出现（本模块不产出）。
- */
+/** 目标层：题设核验通过之后，单独判断"所求结论"：见 [修复设计] §4. */
 
 import { dihedralCosine, linePlaneSine, planeNormalOf, pointPlaneDistance, type Vector3 } from "@draw/geometry-kernel"
 

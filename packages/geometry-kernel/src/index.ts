@@ -13,18 +13,18 @@ export * from "./polyline"
 export * from "./conics"
 export * from "./calculus"
 /**
- * **函数与导数的证据分级**（Task 15）：外点切线、公切线、交点根数与"个数能不能当个数用"
+ * 函数与导数的证据分级：外点切线、公切线、交点根数与"个数能不能当个数用"
  * 的 `complete` 读数，以及"参数实例 ≠ 全称"的判据。核验侧直接从包根取。
  */
 export * from "./function-evidence"
 export * from "./curve-intersections"
 /**
- * **代数直线 ∩ 圆锥曲线**（Task 14）：与上面那条采样法并列 —— 采样法给不出"相切"，
+ * 代数直线 ∩ 圆锥曲线：与上面那条采样法并列 —— 采样法给不出"相切"，
  * 而计划要求切触用代数重根或可验证切向条件。扁平导出，核验侧要直接从包根取。
  */
 export * from "./conic-line"
 /**
- * **由条件反求圆锥曲线参数**（Task 14）：两焦点 + 曲线上一点、焦点 + 准线、焦点 + 准线 + 离心率。
+ * 由条件反求圆锥曲线参数：两焦点 + 曲线上一点、焦点 + 准线、焦点 + 准线 + 离心率。
  * 与 `conic-line` 一起支撑"从题设反求曲线"，而不是只从方程读参数。
  */
 export * from "./conic-parameters"
@@ -59,12 +59,8 @@ export * from "./locus-sampling"
 export * from "./polynomial"
 export * from "./exact-forms"
 /**
- * **见证构造与残差**（N2 子任务 2a）。
- *
- * 扁平导出（而不是命名空间）：`constructWitnessShape` / `candidateResiduals` 这些名字
- * 不与既有导出冲突，而 `agent-core` 的见证搜索（2b）要直接从包根取用它们。
- * 这一层只做纯几何构造与形状 / 尺度判据，**不 import `@draw/agent-core`**（控制器 R12：
- * 内核依赖方向是单向的，反向 import 会成环）；题设验收仍在 `verifyDiagramObligations`。
+ * 见证构造与残差：扁平导出（而不是命名空间）：`constructWitnessShape` / `candidateResiduals`
+ * 这些名字不与既有导出冲突，而 `agent-core` 的见证搜索（2b）要直接从包根取用它们。
  */
 export * from "./witness/constructors"
 export * from "./witness/basePolygons"

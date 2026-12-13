@@ -86,7 +86,7 @@ export function deriveApexHeight(input: {
         )
       }
       /**
-       * 异侧的那个端点**必须是本题点名的顶点**（复核 round 1 Minor 10）：早先只断言
+ * 异侧的那个端点必须是本题点名的顶点：早先只断言
        * "恰有一个端点在底面上"，于是 `edge: ["Q","B"]` 配 `apex: "P"` 会拿一条题面里
        * 并不存在的 `QB` 去算 `P` 的高 —— 文案提了顶点名，却没有一处检查它。
        */
@@ -139,22 +139,7 @@ export function deriveApexHeight(input: {
        * 现在由求根器判断有没有解：有解就接受，没有就结构化拒绝。
        */
       const distance = perpendicularDistanceToLine(hingeFoot, hingePoints[0] as Vector3, hingePoints[1] as Vector3)
-      /**
-       * **高度的求解方式：在 `h ∈ (0, H]` 上对内核自己的二面角度量做有界确定性扫描 + 二分。**
-       *
-       * 为什么不写死一个解析式：`h` 与"题面点名的两个平面之间的二面角"之间的关系不是
-       * `h = d·tanθ` 那么简单 —— 它取决于顶点与底面各点落在铰链哪一侧、以及**用哪三个点点名那个面**
-       *（同一几何、同一个平面，换一种记法就能量出补角）。第一版按 `h = d·tanθ` 直接给值，
-       * 实测连"垂足不在铰链上"的简单例子都对不上（量出来是补角），于是"构造成功"与
-       * "题面关系成立"被悄悄拆开了 —— 那正是本阶段最不能出的错。
-       *
-       * 所以这里改成：以**最终坐标**为目标函数，用内核同一个 `dihedralAngleDetail3` 求根，
-       * 两种平面记法各试一次。**（2026-10-05 按实现改正：这句话是残留 —— 实际是**一次**度量。
-       * `measureDihedralDegrees` 只调一次 `dihedralAngleDetail3`，而它的面内角由 `centroid(face)` 推出、
-       * **与环序 / 参数顺序无关**，所以"把两种平面记法各试一次"那个守卫在 N2 就被判定为 **no-op 并删掉了**；
-       * 注释里留着一句已不存在的行为，比没有注释更坏。）它仍然不是"通用非线性求解"（R18）：只有一个未知量、有界、
-       * 固定步数、无 RNG，而且求的是**内核自己会承认的那个角**。求出来的高照样要由 2b 独立复核。
-       */
+      /** 高度的求解方式：在 `h ∈ (0, H]` 上对内核自己的二面角度量做有界确定性扫描 + 二分。 */
       const height = solveDihedralHeight({
         baseNames,
         basePoints: base,
@@ -231,20 +216,7 @@ const DIHEDRAL_HEIGHT_LIMIT = 1e3
 const DIHEDRAL_SCAN_STEPS = 2048
 const DIHEDRAL_BISECTION_STEPS = 200
 
-/**
- * 在 `h ∈ (0, scale × DIHEDRAL_HEIGHT_LIMIT]` 上，对**内核自己的**二面角度量做确定性二分求根。
- *
- * 求的是"顶点在垂足正上方"这一族里能满足题面陈述二面角的**最小正高**：先按固定步数扫出
- * 第一个符号变化区间，再固定次数二分收敛。**不是闭式解**，也不做通用非线性求解（R18）：
- * 一个未知量、有界区间、固定步数、无 RNG，失败返回 `null`（由调用方转成结构化拒绝，不抛异常）。
- *
- * 平面**只按题面点名的三个点**取：对固定三点命名，读数与环绕向、参数顺序都无关
- * （见 `measureDihedralDegrees`），所以这里不做"换一种记法再试"——构造器不能自己发明
- * 题面没写的平面命名（复核 round 2 / R22）。
- *
- * 量的是**最终坐标**、用的是 2b 会用的同一个 `dihedralAngleDetail3`；构造器没有自证"满足题设"，
- * 只是不把"题面关系其实不成立"的候选交给下游。
- */
+/** 在 `h ∈ (0, scale × DIHEDRAL_HEIGHT_LIMIT]` 上，对内核自己的二面角度量做确定性二分求根。 */
 function solveDihedralHeight(request: {
   baseNames: readonly string[]
   basePoints: readonly Vector3[]
@@ -549,25 +521,7 @@ function solveApexAngleHeight(input: {
   )
 }
 
-/**
- * 用**内核自己的**二面角度量核对候选高，量的是"两个点名三点平面之间的内二面角"。
- *
- * ## 这个原语对什么敏感（复核 round 1 + round 2 更正）
- *
- * `dihedralAngleDetail3` 取"面内垂直于公共棱的方向"（`markers3d.ts` 的 `inwardPerpendicular`），
- * 而那是 `centroid(face) − hingeStart` 的垂线分量 —— `centroid` 是与顺序无关的平均，
- * 所以读数与参数顺序、与环的绕向**都无关**：`(a,b)`、`(b,a)` 与两种反转返回同一个
- * `interiorDegrees`（实测四个读数逐位相同）。
- *
- * **决定读数的是用哪三个点命名那个面**（形心随之改变，同一几何可以量出 `θ` 与其补角）。
- * 但那是**题面语义**：平面由题面点名的三个点给定，2b 通过 relation 的 `segments` 传进来，
- * 构造器**不能自己发明另一种命名**（复核 round 2 / R22 否决了"把环反转再试一次"的做法 ——
- * 对固定三点命名，反转是恒等的空操作，只会让失败路径多跑一遍 2048 步扫描）。
- * 所以这里就是**一次如实测量**：平面按题面点名的三个点取。
- *
- * 这是"构造器不许自证"的例外而非违反：它量的不是构造过程的中间量，而是**最终坐标**
- * 的几何，而且用的就是 2b 会用的那个函数（`dihedralAngleDetail3`）。
- */
+/** 用内核自己的二面角度量核对候选高，量的是"两个点名三点平面之间的内二面角"。 */
 function measureDihedralDegrees(
   shape: { baseNames: readonly string[]; basePoints: readonly Vector3[]; apexName: string; apexPoint: Vector3 },
   rings: readonly (readonly string[])[]

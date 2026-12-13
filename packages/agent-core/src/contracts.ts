@@ -226,13 +226,7 @@ import type { DraftAction } from "@draw/scene-graph"
  */
 export type EnvelopeAssumptions = string[]
 
-/**
- * **模型给的题面改写**（2026-10-10 第二件：题面规范化通道）。
- *
- * 只换说法、**不许改条件**：每条的 `original` 必须是用户原文里**逐字**出现的片段。
- * 语义校验（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出）全在 `promptNormalization.ts`，
- * 这里只放类型。题面里没有"读不懂"的从句时，这一栏**不写**。
- */
+/** 模型给的题面改写：只换说法、不许改条件：每条的 `original` 必须是用户原文里逐字出现的片段。 */
 export type PromptNormalisations = { original: string; normalized: string }[]
 
 export type PlanEnvelope =
@@ -240,7 +234,7 @@ export type PlanEnvelope =
   | { schemaVersion: string; kind: "clarification"; goal: string; factIds: string[]; assumptions?: EnvelopeAssumptions; questions: string[] }
   | { schemaVersion: string; kind: "answer"; goal: string; factIds: string[]; assumptions?: EnvelopeAssumptions; answer: string; toolResultRefs: string[] }
 
-// ---------------------------------------------------------------- 关系表（设计 2026-10-03 §5.1）
+// ---------------------------------------------------------------- 关系表
 //
 // 类型在这里**内联**而不是从 `relations.ts` 导入：`relations.ts` 要依赖几何内核的残差，
 // 而 contracts.ts 是这个包最底层的契约文件 —— 让最底层反过来依赖内核会把依赖方向倒过来，
@@ -273,13 +267,8 @@ export interface ParseError {
 }
 
 /**
- * **非致命提示**（2026-10-11）：这条东西**被丢弃了**，但整份输入照旧通过。
- *
- * 形状与 `ParseError` 相同，因为下游渲染的是同一套（层 + 码 + 字段路径 + 原因）。
- * 它必须能一路走到用户面前 —— **静默丢掉一条模型写过的东西**，正是本仓最忌的那种静默。
- *
- * 第一个用途是 `relations` 里出现内核不认识的 `kind`：详见 `schemas.ts` 的 `readRelations`
- * 与 `schemas.test.ts` 里那条改了期望的用例（用户现场：画对的图因为一个可选字段被整份丢掉）。
+ * 非致命提示：这条东西被丢弃了，但整份输入照旧通过：形状与 `ParseError` 相同，因为下游渲染的是同一套（层 + 码 + 字段路径 +
+ * 原因）。
  */
 export type ParseNote = ParseError
 
@@ -343,13 +332,7 @@ export interface RepairFieldError {
   detail: string
 }
 
-/**
- * **一次性修复请求**（规格 §7 + 计划 Task 4）。
- *
- * 只带三样东西：`reason` / `errors`（路径 + 原因）/ `allowedChanges`（允许改哪几处）。
- * **刻意不带模型上一轮的原话**：回显会把它的散文再送回去，形成自我强化的循环；
- * 而"允许改哪几处"是从错误路径算出来的，所以第二次尝试不必重新描述整个合同。
- */
+/** 一次性修复请求：只带三样东西：`reason` / `errors`（路径 + 原因）/ `allowedChanges`（允许改哪几处）。 */
 export interface RepairRequest {
   reason: string
   errors: RepairFieldError[]
@@ -361,23 +344,7 @@ export interface RepairRequest {
 /** 修复只给**一次**（计划 Global Constraints："Repair is limited to one request"）。 */
 export const MAX_REPAIR_ATTEMPTS = 1
 
-/**
- * **编译阶段那一类给两次**（2026-10-11 用户现场；用户当场裁决"可以"提起）。
- *
- * 症状（桌面端同一条题的第五次尝试，逐条读数见 `docs/current-status.md`）：一轮里模型先犯
- * 一次几何错（花掉编译类那**唯一**一次修复），修复轮又把计划**写成了字符串**（花掉信封类
- * 那一次），第三次交上来的计划死在 `action_compile` 的"面塌了" —— **没有额度了**，
- * 整轮什么都没有，用户看到的是又一次"没有完成"。
- *
- * 这与 2026-10-10 修好的那个病是**同一个**（那次的原话："两次失败是两类，前者的笔误吃掉
- * 后者唯一的机会，用户看到的就是'没有完成'"），只是病在更高一层：**编译类里还分好几层**
- *（字段审计 / 引用解析 / 参数补全 / 几何语义 / 动作编译），两层各自出错时，一层会吃掉
- * 另一层的机会。所以这一类给两次。
- *
- * **信封类仍然是 1**：它修的是"格式写错"，那条路上模型重发一次就能改对；再放宽只会把它
- * 自己的笔误拖成更多轮往返。两类的分母分别印在账本里（`coordinator` 的
- * "asking for the repair (shape x/1, geometry y/2)"），所以界面上看得出来还剩几次。
- */
+/** 编译阶段那一类给两次：症状（桌面端同一条题的第五次尝试，逐条读数见 `docs/current-status. */
 export const MAX_COMPILE_REPAIR_ATTEMPTS = 2
 
 /** Bounded validation-phase repair attempts (`validating -> planning -> re-verify full problem`). */

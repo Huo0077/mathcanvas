@@ -20,18 +20,11 @@ const PROOF_OUTCOME_LABEL: Record<NonNullable<AgentDraftView["proofAttempt"]>["o
   no_goal: "题面里没有可形式化的目标句",
   internal_error: "内部错误",
   capability_off: "开关没开",
-  /** Task 18：回包时台上已经换成另一份内容/另一份草稿 ⇒ 这份结果不算数。 */
+  /** Task 18：回包时台上已经换成另一份内容/另一份草稿 ⇒ 这份结果不算数。*/
   stale: "过期（这份结果说的是另一张图）"
 }
 
-/**
- * **"证成了"还要分两档说**（Task 17 + Task 18 的界面那一半）。
- *
- * `outcome: "verified"` 只说明"模板定理成立、产物过了校验器"。用户真正要知道的是
- * **这一次证的是受限引理还是整道题** —— 所以标题按范围报告分档：
- * `limited_lemma` 写"受限引理已证"，`whole_problem` 才写"原题完整证明"，
- * `unsupported` 如实说这一类没有模板。**不许**把前者显示成后者。
- */
+/** "证成了"还要分两档说：`outcome: "verified"` 只说明"模板定理成立、产物过了校验器"。 */
 function proofHeading(attempt: NonNullable<AgentDraftView["proofAttempt"]>): string {
   if (attempt.outcome !== "verified") return PROOF_OUTCOME_LABEL[attempt.outcome]
   if (attempt.scope?.outcome === "whole_problem") return "原题完整证明"
@@ -39,21 +32,8 @@ function proofHeading(attempt: NonNullable<AgentDraftView["proofAttempt"]>): str
 }
 
 /**
- * **确认面板**（Task 2.5 Step 4）。
- *
- * 计划原文要求它给出："**exact changed IDs/counts**, assumptions, source/target,
+ * 确认面板：计划原文要求它给出："exact changed IDs/counts, assumptions, source/target,
  * approximation, deletion/lock warnings, and the one-undo statement"。
- *
- * ## 三条纪律
- *
- * 1. **数字必须来自宿主侧的真实文档**：`counts` / `baseCounts` 由 `HostBridge.preview` 用
- *    `countDraftObjects` 从**候选与基础两份真实文档**算出（见第二十批的接线）。这个组件**不自己数** ——
- *    界面估的数字与真正落盘的一旦不一致，用户就是在确认一件他没看见的事。
- * 2. **"看不见"与"不存在"要分开说**：内部近似细节（细分点/母线）在文档里但画布上不画；
- *    隐藏对象在文档里但确认后也看不见。各自列出来，否则用户会以为确认后画布上会多出几十个点。
- * 3. **删除要显式警告**：删掉已有对象是唯一不可逆（撤销之外）的后果，不能用好听的措辞盖过去。
- *
- * 组件**只读**：所有动作通过回调交给上层（`agentRunner`），它自己既不提交也不丢弃。
  */
 
 export interface ConfirmationPanelProps {
@@ -67,15 +47,9 @@ export interface ConfirmationPanelProps {
   /** 目标文档与来源文档的标识，供用户核对"改的是哪一份"。 */
   targetDocumentId?: string
   sourceDocumentIds?: string[]
-  /**
-   * **这个构建里接上的形式证明后端**。缺省＝包根导出的真实事实 `WIRED_PROOF_BACKENDS`
-   * （2026-10-06 起是 `["lean4"]` —— N5b 接了第一个真实后端，十栏准入记录在案）。
-   *
-   * 做成可注入的是为了让"文案确实是**排**出来的"这条判据能写：用例注入一个假后端，
-   * 文案里就必须出现它的名字。生产路径不传它 —— 于是界面上那句话永远跟着事实走。
-   */
+  /** 这个构建里接上的形式证明后端。缺省＝包根导出的真实事实 `WIRED_PROOF_BACKENDS`。 */
   proofBackends?: readonly string[]
-  /** 交过审查记录的后端条数。缺省＝`PROOF_BACKEND_REVIEWS.length`（2026-10-06 起是 `1`）。 */
+  /** 交过审查记录的后端条数。缺省＝`PROOF_BACKEND_REVIEWS.length`。*/
   proofReviewedCount?: number
   onConfirm?: () => void
   onDiscard?: () => void

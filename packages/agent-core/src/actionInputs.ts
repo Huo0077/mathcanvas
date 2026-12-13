@@ -5,11 +5,8 @@ import { ACTIONS, CONIC_KINDS, SOLID_TEMPLATES, declaredFieldKind, type ActionSp
 import { boundedString, fail, finiteNumber, isPlainObject, optionalFiniteNumber, quotedName, readIdReference, readPoint2, readScopedReference, readVector3, rejectUnknownFields } from "./schemaReaders"
 
 /**
- * **逐个动作的 inputs 校验**（从 `schemas.ts` 拆出，评审方案 2）。
- *
- * 这是整个校验层里最大的一块：每个动作允许哪些字段、哪些必填、默认值怎么填、引用的形状对不对，
- * 全在这一个 switch 里。它读的是 `actionRegistry` 那张表、用的是 `schemaReaders` 那把尺子，
- * 自己**不定义**任何规则 —— 所以它能被单独读、单独测（`schemas.test.ts` 就是按动作逐条问它的）。
+ * 逐个动作的 inputs 校验：这是整个校验层里最大的一块：每个动作允许哪些字段、哪些必填、默认值怎么填、引用的形状对不对，全在这一个
+ * switch 里。
  */
 
 const UPDATABLE_INPUT_FIELDS = updatableInputFields()
@@ -19,23 +16,7 @@ function planeVector(value: unknown, path: string, errors: ParseError[]): { x: n
   return readVector3(value, path, errors)
 }
 
-/**
- * **把截面平面收成 `{normal, constant}`**（单位法向 + 常数）。
- *
- * ## 为什么必须有这一步（2026-09-26 用户现场）
- *
- * `section.create` 的登记项把 `plane` 写成可选、默认策略是 `ask_user`，而那句默认问题**明确承诺**了
- * 两种写法："给法向与常数，**或者说明它过哪三个点**"。可这一层原先**没有 `section.create` 分支** ——
- * `plane` 原样透传，于是"过三个点"（"把正方体沿对角面剖开"最自然的写法）一路走到**文档校验器**
- * 才被拒（`section plane is invalid`），而且报的是**动作级**路径：那条"一次性修复"因此改不动它。
- *
- * 三种写法都在这里收成一种：规范形（法向 + 常数）、**过三点**、点 + 法向。
- *
- * ## 一处最容易写错的地方
- *
- * 法向归一化时，**常数必须同步缩放**：`n·x + c = 0` 两边同除 `|n|`，得到单位法向与 `c/|n|`。
- * 只把法向变成单位向量、常数不动，平面就被换掉了（在立方体上正好是"切歪"）。
- */
+/** 把截面平面收成 `{normal, constant}`（单位法向 + 常数）。 */
 function normalizeSectionPlane(value: unknown, path: string, errors: ParseError[]): { normal: { x: number; y: number; z: number }; constant: number } | null {
   if (!isPlainObject(value)) {
     errors.push(fail("invalid_plane", path, "expected an object: {normal, constant} / {points:[…3]} / {point, normal}"))
@@ -249,14 +230,12 @@ function boundLabel(value: unknown, path: string, errors: ParseError[]): string 
   }
 
   /**
-   * **`hostEdge`：哪两个点之间的棱**（2026-10-05）。
-   *
-   * 两个**点名**（顶点 label），不是一个下标 —— 理由见动作登记表那条注释：
-   * 下标在一批之内拿不到（要等这一批走完才看得到观察结果），而猜错会被几何语义校验当场拒绝。
+   * `hostEdge`：哪两个点之间的棱：两个点名（顶点 label），不是一个下标 ——
+   * 理由见动作登记表那条注释：下标在一批之内拿不到（要等这一批走完才看得到观察结果），而猜错会被几何语义校验当场拒绝。
    */
   function normalizeHostEdge(value: unknown, path: string, errors: ParseError[]): { from: string; to: string } | null {
     if (Array.isArray(value) && value.length === 2) {
-      /** 数组写法 `["A","D"]` 与 `{from,to}` 同义（2026-10-19 稳定性复跑现场）。 */
+      /** 数组写法 `["A","D"]` 与 `{from,to}` 同义。*/
       const from = boundedString(value[0], `${path}[0]`, errors)
       const to = boundedString(value[1], `${path}[1]`, errors)
       if (from === null || to === null) return null
@@ -519,14 +498,7 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
       }
       const label = boundLabel(value.label, `${path}.label`, errors)
       if (label !== undefined) out.label = label
-      /**
-       * **点名**（Task 13，2026-10-12）：题面写 `正三棱柱ABC-A′B′C′` 时，棱柱的顶点就该叫这些名字。
-       *
-       * 没有名字时它们叫 `P1…P6`（模板自己的顺序编号），而核验器**按点名查表** ——
-       * 于是题面里 `AB=2` 这类条件一条都拿不到坐标（实测 `ok=true；核验=[]`，静默通过）。
-       * 这里只挡形状（是不是一串非空、互不重名的字符串）；**"个数对不对"留给动作编译器**
-       *（底面与顶点数在那儿才都齐，此处 `basePolygon` 还可能缺省、待审计回填）。
-       */
+      /** 点名：题面写 `正三棱柱ABC-A′B′C′` 时，棱柱的顶点就该叫这些名字。 */
       if (value.vertexNames !== undefined) {
         if (!Array.isArray(value.vertexNames)) {
           errors.push(fail("invalid_type", `${path}.vertexNames`, "expected an array of vertex names"))
@@ -627,20 +599,14 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
     case "object.update_inputs": {
       const target = readScopedReference(value.target, `${path}.target`, errors)
       const patch = isPlainObject(value.patch)
-        // 白名单**只有一份**：直接读动作层的 `UPDATABLE_INPUT_FIELDS`（Fix round 1 / I14）。
+        // 白名单只有一份：直接读动作层的 `UPDATABLE_INPUT_FIELDS`。
         // 手抄一份更窄的列表会把"把点挪到 (1,2)"判成 `unknown_field` 并浪费唯一一次修复。
         ? (rejectUnknownFields(value.patch, UPDATABLE_INPUT_FIELDS, `${path}.patch`, errors), value.patch)
         : (errors.push(fail("invalid_type", `${path}.patch`, "expected an object")), null)
       return withAlias({ target, patch })
     }
 
-    /**
-     * **平面多边形 / 面片**（2026-10-10 用户现场）。
-     *
-     * 只挡**形状**：点数 ≥ 3、每个是有限三维向量、点名（可选）与点数一一对应且不重名。
-     * **几何语义**（互异 / 不共线 / 共面）留给内核 —— 与 `solid.create_polyhedron` 那条边界同源，
-     * 不在传输层抄第二遍。
-     */
+    /** 平面多边形 / 面片：只挡形状：点数 ≥ 3、每个是有限三维向量、点名（可选）与点数一一对应且不重名。 */
     case "solid.create_point": {
       const out: Record<string, unknown> = withAlias({})
       const position = readVector3(value.position, `${path}.position`, errors)
@@ -789,11 +755,8 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
 
     case "solid.create_segment": {
       /**
-       * **立体里"两点连成一条线段"**（2026-10-15 用户现场）：**只给点名，不给坐标**。
-       *
-       * 两端必须是这份文档里**已经建出来**的点（题面点名的顶点、棱上的分点、折出来的点），
+       * 立体里"两点连成一条线段"：只给点名，不给坐标：两端必须是这份文档里已经建出来的点（题面点名的顶点、棱上的分点、折出来的点），
        * 由执行层按点名从文档取 `pointIds`（`scene-graph` 的 `compileSolidSegmentAction`）。
-       * 所以这里**恰好收两个**名字。
        */
       const out: Record<string, unknown> = withAlias({})
       if (!Array.isArray(value.vertexNames)) {
@@ -866,25 +829,12 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
     }
 
     /**
-     * **把一只平面片沿折痕折起来**（2026-10-11 用户现场）。
-     *
-     * 只挡**形状**：顶点 ≥ 3 且是有限三维向量、`vertexNames` 与顶点一一对应且不重名、
-     * `hinge` 恰好两个非空点名、`apex` / `apexAs` 各一个非空点名、`angle` 是一个有限数。
-     *
-     * **几何语义一律留给内核**：折痕两端在不在片上、顶点在不在折痕上、折角在不在 `(0°, 180°]`、
-     * 折完退不退化 —— 全部由 `compileSolidFold` 判并给出可读的拒绝码。在这里抄一遍就是
-     * 本仓最忌讳的"同一件事两个口径"。
+     * 把一只平面片沿折痕折起来：只挡形状：顶点 ≥ 3 且是有限三维向量、`vertexNames` 与顶点一一对应且不重名、`hinge`
+     * 恰好两个非空点名、`apex` / `apexAs` 各一个非空点名、`angle` 是一个有限数。
      */
     case "solid.fold": {
       const out: Record<string, unknown> = withAlias({})
-      /**
-       * **`vertices` 可以省**（Task 13，2026-10-12）：省了就按 `vertexNames` **从文档里找点**。
-       *
-       * 那些点通常是同一份计划里**前面几笔**刚建出来的（例如按定比分点建在边上的 `E`、`F`）——
-       * 坐标本来就该由系统算（`dynamic.create_bound_point`），让模型再抄一遍只会抄错，
-       * 而"**模型手算折前坐标**"正是现场 7 次失败里查实的那一条。
-       * 这条与 Task 10（多面体上按定比分点补点）是**同一个判断**，不是为某一道题新造的机制。
-       */
+      /** `vertices` 可以省：省了就按 `vertexNames` 从文档里找点。 */
       const rawVertices = value.vertices
       if (rawVertices !== undefined && !Array.isArray(rawVertices)) {
         errors.push(fail("invalid_type", `${path}.vertices`, "expected an array of spatial points"))
@@ -929,7 +879,7 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
       const hingeRaw = value.hinge
       if (Array.isArray(hingeRaw) && hingeRaw.length === 2) {
         /**
-         * **数组写法 `["E","F"]` 也收**（2026-10-19 用户现场）：模型把折痕端点写成数组，
+ * 数组写法 `["E","F"]` 也收：模型把折痕端点写成数组，
          * 与 `{from,to}` 语义相同（两个点名、顺序无关）。
          */
         const from = boundedString(hingeRaw[0], `${path}.hinge[0]`, errors)
@@ -964,17 +914,7 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
     }
 
     case "solid.create_polyhedron": {
-      /**
-       * 任意多面体：`vertices` 是一串空间点、`faces` 是**二层整数数组**（顶点下标，0 起）。
-       *
-       * 这里只挡**形状**：点少于 3 个、面少于 1 个、环里不是整数 / 越界 / 重复。
-       * **几何语义**留给内核（见登记表那条注释）—— 那条边界是刻意的，不要往这里搬。
-       *
-       * **1 个面 = 平面多边形**（2026-10-17 用户裁定）：模型现场两轮都拿这个动作去套平面四边形，
-       * 而旧下限是“至少 4 个顶点 / 4 个面”，于是信封当场拒、修复机会用完就整轮停。
-       * 现在 1 个面环按平面多边形收下（编译层物化成 `face3`）；2–3 个面既不是平面多边形、
-       * 也围不出闭合体，**留给编译层报 unsupported_face_count**（形状本身合法，不是信封该拒的畸形）。
-       */
+      /** 任意多面体：`vertices` 是一串空间点、`faces` 是二层整数数组（顶点下标，0 起）。 */
       const out: Record<string, unknown> = withAlias({})
       if (!Array.isArray(value.vertices)) {
         errors.push(fail("invalid_type", `${path}.vertices`, "expected an array of spatial points"))
@@ -993,15 +933,8 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
       out.vertices = vertices
 
       /**
-       * **可选的点名**（2026-10-03 加，方案 C 的配套）。
-       *
-       * 关系是**系统从原话里抽**的，抽出来的 targets 按下标认顶点；而下标要跟题面的点名对上
-       *（`P-ABCD` 里的 P 是哪个顶点）**只有模型知道**。没有这个字段时只能假设
-       * "`vertices` 的顺序 = 题面点名的顺序" —— 那是个**会静默出错的假设**：
-       * 模型若把顶点顺序打乱，抽取出来的"AB ⊥ AD"会指向别的两个点，于是报
-       * `relation_not_satisfied`，而真正的问题是**顺序**不是**几何**。
-       *
-       * 所以让模型把名字显式说出来。字段形状仍可选，但不给时关系只能标“未核验”，不能按下标猜。
+       * 可选的点名：关系是系统从原话里抽的，抽出来的 targets 按下标认顶点；而下标要跟题面的点名对上（`P-ABCD` 里的 P
+       * 是哪个顶点）只有模型知道。
        */
       if (value.vertexNames !== undefined) {
         if (!Array.isArray(value.vertexNames) || value.vertexNames.length !== vertices.length) {
@@ -1095,7 +1028,7 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
        */
       const out: Record<string, unknown> = { ...value }
 
-      // 闭集字段（Fix round 1 / I15）：不校验的话，编译器的兜底分支会把任何取值编成别的东西。
+      // 闭集字段：不校验的话，编译器的兜底分支会把任何取值编成别的东西。
       for (const [field, allowed] of Object.entries(spec.enumValues ?? {})) {
         const provided = out[field]
         if (provided === undefined) continue
@@ -1106,11 +1039,8 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
       }
 
       /**
-       * **每一个**引用字段都要过作用域校验并摊平（Fix round 1 / I12、I16）。
-       *
-       * scoped 引用摊平成动作层读的 `{documentId, entityId}`；`id` / `parameter` 引用是
-       * 字符串（同文档内的 id 或参数名），这里只挡明显畸形（非字符串、超长），
-       * 存在性由编译器的引用解析负责。
+       * 每一个引用字段都要过作用域校验并摊平：scoped 引用摊平成动作层读的 `{documentId, entityId}`；`id` /
+       * `parameter` 引用是字符串（同文档内的 id 或参数名），这里只挡明显畸形（非字符串、超长），存在性由编译器的引用解析负责。
        */
       for (const reference of spec.references ?? []) {
         const provided = out[reference.field]
@@ -1127,10 +1057,8 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
         }
         if (provided === undefined) {
           /**
-           * 缺字段在这里**放行**（Fix round 1 / I17）：审计会按默认策略处理 ——
-           * 有安全默认就回填并写进 assumptions，标着 `ask_user` 的就去问用户
-           *（"这个动点绑在哪个对象上？"）。在传输层提前拒掉，用户看到的只会是一句
-           * `invalid_type`，而登记表里那条 `ask_user` 就成了**永远走不到的死策略**。
+           * 缺字段在这里放行：审计会按默认策略处理 ——有安全默认就回填并写进 assumptions，标着 `ask_user`
+           * 的就去问用户（"这个动点绑在哪个对象上？"）。
            */
           continue
         }

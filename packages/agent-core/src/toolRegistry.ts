@@ -3,27 +3,7 @@ import { DISPATCHABLE_TOOL_IDS } from "./toolDispatch"
 import type { RunPhase } from "./runState"
 import { SKILL_MANIFESTS } from "./skills/manifest"
 
-/**
- * **工具注册表**（Task 2.2 Step 3 的发布面）。
- *
- * 计划原文：`ToolRegistry.forPhase(phase, environment): ReadonlyArray<ToolDescriptor>`
- * **publishes 6–10 phase-specific tools**。
- *
- * ## 为什么"按阶段发布"是安全边界，而不是省 token 的技巧
- *
- * 工具的**可见性**就是模型的能力边界。把 `confirm_commit` 摆在规划阶段，
- * 模型就能在用户还没看过预览时要求提交；把 `set_plan` 摆在观察阶段，
- * 模型就能跳过"先看场景"。所以这份注册表的职责是：
- * **在正确的阶段，只把该阶段能做、且环境允许的工具摆出来**。
- *
- * 四条纪律，逐条有测试：
- * 1. **写入类工具只在编译阶段及之后可见** —— 观察与规划阶段一个都不出。
- * 2. **提交工具只在 `awaiting_confirmation` 可见**，且**必须**由 `environment.confirmed` 打开。
- *    没有用户确认就没有这个工具 —— 计划 Task 0.8 那句 "do not expose `commit` as a model-facing tool"
- *    在这里落成"提交工具需要一次性确认才发布"。
- * 3. **能力被注册表标为不可用的动作不发布**：广告一个注定失败的动作，模型会一直试它。
- * 4. **数量在 6–10 之间**：太少不够用，太多等于把整个菜单摊开（这正是清单要解决的问题）。
- */
+/** 工具注册表：计划原文：`ToolRegistry. */
 
 export type ToolKind = "read" | "write" | "control"
 
@@ -78,7 +58,7 @@ export interface ToolEnvironment {
 }
 
 /**
- * 工具目录。**只声明式**：没有处理函数 —— 真正的执行在宿主侧（Task 2.4 接到编译器）。
+ * 工具目录。只声明式：没有处理函数 —— 真正的执行在宿主侧。
  * 这里决定的是"模型能看到什么"。
  */
 const TOOLS: readonly ToolDescriptor[] = [
@@ -93,14 +73,8 @@ const TOOLS: readonly ToolDescriptor[] = [
   { id: "draft.stage_actions", kind: "control", effect: "stage_actions", description: "追加一笔动作到当前草稿并重新编译", phases: ["compiling"], workspaces: [] },
   { id: "draft.discard", kind: "control", effect: "stage_actions", description: "丢弃当前草稿（用户改了要求或计划有误）", phases: ["compiling", "awaiting_confirmation"], workspaces: [] },
   /**
-   * **验证已暂存的草稿**（Phase 2 / Task 2.2，选项 A）。
-   *
-   * 它是**控制类**而不是只读类：验证的对象是草稿那一侧的候选文档，
-   * 不是模型递进来的一份文档（模型若能自选验证对象，它就能递一份更好的来换 `passed`）。
-   *
-   * **故意还不出现在 `forModelPhase` 里**：多轮循环尚未接上，现在发布它只会让模型
-   * 看得到一个调不动的工具（症状是 `unknown_tool`），而"模型看得到却调不动"
-   * 正是 Phase 1 花了两轮消灭的那类失败。等循环落地，它再进模型面。
+   * 验证已暂存的草稿：它是控制类而不是只读类：验证的对象是草稿那一侧的候选文档，不是模型递进来的一份文档（模型若能自选验证对象，
+   * 它就能递一份更好的来换 `passed`）。
    */
   { id: "draft.verify", kind: "control", effect: "verify_draft", description: "用声明的验收条件验证当前草稿的候选文档，返回逐条结论", phases: ["compiling", "validating"], workspaces: [] },
 

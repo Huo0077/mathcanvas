@@ -1,26 +1,8 @@
 import { DRAFT_ACTION_IDS, type DraftActionIdName } from "../actionIds"
 
 /**
- * **技能清单**（Task 2.2 Step 2）。
- *
- * 计划要求九个初始清单（平面基础、圆锥曲线/切线、函数、动态绑定、空间建模、截面/相交、
- * 工程制图、图像证据、安全恢复），每个清单要写明 **action IDs、limits、一个成功案例、一个拒绝案例**。
- *
- * ## 为什么清单要单独存在，而不是让模型自由发挥
- *
- * 能力注册表说的是"系统能做什么"，清单说的是"**这次运行允许模型用哪一小撮**"。
- * 两者分开的理由是上下文预算与犯错面：一个 20 个动作的菜单会让模型在无关动作上乱试，
- * 而一份清单可以把当前任务真正需要的 2–5 个动作摆到面前，并**附带这个任务的边界**。
- *
- * ## 三条纪律
- *
- * 1. **actionIds 必须真实存在**：类型上限定为 `DraftActionIdName`（来自与动作层双向钉住的规范清单），
- *    所以写错名字编译不过。这挡住了"清单声明了、schema 不认、编译器也没有"的三方漂移。
- * 2. **声明的动作必须可用**：`catalog.test.ts` 会拿能力注册表核对——清单里出现
- *    `unsupported` / `legacy_readonly` / `temporarily_unavailable` 的动作即为缺陷。
- * 3. **只加载签名入包的内容**：清单是**声明式**的（不含可执行代码），`SkillCatalog.load`
- *    只返回经过哈希校验的副本。计划原文是 "only loads packaged, hash-verified declarative content"，
- *    所以"清单里能放什么"本身就是安全边界：这里**只有** id / 标题 / 描述 / 动作名 / 数字上限。
+ * 技能清单：计划要求九个初始清单（平面基础、圆锥曲线/切线、函数、动态绑定、空间建模、截面/相交、工程制图、图像证据、安全恢复），每个清单要写明
+ * action IDs、limits、一个成功案例、一个拒绝案例。
  */
 
 export interface SkillLimits {
@@ -188,8 +170,8 @@ export const CAPABILITY_FOR_ACTION: Record<DraftActionIdName, string> = {
   "solid.create_intersection": "create-primitive",
   "solid.create_segment": "create-primitive",
   /**
-   * **折**（2026-10-11）归哪一类：它**造出一只新面片**（折后的那一只），所以与 `create_face` 同类，
-   * 都是 `create-primitive`。它不改动输入的那只片 —— 动作收的是**折前坐标**，产出的是折后的 `face3`。
+ * 折归哪一类：它造出一只新面片（折后的那一只），所以与 `create_face` 同类，
+ * 都是 `create-primitive`。它不改动输入的那只片 —— 动作收的是折前坐标，产出的是折后的 `face3`。
    */
   "solid.fold": "create-primitive",
   /** **圆台**（S4.3）：参数化动作 + 内核的多边形近似 ⇒ 物化成 `polyhedron3`，与棱柱 / 正四面体同一条能力。 */

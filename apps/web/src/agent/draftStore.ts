@@ -6,29 +6,7 @@ import type { DraftAction, DomainOperation, IdAllocator } from "@draw/scene-grap
 import type { ProofChannel } from "@draw/agent-core"
 
 import { attemptProofForStage, type DraftProofAttempt } from "./automaticProofStage"
-/**
- * **隔离草稿**（Task 0.7 Step 4）。
- *
- * 计划要守的性质：
- * - 候选文档在**内存里**克隆与校验，草稿只保留 draft id + 预览产物；
- * - **任何草稿操作都不更新 `useSceneStore`** —— 谁都不能在草稿阶段改到真文档；
- * - `stage` 必须带**期望草稿版本**：拿旧版本号再暂存会被拒（否则会静默覆盖更新的暂存）；
- * - 预览哈希随内容变化，它是后续 consent 的绑定对象（Task 0.8）。
- *
- * ## `previewHash` 用哪一个哈希（2026-09-21 修正）
- *
- * 原先这里是 `contentFingerprint(候选文档)` —— 那个函数返回的是**规范化 JSON 字符串**，
- * 不是哈希。它被当成哈希用之后有两条后果：契约（`ConsentRecord.previewHash`）与实际不符；
- * 以及确认面板第一版把它渲染出来时**整份候选文档被打在界面上**（见 `ConfirmationPanel.tsx`）。
- * 现在改用 `@draw/agent-core` 的 `canonicalContentHash`（SHA-256，64 位十六进制）。
- *
- * **与 `contentFingerprint` 的分工仍然保留**，两者不是重复实现：
- * - `contentFingerprint` 是 scene-graph 内部的**语义等价**判据（递归剔掉 `revision` / `updatedAt`、
- *   把 `visible: true` 视同缺省），用于 `SourceContext` 的"来源是否过期"与 CAS 比较；
- *   它住在 scene-graph 里是因为 agent-core 依赖 scene-graph，反向导入会成环。
- * - `canonicalContentHash` 是给**对外契约**用的真哈希（排序键 + 剔除视图/时间字段 + SHA-256），
- *   任何要"写进凭据、写进记录、或必须固定长度"的地方都用它。
- */
+/** 隔离草稿。 */
 
 export interface DraftRecord {
   draftId: string
@@ -57,10 +35,8 @@ export interface DraftRecord {
   drawingCertificate?: DrawingCertificateResult
   certificateBinding?: CertificateBinding
   /**
-   * **题面改写（原件 → 我这样读）**（2026-10-10 第二件）。
-   *
-   * 与 `diagramVerification` / `proofAttempt` 同一条纪律：**模型没给改写时这一栏根本不存在**
-   *（不是 `undefined`）。它必须一路走到界面 —— 改写要看得见，否则就是"悄悄改了用户的题面"。
+   * 题面改写（原件 → 我这样读）：与 `diagramVerification` / `proofAttempt`
+   * 同一条纪律：模型没给改写时这一栏根本不存在（不是 `undefined`）。
    */
   promptNormalisation?: import("@draw/agent-core").NormalisationReport
   /**
@@ -72,7 +48,7 @@ export interface DraftRecord {
    */
   proofAttempt?: DraftProofAttempt
   /**
-   * **那次证明是给哪一份图跑的**（Task 18）：草稿 id + 候选内容哈希 + 版本 + claim/条件出处。
+ * 那次证明是给哪一份图跑的：草稿 id + 候选内容哈希 + 版本 + claim/条件出处。
    *
    * 留着它才能在后续 `stage` 里复查"这一栏还配不配写'已验证'"（见 `proofAttemptFor`）。
    */
@@ -128,13 +104,7 @@ export type StageResult =
       /** 动作层/补丁层的原始诊断（一句话一句）。 */
       diagnostics?: { code: string; message: string }[]
       detail?: string
-      /**
-       * **编译器给的一次性修复请求**（Agent DSL 切片 Task 4 的接线）。
-       *
-       * 六层编译在这里被调用，所以"允许改哪几处"（`RepairRequest.allowedChanges`）
-       * 只有这一层拿得到。以前它被压成一句 `detail` 就丢掉了，于是协调器手里
-       * 根本没有可发回模型的请求 —— 编译器的那一份从未被消费。
-       */
+      /** 编译器给的一次性修复请求：六层编译在这里被调用，所以"允许改哪几处"（`RepairRequest. */
       repair?: RepairRequest
       /** 编译器的逐层诊断（层 + 原因码 + 路径），修复提示据此说清卡在哪一层。 */
       planDiagnostics?: PlanDiagnostic[]
@@ -142,19 +112,7 @@ export type StageResult =
       assumptions?: StructuredAssumption[]
     }
 
-/**
- * **草稿为什么过期**（2026-10-11 用户现场）。
- *
- * 原先只能从 `detail` 那句话里猜，而两种过期的处置**完全不同**：
- * - `epoch`：**换了一份文档**（Agent 自己切工作区 / 用户导入 / 打开文件）——
- *   换了"这一世"，`metadata.id` 都不同了；
- * - `generation` / `content`：**同一份文档被改过**（手工编辑、撤销）；
- * - `invalidated`：这份草稿已经被显式丢弃（预检探针 / 用户丢弃）。
- *
- * 上层要靠这个把"**这一轮自己**为了执行计划切了工作区"（可以重建 —— 那份预览从来
- * 没有摆到用户面前过）与"用户动了文档"（必须拒绝）分开。拿 `detail` 的字符串去分辨是脆的：
- * 那句话是给人读的，改一个字判据就失效，而且是**静默**失效。
- */
+/** 草稿为什么过期：原先只能从 `detail` 那句话里猜，而两种过期的处置完全不同。 */
 export type FreshnessKind = "invalidated" | "epoch" | "generation" | "content" | "prompt"
 
 export type FreshnessResult = { ok: true } | { ok: false; reason: "stale_source"; kind: FreshnessKind; detail: string }
@@ -162,31 +120,7 @@ export type FreshnessResult = { ok: true } | { ok: false; reason: "stale_source"
 export interface DraftStore {
   create(base: GeometryDocument, baseHandle?: DocumentHandle): DraftRecord
   /**
-   * 暂存（= 编译）。第四个参数是**用户原话**（Fix round 1 / C3）：参数审计要看用户说了什么
-   *（"任意/恒定/定值"必须保留符号参数、没说全的尺寸从原话里读、"采样不是证明"的披露）。
-   * 可选：工具调用那条路径没有"用户原话"这种东西。
-   *
-   * **返回 `Promise`**（方案 3 接线）：编译这一步可以被交给几何 Worker，
-   * 而 Worker 是异步的。改成 `Promise` 是让两条编译路径共用同一个入口的前提 ——
-   * 实测那一步在真实大文档（约 2800 图元）上要 **73 ms**，而把文档交给另一个线程只要 **1.0 ms**。
-   *
-   * 第六个参数是 **Phase N1 的统一 IR 开关**（`apps/web/src/agent/featureFlags.ts` 的
-   * `agentNextPhaseFlags.obligationIR`）。可选，且**缺省 = 关**（控制器裁决 R6）：
-   * 不传它的调用方拿到的是改动之前那份报告（没有 `obligationIR` 字段）。
-   * 它必须由**应用层**持有并显式传进来 —— 编译层（`agent-core`）是纯函数库，
-   * 不读应用级 flag；而 Worker 那条路读不到主线程的 flag，所以这个布尔随编译入参
-   * 一起过边界（`workerContracts.ts` 的 `obligationIR` 字段）。
-   *
-   * 第七个参数是 **Phase N2 的见证搜索开关**（`agentNextPhaseFlags.witnessSearch`；
-   * 控制器裁决 R11 / R37）。同一条口径：可选、**缺省 = 关**、只在显式 `true` 时让编译期
-   * 在"模型坐标没通过题设核验"时自己搜一组坐标把草稿救回来。它同样要**过 Worker 那条边界**，
-   * 而且多做一件事：救回会替换被物化的坐标与点名，所以那一遍的再核验（下面）必须对着
-   * `StagedCompileResult.materialisedActions` 而不是调用方给的原始动作。
-   *
-   * 第八个参数是 **Phase N5 的形式证明开关**（`agentNextPhaseFlags.proofExport`；2026-10-10 接上）。
-   * 前七个参数都只影响"图怎么画、核验怎么写"，**这一个不同**：它会让产品路径去**起一个外部进程**
-   *（桌面壳里的 Lean）。所以它的口径更严：**缺省关**，关着时**连通道都不构造**、草稿里
-   * **不写任何字段**（"默认路径逐字不变"），开着而跑不了时**如实记一条**、**绝不阻塞作图**。
+   * 暂存（= 编译）。第四个参数是用户原话：参数审计要看用户说了什么（"任意/恒定/定值"必须保留符号参数、没说全的尺寸从原话里读、"采样不是证明"的披露）。可选：工具调用那条路径没有"用户原话"这种东西。
    */
   stage(
     draftId: string,
@@ -198,11 +132,8 @@ export interface DraftStore {
     witnessSearch?: boolean,
     proofExport?: boolean,
     /**
-     * **模型给的题面改写**（2026-10-10 第二件）：只换说法、不许改条件。
-     *
-     * 为什么要走到这一层：草稿层**会自己重算一遍题设核验**（Worker 那条路只回带候选文档与操作），
-     * 而编译器那边已经在用它了。两处必须读**同一份题面** —— 否则编译器说"读懂了"、草稿层说
-     * "没读懂"，两句话打架，门禁反而不放行（与上面 `relations` 那条注释同源）。
+     * 模型给的题面改写：只换说法、不许改条件：为什么要走到这一层：草稿层会自己重算一遍题设核验（Worker 那条路只回带候选文档与操作），
+     * 而编译器那边已经在用它了。
      */
     normalisations?: PromptNormalisations,
     options?: {
@@ -405,15 +336,7 @@ export interface CompileInput {
   document: GeometryDocument
   conversationId: string
   capabilityRevision: string
-  /**
-   * 用户这一轮的原话。**必须往编译管线里传**（Fix round 1 / C3）：符号参数判定、
-   * "从原话读尺寸"、以及"采样 ≠ 证明"的披露都看它。
-   *
-   * 这一项曾经在 `geometryCompileStrategy.compileInProcess` 里漏掉 —— 于是"走不用 Worker 的
-   * 那条就地兜底路"与"默认路"对同一份计划给出不同结果（用例抓出来的：用户原话里带着
-   * 符号参数的计划，兜底路上编出了澄清问题而不是照原话编）。两条"就地算"的实现合并成
-   * 下面这一个函数，就是为了让这种分叉不可能再发生。
-   */
+  /** 用户这一轮的原话。必须往编译管线里传：符号参数判定、"从原话读尺寸"、以及"采样 ≠ 证明"的披露都看它。 */
   userMessage?: string
   /**
    * 草稿自己的分配器（跨 `stage` 幂等：同一个 alias 永远同一个 id）。
@@ -490,14 +413,8 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
   const stageLeases = new Map<string, object>()
 
   /**
-   * **证明那一栏在每一次读预览时重新判一次过期**（Task 18）。
-   *
-   * 为什么不是"设置时判一次就完"：`proofAttempt` 会**留在草稿记录上**，而草稿的候选内容
-   * 在后续 `stage` 里还会变（改题、补一笔、换一句题面）。那时的候选已经不是证明跑的那一份了，
-   * 可是那一栏还写着"已验证" —— 这次复查就是不让这句话留在新图上。
-   *
-   * 判据与库里那层同一个（`proofAttemptStaleness`）：**看内容哈希，不看版本号**，
-   * 而且过期时**只改结局与理由**，不改产物本身（谁证的、正文来源都留着，便于排查）。
+   * 证明那一栏在每一次读预览时重新判一次过期：为什么不是"设置时判一次就完"：`proofAttempt` 会留在草稿记录上，而草稿的候选内容在后续
+   * `stage` 里还会变（改题、补一笔、换一句题面）。
    */
   const proofAttemptFor = (record: DraftRecord): DraftProofAttempt | undefined => {
     if (record.proofAttempt === undefined) return undefined
@@ -542,13 +459,9 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       const draftId = `draft_${draftCounter}`
       const candidate = cloneDocument(base)
       /**
-       * 分配器**必须知道基础文档里已有哪些 id**（2026-09-21 修）。
-       *
-       * 以前这里是无参的 `createIdAllocator()`：计数器从 1 开始数，于是在一个已经有
-       * 手工建的 `solid-1` 的画布上，Agent 新建的第一个立体又被发成 `solid-1` →
-       * `duplicate object id` → 整轮 `compile_failed`（账本 `run-6-mubf109e`）。
-       * 候选里的对象要么来自基础文档（这里传进去），要么由这个分配器自己发号 —— 两者合起来
-       * 就是"候选文档的 id 全集"，所以播种一次就够。
+       * 分配器必须知道基础文档里已有哪些 id：以前这里是无参的 `createIdAllocator`：计数器从 1 开始数，于是在一个已经有手工建的
+       * `solid-1` 的画布上，Agent 新建的第一个立体又被发成 `solid-1` →`duplicate object id` → 整轮
+       * `compile_failed`（账本 `run-6-mubf109e`）。
        */
       const record: DraftRecord = { draftId, draftVersion: 1, candidate, operations: [], compiledOperations: [], completionAssumptions: [], allocator: allocatorFactory(base.primitives.map((primitive) => primitive.id)), baseHandle }
       drafts.set(draftId, record)
@@ -580,16 +493,8 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       }
 
       /**
-       * **编译走六层管线**（Agent DSL 切片 Task 4）。
-       *
-       * 以前这里是 `compileActions(working, actions)`：动作编译器逐笔对着**同一份**
-       * 工作文档编，所以同一批里"先建棱柱、再在中点建点、最后作截面"这种计划
-       * 在第二步就会报 `host_not_found`（它看不到同一批里前面的动作）。
-       * `compilePlan` 逐笔推进工作文档，并在编译前补全缺省字段（补出来的默认值
-       * 以**假设**的形式回带，见 `completionAssumptions`）。
-       *
-       * 分配器用的是**这份草稿自己的**那一只：跨 `stage` 幂等（同一个 alias 永远同一个 id），
-       * 这正是"重试同一笔不产生两个对象"的依据。
+       * 编译走六层管线：以前这里是 `compileActions(working, actions)`：动作编译器逐笔对着同一份工作文档编，
+       * 所以同一批里"先建棱柱、再在中点建点、最后作截面"这种计划在第二步就会报 `host_not_found`（它看不到同一批里前面的动作）。
        */
       const plan: StagedPlanEnvelope = {
         schemaVersion: PLAN_SCHEMA_VERSION,
@@ -628,17 +533,12 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
         // 编译失败时草稿保持原样 —— 不留"半成品"。
         const diagnostics = compiled.diagnostics
           .filter((entry) => entry.severity === "error")
-          // **层 + 路径 + 原因**：`stage` 以前在这里被丢掉，"卡在哪一层"就查不到了（Fix round 1 / M22）。
+          // 层 + 路径 + 原因：`stage` 以前在这里被丢掉，"卡在哪一层"就查不到了。
           .map((entry) => ({ code: entry.code, message: `${entry.stage}: ${entry.path}: ${entry.detail}` }))
         const questions = compiled.questions.map((question) => question.text)
         /**
-         * **编译器的那一份原样带出去**（Agent DSL 切片 Task 4 的接线）：
-         * 修复请求（`reason`/`errors`/`allowedChanges`/`attempt`）、逐层诊断，
-         * 以及失败前已经补出来的假设。合不合并、要不要再问模型由**协调器**决定
-         * （它掌握"整次运行只修一次"与预算），这一层只如实转交。
-         *
-         * 注意 `compiled.repair` 在有澄清问题时**一定是 `undefined`**（`planCompiler` 的判据）：
-         * 用户能回答的问题不变成"让模型重发一遍"（规格 §7）。下面的对象展开因此天然为空。
+         * 编译器的那一份原样带出去：修复请求（`reason`/`errors`/`allowedChanges`/`attempt`）、逐层诊断，
+         * 以及失败前已经补出来的假设。合不合并、要不要再问模型由协调器决定（它掌握"整次运行只修一次"与预算），这一层只如实转交。
          */
         const compilerFields = {
           ...(compiled.repair === undefined ? {} : { repair: compiled.repair }),
@@ -664,11 +564,8 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       // 被报告成"未核验"甚至"失败"（编译器说 passed、草稿层说 failed，两句话打架）。
       // 缺省时 `materialisedActions` 不存在，用的一直是调用方给的那份（与改动之前逐字相同）。
       /**
-       * **题面改写在这里对"重算用的题面"生效**（2026-10-10 第二件）。
-       *
-       * 编译器那边已经用了同一份改写；这一层**必须读同一份题面** —— 否则编译器说"读懂了"、
-       * 草稿层说"没读懂"，两句话打架，门禁反而不放行（与 `stage` 签名上那段注释同源）。
-       * 没有改写、或全被拒 ⇒ `effectivePrompt` 就是原文，行为与改动之前逐字相同。
+       * 题面改写在这里对"重算用的题面"生效：编译器那边已经用了同一份改写；这一层必须读同一份题面 —— 否则编译器说"读懂了"、草稿层说"没读懂"，
+       * 两句话打架，门禁反而不放行（与 `stage` 签名上那段注释同源）。
        */
       const basePromptForNorm = effectiveUserMessage === undefined ? undefined : normalizeGeometryPrompt(effectiveUserMessage)
       const unreadClauses = basePromptForNorm === undefined
@@ -688,16 +585,13 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       if (normalisation !== null && (normalisation.accepted.length > 0 || normalisation.rejected.length > 0)) record.promptNormalisation = normalisation
 
       /**
-       * **没有折后点名的折也在题设账上**（A3，2026-10-26）。
-       *
-       * `沿对角线 AC 把 △ABC 折起` 没有给折后点名，`readFoldTransformations` 因此返回空 ——
-       * 但折片、折痕与折角都是确定性的。不把这一族纳入核验，"折了却没核验"就会从后门通过
-       * （评测入口第一条用例当场抓到的就是 `draftDocument` 有、`diagramVerification` 没有）。
+       * 没有折后点名的折也在题设账上：`沿对角线 AC 把 △ABC 折起` 没有给折后点名，`readFoldTransformations`
+       * 因此返回空 ——但折片、折痕与折角都是确定性的。
        */
       const parserPrompt = effectivePrompt === undefined ? undefined : normalizeGeometryPrompt(effectivePrompt)
       const namedFoldDeclared = parserPrompt !== undefined && readNamedFold(parserPrompt).status === "ok"
       /**
-       * **明确给出的球 / 棱柱及实体尺寸条件也必须在草稿层重算一遍**（2026-11-01）。
+ * 明确给出的球 / 棱柱及实体尺寸条件也必须在草稿层重算一遍。
        * 编译期已经用同一个 `verifyDiagramObligations` 判过；这里不能因为“球 / 棱柱 / 模板不在
        * `planHasVerifiableFigure` 白名单里”就让预览丢报告 —— 那正是编译器说 passed、面板什么都没有的分叉。
        */
@@ -889,25 +783,13 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       record.operations = [...record.operations, ...actions]
       record.compiledOperations = [...record.compiledOperations, ...preClearOperations, ...compiled.operations]
       /**
-       * **假设要按 `id` 去重**（Fix round 1）：重复暂存同一份计划（重试 / 用户重发）会在
+ * 假设要按 `id` 去重：重复暂存同一份计划（重试 / 用户重发）会在
        * 列表里堆出多条一模一样的"我替你定了…"，而用户看到的是一列假设，重复条目只会让他
        * 以为系统定了两次。同一条假设（同 `id`）后写的那份覆盖前一份。
        */
-      /**
-       * **形式证明那一次尝试**（V2 GREEN 缺口③ 的产品调用点，2026-10-10 接上）：
-       * 跑完作图、题设也核验过了之后，如果开关开着，就顺手问一次"这道题的目标能不能形式证明"。
-       *
-       * 三条口径与上层一致：**旗关着时 `attemptProofForStage` 返回 `null`**（这里就一个字段都不写）；
-       * **它不抛、也不改图**（最坏情况只是"没有证明"）；**结果随预览回带**（用户看得到"证了没有、
-       * 是谁给的正文、系统替他选了哪两条相交线"）。
-       */
+      /** 形式证明那一次尝试：跑完作图、题设也核验过了之后，如果开关开着，就顺手问一次"这道题的目标能不能形式证明"。 */
       if (proofExport === true && parsed !== null) {
-        /**
-         * **发起之前先捕获"这次证明是给哪一份图的"**（Task 18），跑完之后**复查实时句柄**。
-         *
-         * 这段时间用户照样能改题、改图、撤销、切工作区、导入别的文档 —— 结果回来时如果
-         * 台上已经不是它当初跑的那一份，就标 `stale`，**不许**把"已验证"贴到新图上。
-         */
+        /** 发起之前先捕获"这次证明是给哪一份图的"，跑完之后复查实时句柄。 */
         const attemptIdentity = { draftId: record.draftId, documentHash: canonicalContentHash(record.candidate), revision: record.candidate.revision }
         const claimId = `draft-goal:${record.draftId}:${record.rawPromptHash}`
         const attempt = await attemptProofForStage({

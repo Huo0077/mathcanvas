@@ -216,10 +216,8 @@ function resolveOccurrences<T>(
     const { token, end } = scanNumericToken(prompt, at)
     if (token.length === 0) {
       /**
-       * **写了字段名却没有值不是“未提供”**（2026-11-01 泛化验收）。
-       *
-       * `画一个斜棱柱，高` 如果当成 absent，默认值就会接手 —— 用户明明已经开始指定高度，
-       * 系统却画了一只高 3 的棱柱。这里必须落成 invalid，由规划器澄清。
+       * 写了字段名却没有值不是“未提供”：`画一个斜棱柱，高` 如果当成 absent，默认值就会接手 —— 用户明明已经开始指定高度，系统却画了一只高
+       * 3 的棱柱。
        */
       return INVALID<T>("后面没有数值。", occurrence.sourceText)
     }

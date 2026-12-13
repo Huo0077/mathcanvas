@@ -3,17 +3,7 @@ import { rotatePointAboutHinge, type Vector3 } from "@draw/geometry-kernel"
 import type { PlanEnvelope } from "../contracts"
 
 /**
- * **翻折计划的两种结构清洗**（2026-10-19，用户翻折题）。
- *
- * 模型有时把“折起来的三角形”同时写成一张平面片和一笔 fold，E/F 只是折片自己的顶点，
- * 没有 bound point。剪角需要 E/F“在宿主边上”，折角反求也需要折前文档里有 E/F。
- *
- * 这里做两件纯结构变换：
- * 1. 删掉点名集合与折片完全相同的冗余 `solid.create_face`；
- * 2. 从折片的 A/E/F 坐标反推 E/F 在 A 的两条邻边上的参数，物化成
- *    `dynamic.create_bound_point`，并去掉 fold 里过期的 `vertices`。
- *
- * **不替换坐标、不猜折角**：坐标仍由见证搜索给，折角仍由反求/核验给。
+ * 翻折计划的两种结构清洗：模型有时把“折起来的三角形”同时写成一张平面片和一笔 fold，E/F 只是折片自己的顶点，没有 bound point。
  */
 
 type Plan = Extract<PlanEnvelope, { kind: "plan" }>

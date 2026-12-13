@@ -82,12 +82,9 @@ function heightSpecFromSpec(spec: SolidShapeSpec): WitnessHeightSpec {
     return { kind: "lateral-edge", edge: [apex, other], length: relation.value }
   }
   /**
-   * **二面角**（Task 13，2026-10-12）：题面给了二面角 ⇒ 高由它**求**，不是一个自由量。
-   *
-   * 这里原先只认"定长侧棱"，别的一律落到 `free` —— 于是**内核自己**那一支
-   * `deriveApexHeight` 的 `dihedral` 分支（连它的单测都在）在整条产品路径上**够不着**：
-   * 编排层就算把二面角翻成了 `dihedral` 关系，这里也读不出来，高照样自由取。
-   * 实测症状：题面写 45° 与写 60°，候选量出来**都是 45.000**（高是那条自由标量给的）。
+   * 二面角：题面给了二面角 ⇒ 高由它求，不是一个自由量：这里原先只认"定长侧棱"，别的一律落到 `free` ——
+   * 于是内核自己那一支`deriveApexHeight` 的 `dihedral`
+   * 分支（连它的单测都在）在整条产品路径上够不着：编排层就算把二面角翻成了 `dihedral` 关系，这里也读不出来，高照样自由取。
    */
   for (const relation of spec.relations) {
     if (relation.kind !== "dihedral") continue
@@ -149,9 +146,9 @@ export function constructShapeFromSpec(spec: SolidShapeSpec, choices: readonly S
   const heightScalar = spec.freeScalars.find((scalar) => scalar.kind === "height")
   const heightValue = heightScalar === undefined ? null : (chosen.get(heightScalar.id) ?? null)
   /**
-   * **平面图形**（乙案 Task 3A）：这一族的坐标不在"底面 + 顶点 / 拉伸"那套词汇里，
+ * 平面图形：这一族的坐标不在"底面 + 顶点 / 拉伸"那套词汇里，
    * 所以按 `family` 分派到自己的构造器。此前它落到下面那条棱锥支，
-   * 被 `missing-apex` 拒掉（Task 3 第一步的探针读数，逐字如此）。
+ * 被 `missing-apex` 拒掉。
    */
   if (spec.family === "planar-figure") {
     return constructWitnessShape({ shape: "planar-figure", base: [...spec.base], relations })
@@ -198,11 +195,8 @@ export function constructShapeFromSpec(spec: SolidShapeSpec, choices: readonly S
     })
     if (constructed.status !== "candidate" || tilt === undefined) return constructed
     /**
-     * **代表斜向必须让用户看见**（与"系统自选"同一条纪律）：题面只说了"斜"，
-     * 斜多少是系统定的 —— 写进 `freeValues`（那一列就是"系统替你定了什么"），不藏在代码里。
-     *
-     * **题面明说的倾角不算系统自选**（Task 13 边界，2026-10-14）：`lateralTiltSource === "stated"`
-     * 时这一行**不写** —— 否则会把题面写明的条件谎报成"系统替你定的值"。
+     * 代表斜向必须让用户看见（与"系统自选"同一条纪律）：题面只说了"斜"，斜多少是系统定的 —— 写进
+     * `freeValues`（那一列就是"系统替你定了什么"），不藏在代码里。
      */
     if (spec.lateralTiltSource === "stated") return constructed
     return {
@@ -330,15 +324,7 @@ export function constructPyramidWitness(request: PyramidConstructRequest): Witne
 
   const apexPoint: Vector3 = { x: footPoint.x, y: footPoint.y, z: footPoint.z + heightValue }
 
-  /**
-   * 用户可见文案必须**如实**说明高是怎么来的（复核 round 1 Important 1 + round 2 Minor D）。
-   *
-   * 三路各说各的：
-   * - `free`：系统自选示例值；
-   * - `fixed`：**题面直接给定**（没有任何求解 —— 早先它被归进"由题面条件解析求出"，不实）；
-   * - `dihedral`：**有界求根**，不是解析闭式（早先这里一律写"解析求出"，把数值求根说成解析求解）。
-   * - `lateral-edge`：解析闭式 `h = √(L² − d²)`。
-   */
+  /** 用户可见文案必须如实说明高是怎么来的。 */
   const heightOrigin = heightAssumed
     ? "（系统自选示例值）"
     : heightDerived === "dihedral"

@@ -3,18 +3,8 @@ import { ToolTracePanel } from "./ToolTracePanel"
 import { TranscriptText } from "./TranscriptText"
 
 /**
- * **运行状态卡**（Task 2.5 Step 3/4）。
- *
- * 计划要求："Loading has explicit progress; errors include a retry/revise action and field/fact links;
- * **no status relies only on color**."
- *
- * 三条都落在这里，各有用例：
- * 1. **进度要说得出来**：不是转圈，而是"正在做什么 + 走到哪一步"（轨迹逐条列出）。
- * 2. **失败要可执行**：给出原因、字段路径（如果有），以及"重试 / 改一改"的动作。
- * 3. **状态不能只靠颜色**：每条状态都带**文字**（`成功` / `注意` / `失败`），
- *    颜色只是附加信息。色觉障碍用户、以及在灰度打印/截图里，颜色是靠不住的。
- *
- * 这块组件**只读**：它不发请求、不改 store —— 动作全部通过回调交给上层。
+ * 运行状态卡：计划要求："Loading has explicit progress; errors include a retry/revise
+ * action and field/fact links;no status relies only on color.
  */
 
 export interface RunStatusProps {

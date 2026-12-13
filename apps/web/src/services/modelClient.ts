@@ -1,19 +1,4 @@
-/**
- * **模型客户端**（Task 1.5，前端那一半）。
- *
- * 计划原文：`ModelClient.start/stream/cancel` returns **normalized events** and maps network
- * failures to the **error contract**。
- *
- * ## 三条纪律
- *
- * 1. **密钥永远不到前端来**。这个模块**只发**一次"用哪个 profile 跑"，从不接触密钥 ——
- *    真正的请求由 Rust 侧的代理发出（密钥在那里从凭据库借出）。
- *    这一条在类型上就成立：这个文件里没有任何能装密钥的参数。
- * 2. **网络失败映射到错误契约**，而不是抛一个裸 `Error`。调用方（协调器）要按
- *    `retryable` 决定重试与否 —— 那是 `modelEvents.ts` 里唯一的判据。
- * 3. **取消之后不再产出事件**（计划 Step 5 的安全性质）。用 `stopAfterCancel` 过滤，
- *    与 Rust 侧同一套语义。
- */
+/** 模型客户端：计划原文：`ModelClient. */
 
 import type { ModelEvent } from "@draw/agent-core"
 
@@ -41,13 +26,8 @@ export interface ModelRunRequest {
   /** Optional provider tool_choice override (e.g. "required" when nudging native tool mode). */
   toolChoice?: "auto" | "required"
   /**
-   * **要哪一种输出形状**（T3，2026-10-24）。
-   *
-   * 三种能力**不合并**：`json_text` 只靠提示词，`json_mode` 要求服务端"必须是一个 JSON 对象"，
-   * `json_schema` 要求服务端按给定 schema 校验。调用方只有拿到**已验证**的证据才配得上后者，
-   * 而"能回一个 JSON"这条旧证据**不足以**升级成 schema 能力。
-   *
-   * 缺省 = `json_text`（与接线之前逐字相同）。
+   * 要哪一种输出形状：三种能力不合并：`json_text` 只靠提示词，`json_mode` 要求服务端"必须是一个 JSON 对象"，
+   * `json_schema` 要求服务端按给定 schema 校验。
    */
   outputMode?: "json_text" | "json_mode" | "json_schema"
   /**
@@ -168,11 +148,8 @@ export async function cancelModelRun(runId: string, invoke: (command: string, ar
 }
 
 /**
- * **回环代理的地址与令牌从哪里来**。
- *
- * 计划 Step 3："pass it over trusted IPC, and never put it in a URL or persistent storage."
- * 所以这两样都只能**现取**，而且**不缓存** —— 缓存会把"这个会话的令牌"变成
- * 一份躺在内存里的长期凭据，而它本该随会话结束而失效。
+ * 回环代理的地址与令牌从哪里来：计划 Step 3："pass it over trusted IPC, and never put it in
+ * a URL or persistent storage.
  */
 export interface ProxySession {
   baseUrl: string

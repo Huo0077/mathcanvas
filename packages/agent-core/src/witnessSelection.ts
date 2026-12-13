@@ -6,45 +6,7 @@ import { DEFAULT_DYNAMIC_POINT_PARAMETER, DEFAULT_PRISM_HEIGHT, DEFAULT_PRISM_SP
 import type { Relation } from "./relations"
 import type { PolyhedronWitness } from "./solver/solverContracts"
 
-/**
- * **欠定题目的特值选择：不需要编译器的那几个族**（Agent DSL 切片 Task 3；规格 §6.3；
- * N2 子任务 2b 的复核裁决 R29-B）。
- *
- * ```text
- * 欠定选择优先级：满足显式约束、保持非退化、避免特殊对称、使用小整数、最小化复杂度。
- * 若任务要求普遍证明或动态保持关系，必须保留符号参数；仅画示意图可选合条件的一例。
- * ```
- *
- * ## 这个文件唯一真正难的地方：什么时候**不许**选特值
- *
- * "欠定就取个默认值"听起来无害，但它会**悄悄改掉题目的性质**：
- * "求证 θ 任意时 9/OA² + 4/OB² 恒为 1" 一旦把 θ 特值成 0.4，那份计划就不再证明任何东西 ——
- * 它变成了"我试了一个角度，结果是 1"。规格因此把符号保留写成**硬要求**，而这里的实现顺序
- * 也照它来：先看题目是不是在说"任意/恒定/定值"，是就返回符号结果，
- * **根本不进入候选特值的挑选**。
- *
- * ## 判据来自内核，不是这里自己发明
- *
- * "非退化"的判据必须与真正算几何的那份实现同源，否则会出现"这里认为成立、
- * 内核认为退化"的分叉。所以：
- * - 三角形 → `triangleCenter2("circumcenter", …)`（共线时内核报 `degenerate`）；
- * - 棱柱 → `validatePrismInput`（重合顶点、零面积、不共面、自交、零体积）。
- *
- * 于是这一层没有第二套几何判据，只有"挑哪个候选"这件事。
- *
- * ## 为什么它是一个**叶子模块**（R29-B：断模块环）
- *
- * 这几族的选择只依赖常量表与内核的纯函数，**与编译器无关**；而 `polyhedron` 族要走
- * "候选坐标 → 既有编译路径物化 → 统一核验器"那条链，所以它留在
- * `underdetermined.ts` 的 facade 里。分开不是为了好看，而是因为 `parameterAudit.ts`
- * 要用选择器、`planCompiler.ts` 又要用 `parameterAudit` —— 只要 audit 能顺着选择器走到
- * `planCompiler`，模块图就成环（详见 `underdetermined.ts` 的文件头）。
- *
- * 分开之后，本模块**不 import 任何能到达 `planCompiler` 的东西**（只有纯类型 / 纯函数：
- * `contracts` 的类型、`invariantRequest`、`localPlanDefaults`、`relations` 的类型、
- * `solver/solverContracts` 的类型、以及内核），并且"调用方不会请求 polyhedron"这件事
- * **由类型保证**：`selectWitnessWithoutSearch` 只收 `Exclude<WitnessKind, "polyhedron">`。
- */
+/** 欠定题目的特值选择：不需要编译器的那几个族。 */
 
 export type WitnessKind = "triangle" | "slope" | "prism" | "moving_point" | "polyhedron"
 
@@ -341,7 +303,7 @@ export function selectWitnessWithoutSearch(request: WitnessRequestWithoutSearch)
     assumption: {
       id: "witness:moving_point",
       /**
-       * 文案按**实际取值**写（Fix round 1 / M2）：写死 0.4 时，`constraints.parameter` 给了别的值
+ * 文案按实际取值写：写死 0.4 时，`constraints.parameter` 给了别的值
        * 会让假设列表里的话与文档里的数字对不上。
        */
       text: request.constraints?.parameter === undefined
