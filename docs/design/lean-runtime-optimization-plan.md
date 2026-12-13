@@ -67,3 +67,28 @@
 | 闲置时 GPU 无限动画 / 2D 晃鼠标重渲染 | 无限脉冲动画 + 120Hz `App` & `GraphicsView` 全树重渲染 | 0 常驻无限动画 + 非创建态 0 重渲染 | 彻底根治闲置与悬停发热 |
 | 不用 AI 时的后台线程与端口 | 主包载入 3.95 MB AI 源码；开机多建 1 套 Tokio 多线程池并监听回环端口；Worker 永不销毁 | 零 AI 代码载入、零多余 Tokio 线程、零开机代理端口；Worker 空闲 180s 自动回收 | 按需唤醒、用完即释放 |
 | 自动化测试回归验证 | Vitest 577 文件 / Rust 327 passed | Vitest **580 / 580 文件（6,195 passed）** / Rust **327 passed** / `typecheck` 0 errors | **零回归**（新增 4 项生命周期回归单测） |
+
+---
+
+## 五、第二阶段：核心巨型文件模块化重构与防“屎山”守卫（R0–R5，2026-12-13 完成）
+
+### 重构执行台账
+
+| 阶段 | 重构目标与产出 | 前置备份标签 | 提交 Hash | 核心变化 |
+|---|---|---|---|---|
+| **R0** | 清零全仓 12 个文件遗留的 18 条 ESLint `no-unused-vars` 警告 | `backup/before-refactor-r0` | `ce17042a` | `npm run lint` 0 errors / **0 warnings** |
+| **R1** | 拆分 `FinanceRightInspector.tsx`（2,344 行）为 `inspectors/` 下 7 个子模块，同时消除“切换图表却同步重算 10 套金融模型”的性能浪费 | `backup/before-refactor-r1` | `2730d917` | 2,344 行 → **282 行**（**-88.0%**） |
+| **R2** | 从 `CalculusWorkbench.tsx`（3,178 行）抽离 `CalculusExtrema1DPanels.tsx`、`CalculusPhase2Panels.tsx`、`calculusFormatters.ts` | `backup/before-refactor-r2` | `8c821805` / `6241b96c` | 3,178 行 → **2,243 行**（**-29.4%**，3 个子模块独立可维护） |
+| **R3** | 彻底拆解全仓最大单文件 `dsActionTools.ts`（7,365 行，单函数 4,604 行）为 `dsAction/` 下 14 个无环职责模块（Schema / 方程解析 / 提示词物化 / 脚手架 / 实体解析 / 7 组动作处理器 / 会话上下文） | `backup/before-refactor-r3` | `1a39609a` | 7,365 行 → **675 行**（**-90.8%**），并修复 `geometryWorkerHost.obligationIR.test.ts` 冷加载超时抖动 |
+| **R4** | 拆解 `packages/agent-core` 两大核心引擎：`diagramObligations.ts`（3,756 行）→ `obligations/` 7 模块；`diagramVerification.ts`（3,362 行）→ `verification/` 7 模块；在 `eslint.config.mjs` 加入 `max-lines: 850` 防屎山守卫 | `backup/before-refactor-r4` | `c592050c` | `diagramObligations` **-89.8%**（→ 384 行）；`diagramVerification` **-80.3%**（→ 664 行）；所有新拆模块原生通过 850 行红线 |
+| **R5** | 全仓顺序回归验收与台账归档 | `backup/before-refactor-r5` | `refactor-complete-v6.2.0` | 全 6 项门禁 100% 绿灯 |
+
+### 最终全仓门禁验收结果（R5）
+
+- `npm run lint`：**0 errors, 0 warnings**（含 `max-lines: 850` 守卫规则，存量历史大文件单独列清“只减不增”清单）
+- `npm run typecheck`：**0 errors**（全 6 workspaces + `e2e` + `scripts`）
+- `npm run build --workspace @draw/web`：入口 JS **862.23 KiB**、入口 CSS **159.62 KiB**、仅预加载 `vendor-react`、5 项重符号全部为 **0**
+- `npm test`：**580 / 580 文件，6,195 passed / 0 failed**（1 todo）
+- `npm run test:docs`：**8 / 8 文件，22 passed / 0 failed**（含无 BOM 与 UTF-8 完整性检查）
+- `npm run test:rust`：**17 测试套件，327 passed / 0 failed**（4 ignored）
+
