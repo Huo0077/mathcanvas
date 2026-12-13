@@ -112,4 +112,17 @@
 - 所有重构目录（`dsAction/`、`obligations/`、`verification/`、`finance/inspectors/`）循环依赖数：**0**
 - 回归验证：`npm run lint`（0/0）、`npm run typecheck`（0）、17 份关联回归测试（268/268 passed，含 `App.test.tsx` 116 项与 `scripts/docs-consistency` 8/8）全部通过。
 
+---
+
+## 七、第三阶段：剩余巨型文件清零、导出懒加载与全仓注释治理（O1–O5，2026-12-13 完成）
+
+| 阶段 | 执行内容 | 前置备份标签 | 提交 Hash | 实测成果 |
+|---|---|---|---|---|
+| **O1** | SVG / CSV / HTML 导出序列化器改为点击导出时按需 `import()`；抽离 `apps/web/src/services/unexportableTypes.ts` 消除 `htmlExporter` 对 `@draw/agent-core` 的传递依赖；清理 `main.tsx` 过期注释 | `backup/before-opt-o1` | `bc55b125` | 入口 JS 再降至 **805.26 KiB（gzip 244.17 kB，较基线 -77.7% / -78.2%）** |
+| **O2** | 拆解 `packages/agent-core/src/planCompiler.ts`（4,131 行）为 `compiler/` 下 7 个无环职责模块并移出 ESLint 豁免清单 | `backup/before-opt-o2` | `b52b5f62` | 4,131 行 → **210 行（-94.9%）**，36 份 `planCompiler` 测试套件（203/203）全绿 |
+| **O3** | 拆解 `packages/geometry-kernel/src/witness/constructors.ts`（3,486 行）为 `witness/` 下 5 个模块并移出 ESLint 豁免清单 | `backup/before-opt-o3` | `37b4cfe6` | 3,486 行 → **578 行（-83.4%）**，65 份内核套件（904/904）全绿；**全仓 >3,000 行巨型文件清零（6 → 0）** |
+| **O4** | 全仓注释治理（基于 TypeScript AST 100% 语义等价证明）：精炼 287 个源码文件中长篇 AI 开发日记式注释、清零全部过期 `file.ts:line` 硬编码行号引用、修复重复/粘连 JSDoc 注释、删除已空置的 `PaperTexture.tsx` | `backup/before-opt-o4` | `0bbf1ec1` | 注释行数 **33,140（18.6%）→ 22,413（13.3%）**（净减 **10,727 行**）；过期行号引用 **21 → 0**；日记式注释行 **1,202 → 65（-94.6%）**；重复/粘连注释 **7 → 0** |
+| **O5** | 全仓 6 项门禁终极顺序验收 | `backup/before-opt-o5` | `polish-complete-v6.2.0` | `lint` 0/0、`typecheck` 0、`vite build` 0 警告（805.26 KiB）、Vitest **580/580（6,195 passed）**、`test:docs` **8/8（22 passed）**、Rust **327/327** 全部绿灯 |
+
+
 
