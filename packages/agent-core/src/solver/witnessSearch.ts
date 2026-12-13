@@ -9,7 +9,7 @@ import type { DraftAction } from "@draw/scene-graph"
 import type { DiagramObligationSet } from "../diagramObligations"
 import { verifyDiagramObligations, type DiagramVerificationReport } from "../diagramVerification"
 import { toLegacyObligationSet, type ObligationIR } from "../obligationIR"
-import { compilePlan } from "../planCompiler"
+import { compileOnce } from "../compiler/compileOnce"
 import { verifyRelations, type RelationLookup } from "../relations"
 import {
   WITNESS_SEARCH_CODES,
@@ -1034,7 +1034,7 @@ function judgeCandidate(plan: CandidatePlan, legacy: DiagramObligationSet): Cand
     witness.faces,
     witness.auxiliaryPoints ?? []
   )
-  const compiled = compilePlan(envelope, { document: createEmptyDocument("geometry3d"), conversationId: "witness-search" })
+  const compiled = compileOnce(envelope, { document: createEmptyDocument("geometry3d"), conversationId: "witness-search" }).result
   if (compiled.draftDocument === null) {
     const detail = compiled.diagnostics.map((entry) => `${entry.code}@${entry.path}: ${entry.detail}`).join("；")
     return { kind: "rejected", code: WITNESS_SEARCH_CODES.materialisationFailed, message: detail.length > 0 ? detail : "既有编译路径没有产出候选文档。" }

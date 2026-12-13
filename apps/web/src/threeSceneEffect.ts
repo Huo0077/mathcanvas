@@ -12,159 +12,34 @@ import { createThreeSceneContent } from "./threeSceneContent"
  * 键盘交互、取景动画、以及卸载时的清理。
  */
 
-import { useEffect, type Dispatch, type RefObject, type SetStateAction } from "react"
+import { useEffect } from "react"
 import * as THREE from "three"
-
 import type { Point3Primitive, SectionPrimitive } from "@draw/dsl"
 import { pickRaycastHit3, resolveSelectableHit } from "./threePicking"
 import { resolveSpatialAnchor, type SpatialPickResult, type WorkPlane } from "./spatialPick"
 import { updateThreeCreationPreview } from "./threeCreationPreview"
-import type { SpatialCreationSession } from "./spatialCreationSession"
 import { reactive, type Host3, type Host3Parameter } from "@draw/geometry-kernel"
 import { resolveMeasurementVisual } from "./measurementVisuals"
 import { sceneContentKey } from "./sceneContentKey"
-import { applyCameraState, isContentOutOfView, shouldAutoFit, zoomCameraState, type CameraState } from "./threeCamera"
+import { applyCameraState, isContentOutOfView, shouldAutoFit, zoomCameraState } from "./threeCamera"
 import { rememberCamera } from "./cameraMemory"
 import type { ThreeScenePreview } from "./threeScenePreview"
-import { dragWorldPoint, type RotationDragState } from "./threeDrag"
+import { dragWorldPoint } from "./threeDrag"
 import { PICK_TOLERANCE_PX, pointHandleWorldRadius } from "./threePicking"
 import { sectionUnitNormal, disposeScene } from "./threePrimitives"
+import type {
+  DragSessionState,
+  PointerState,
+  ThreeSceneEffectDeps,
+  ThreeSceneRuntime
+} from "./threeSceneTypes"
 
-/**
- * 3D 画布**不再自带底色**：纸底色由 CSS 令牌 `--color-graph-paper` 一处定义（见 `scene.background = null`
- * 那里的说明）。这里刻意不留一份 JS 的颜色副本——留了就是第二个真源。
- */
-
-/** Pointer bookkeeping for one press; lives at component scope so a scene rebuild cannot end a drag. */
-export interface PointerState {
-  pointerId: number
-  x: number
-  y: number
-  lastX: number
-  lastY: number
-  button: number
-  moved: boolean
-}
-
-/**
- * 一次自由拖动。拖动期间文档完全不提交，只把累计操作求出的临时几何按帧画到场景里；抬手时才提交唯一一次操作。
- * 这正是"一次拖动 = 一步撤销"的保证：中途每提交一次，撤销栈里就多一步，用户要按好几次 Ctrl+Z 才能回到原状
- * （实测：一次 90px 的拖动会留下 4 步）。`total` 是这次拖动的总位移，`applied` 表示画面已经动过。
- */
-export interface DragSessionState {
-  targetId: string
-  family: Set<string>
-  anchor: THREE.Vector3
-  origin: THREE.Vector3
-  /** 这次拖动的世界位移（截面时已投影到法向）。 */
-  total: THREE.Vector3
-  /** 已经画进场景的那一段，用来算增量，避免重复叠加。 */
-  visualApplied: THREE.Vector3
-  applied: boolean
-  /** 拖动截面时：把屏幕位移投影到该法向上，得到剖切面要走的世界距离。 */
-  slideNormal?: THREE.Vector3
-  /**
-   * **直抓点**（UI/UX 优化）：没开"自由拖动"时，左键直接按在可拖的点上也能拖它。
-   * 这种会话在指针真正移动之前不改任何东西；原地抬手则按普通点击处理（选中 / 预览优先级不变）。
-   */
-  direct?: boolean
-  /**
-   * 拖动**绑定点**时：宿主约束（evaluate / closestParameter / residual）、它的下游对象 id，
-   * 以及这次拖动最新的宿主参数。参数是唯一真值——每帧只更新参数与受影响对象，抬手才提交文档。
-   */
-  hostConstraint?: Host3
-  hostDependents?: string[]
-  hostParameter?: Host3Parameter
-  /**
- * 绑定点的坐标由 Reactive DAG 求出：宿主是来源节点、
-   * 宿主参数（u/v/w）是三个参数节点、点本身是约束节点。每帧只写参数、求一次闭包，
-   * 坐标来自 evaluator —— 与 2D 的动点是同一条"参数是唯一真值"的路子。
-   */
-  reactiveHost?: { graph: reactive.ReactiveGraph; pointId: string; parameterIds: readonly [string, string, string] }
-  orbitGrabOffset?: { x: number; y: number }
-  /**
-   * 拖动**旋转环**：这次转的是哪根世界轴、枢轴在哪、已经转到哪儿，以及画面上要跟着转的族。
-   * 与平移共用同一个会话（一次拖动仍然只提交一步），只是几何含义不同。
-   */
-  rotation?: { state: RotationDragState; family: Set<string> }
-  /**
-   * 拖**半径手柄**（缩放轨道圆）：这次把半径拉到多少。拖动期间只改画面（预览），抬手才提交一次
-   * `radius3`——与平移 / 旋转同一条"一次拖动 = 一步撤销"的规则。
-   */
-  scale?: { id: string; original: number; current: number }
-}
-
-/**
- * 为一次"绑定点拖动"建一张最小的 Reactive DAG：
- *
- * ```text
- * 宿主(来源) --\
- *  u 参数 ------> 点(约束节点) --> 坐标
- *  v 参数 -----/
- *  w 参数 ---/
- * ```
- *
- * 图的规模与这次拖动无关的部分完全无关，所以"每帧只重算这个点"在读数上可验证
- * （`data-reactive-evaluated`）。三维宿主即使只有一维（棱 / 线段），多出来的 v/w 参数也不会
- * 参与求值：`hostPointNode` 只读宿主真正声明了的维度。
- */
-
-import type { ThreeSceneViewProps } from "./threeScene"
-
-export interface ThreeSceneRuntime {
-  syncContent: () => void
-  pickContextTarget: (clientX: number, clientY: number, keepSubElement: boolean) => string | null
-  resolveCreationAnchorAt: (clientX: number, clientY: number, workPlane: WorkPlane) => SpatialPickResult
-  previewCreationAt: (clientX: number, clientY: number, workPlane: WorkPlane) => SpatialPickResult
-  syncCreationPreview: () => void
-  clearCreationPreview: () => void
-}
-
-export interface ThreeSceneEffectDeps {
-  containerRef: RefObject<HTMLDivElement | null>
-  renderTargetRef: RefObject<HTMLDivElement | null>
-  measurementOverlayRef: RefObject<HTMLDivElement | null>
-  pointLabelOverlayRef: RefObject<HTMLDivElement | null>
-  cameraStateRef: RefObject<CameraState>
-  resetCameraRef: RefObject<() => void>
-  fitCameraRef: RefObject<() => void>
-  fittedDocumentRef: RefObject<string | null>
-  panModeRef: RefObject<boolean>
-  dragModeRef: RefObject<boolean>
-  pointerStateRef: RefObject<PointerState | null>
-  dragSessionRef: RefObject<DragSessionState | null>
-  selectedIdsRef: RefObject<string[]>
-  dragEndRef: RefObject<ThreeSceneViewProps["onDragEnd"]>
-  previewHoverKeyRef: RefObject<string | null>
-  moveSectionRef: RefObject<ThreeSceneViewProps["onMoveSection"]>
-  hostDragEndRef: RefObject<ThreeSceneViewProps["onHostDragEnd"]>
-  rotateEndRef: RefObject<ThreeSceneViewProps["onRotateEnd"]>
-  trackRadiusEndRef: RefObject<ThreeSceneViewProps["onTrackRadiusEnd"]>
-  rotationHandleRef: RefObject<{ id: string; center: THREE.Vector3; radius: number; group: THREE.Group } | null>
-  trackRadiusHandleRef: RefObject<{ id: string; radius: number; group: THREE.Group; point: THREE.Vector3 } | null>
-  circleRadiusPreviewRef: RefObject<{ id: string; radius: number } | null>
-  pickSectionFaceRef: RefObject<ThreeSceneViewProps["onPickSectionFace"]>
-  documentRef: RefObject<ThreeSceneViewProps["document"]>
-  resumeDragVisualRef: RefObject<() => void>
-  setCurveToleranceBucket: Dispatch<SetStateAction<number | null>>
-  curveToleranceBucketRef: RefObject<number>
-  setFacePickMode: Dispatch<SetStateAction<boolean>>
-  facePickModeRef: RefObject<boolean>
-  setWebglAvailable: Dispatch<SetStateAction<boolean>>
-  previewHoverRef: RefObject<ThreeSceneViewProps["onPreviewHover"]>
-  previewsRef: RefObject<NonNullable<ThreeSceneViewProps["previews"]>>
-  onSelectRef: RefObject<ThreeSceneViewProps["onSelect"]>
-  previewClickRef: RefObject<ThreeSceneViewProps["onPreviewClick"]>
-  displayFlagsRef: RefObject<{ showHiddenEdges: boolean; showNormals: boolean; transparentFaces: boolean; showRotationHandles: boolean; unfoldProgress: number }>
-  runtimeRef: RefObject<ThreeSceneRuntime | null>
-  creationSessionRef: RefObject<SpatialCreationSession | null>
-  contentKeyRef: RefObject<string | null>
-  sceneBuildsRef: RefObject<number>
-  sceneSyncsRef: RefObject<number>
-  autoFitRef: RefObject<boolean>
-  cameraFitRef: RefObject<number>
-  fitWithoutTouchRef: RefObject<() => void>
-}
+export type {
+  DragSessionState,
+  PointerState,
+  ThreeSceneEffectDeps,
+  ThreeSceneRuntime
+} from "./threeSceneTypes"
 
 export function useThreeSceneEffect(deps: ThreeSceneEffectDeps) {
   const { containerRef, renderTargetRef, measurementOverlayRef, pointLabelOverlayRef, cameraStateRef, resetCameraRef, fitCameraRef, fittedDocumentRef, panModeRef, dragModeRef, pointerStateRef, dragSessionRef, selectedIdsRef, dragEndRef, previewHoverKeyRef, moveSectionRef, hostDragEndRef, rotateEndRef, trackRadiusEndRef, rotationHandleRef, trackRadiusHandleRef, circleRadiusPreviewRef, pickSectionFaceRef, documentRef, resumeDragVisualRef, setCurveToleranceBucket, curveToleranceBucketRef, setFacePickMode, facePickModeRef, setWebglAvailable, previewHoverRef, previewsRef, onSelectRef, previewClickRef, displayFlagsRef, runtimeRef, contentKeyRef, sceneBuildsRef, sceneSyncsRef, autoFitRef, cameraFitRef, fitWithoutTouchRef, creationSessionRef } = deps

@@ -1,6 +1,6 @@
 import { validateDocument, type GeometryDocument } from "@draw/dsl"
 import { applyOperation, type DomainOperation } from "@draw/scene-graph"
-import type { DragSessionState } from "./threeSceneEffect"
+import type { DragSessionState } from "./threeSceneTypes"
 import { hostPointDragOperations } from "./hostPointDrag"
 import { planConstrainedDrag3 } from "./constrainedDrag3"
 import { agentNextPhaseFlags } from "./agent/featureFlags"

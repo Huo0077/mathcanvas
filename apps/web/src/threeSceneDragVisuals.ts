@@ -1,5 +1,5 @@
 import type { GeometryDocument } from "@draw/dsl"
-import type { DragSessionState, ThreeSceneEffectDeps } from "./threeSceneEffect"
+import type { DragSessionState, ThreeSceneEffectDeps } from "./threeSceneTypes"
 import { dragPreviewDocument } from "./threeDragPreview"
 
 export interface ThreeSceneDragVisualsDeps {
