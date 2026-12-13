@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createWorkerCompileStrategy, resetGeometryWorkerForTests } from "./geometryWorkerHost"
 import type { WorkerLike } from "./geometryWorkerClient"
 import { inlineWorker } from "./testing/inlineWorker"
+import { handleGeometryRequest } from "./workerRuntime"
 import type { StagedPlanEnvelope } from "./geometryCompileStrategy"
 
 /**
@@ -60,8 +61,7 @@ function compileInput(obligationIR?: boolean) {
 }
 
 /** 记下发出去的每一条消息的假 Worker；消息**真的**交给运行时纯函数处理。 */
-async function recordingWorker(): Promise<{ factory: () => WorkerLike; posted: Record<string, unknown>[] }> {
-  const { handleGeometryRequest } = await import("./workerRuntime")
+function recordingWorker(): { factory: () => WorkerLike; posted: Record<string, unknown>[] } {
   const posted: Record<string, unknown>[] = []
   const factory = () => {
     const inner = inlineWorker((request) => handleGeometryRequest(request as never))
@@ -90,7 +90,7 @@ afterEach(() => {
 
 describe("the worker compile strategy and the N1 IR switch", () => {
   it("forwards the IR switch to the worker instead of dropping it on the floor", async () => {
-    const { factory, posted } = await recordingWorker()
+    const { factory, posted } = recordingWorker()
     const strategy = createWorkerCompileStrategy("run-worker", factory)
 
     const result = await strategy(compileInput(true))
@@ -102,7 +102,7 @@ describe("the worker compile strategy and the N1 IR switch", () => {
   })
 
   it("does not put the switch on the wire at all when nobody asked for it", async () => {
-    const { factory, posted } = await recordingWorker()
+    const { factory, posted } = recordingWorker()
     const strategy = createWorkerCompileStrategy("run-worker", factory)
 
     await strategy(compileInput())
@@ -114,7 +114,7 @@ describe("the worker compile strategy and the N1 IR switch", () => {
   })
 
   it("still compiles happily when the switch is on, so forwarding it is not a hazard", async () => {
-    const { factory } = await recordingWorker()
+    const { factory } = recordingWorker()
     const strategy = createWorkerCompileStrategy("run-worker", factory)
 
     const result = await strategy(compileInput(true))
