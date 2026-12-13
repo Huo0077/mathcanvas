@@ -1,7 +1,10 @@
-import { useMemo } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import type { GeometryDocument } from "@draw/dsl"
-import { useAgentStore } from "../agentStore"
-import { getActiveDraftCandidateViaBridge } from "./agentBridge"
+import {
+  getActiveDraftCandidateViaBridge,
+  getActiveGhostDraftRef,
+  subscribeActiveGhostDraftRef
+} from "./agentBridge"
 
 export interface ActiveGhostDraft {
   candidate: GeometryDocument
@@ -12,18 +15,15 @@ export interface ActiveGhostDraft {
 }
 
 export function useActiveGhostDraft(document: GeometryDocument): ActiveGhostDraft | null {
-  const activeDraftMessage = useAgentStore((state) => {
-    const messages = state.activeConversation?.messages ?? []
-    const latestAssistant = [...messages].reverse().find((m) => m.role === "assistant")
-    if (!latestAssistant || latestAssistant.pending || latestAssistant.commit || latestAssistant.failure || !latestAssistant.draft) {
-      return undefined
-    }
-    return latestAssistant
-  })
+  const activeDraftRef = useSyncExternalStore(
+    subscribeActiveGhostDraftRef,
+    getActiveGhostDraftRef,
+    getActiveGhostDraftRef
+  )
 
   return useMemo(() => {
-    if (!activeDraftMessage?.draft) return null
-    const staged = getActiveDraftCandidateViaBridge(activeDraftMessage.runId)
+    if (!activeDraftRef) return null
+    const staged = getActiveDraftCandidateViaBridge(activeDraftRef.runId)
     if (!staged) return null
     const existingById = new Map(document.primitives.map((p) => [p.id, p]))
     // 清除重建后新草稿可能复用与旧文档相同的 id（solid-1/point-1…），需对比内容而非仅看 id 差集
@@ -39,5 +39,5 @@ export function useActiveGhostDraft(document: GeometryDocument): ActiveGhostDraf
       primitiveCount,
       newPrimitives: changedOrNew
     }
-  }, [activeDraftMessage?.draft, activeDraftMessage?.runId, document])
+  }, [activeDraftRef, document])
 }

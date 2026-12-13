@@ -41,11 +41,11 @@ import { readDesktopRuntime, type DesktopRuntimeInfo } from "./services/desktopR
 import {
   confirmAgentDraft,
   discardAgentDraft,
-  retryAgentPromptViaBridge,
+  registerDocumentGenerationReader,
+  retryLastUserPromptViaBridge,
   runAgentPromptViaBridge,
   stopAgentRun
 } from "./agent/agentBridge"
-import { setDocumentGenerationReader, useAgentStore } from "./agentStore"
 import { useAgentDocumentBinding } from "./useAgentDocumentBinding"
 import { useDraftPersistence } from "./useDraftPersistence"
 import { DEFAULT_APP_MODULE, type AppModuleId } from "./shellModules"
@@ -144,22 +144,8 @@ const SpatialSolidWizard = lazy(() => import("./components/SpatialSolidWizard").
 const AgentWorkspace = lazy(() => import("./components/agent/AgentWorkspace").then((m) => ({ default: m.AgentWorkspace })))
 const CopilotDrawer = lazy(() => import("./components/agent/CopilotDrawer").then((m) => ({ default: m.CopilotDrawer })))
 
-// 确保在 Agent 引擎懒加载之前，会话 store 也能随时读取最新文档代数。
-setDocumentGenerationReader(() => useSceneStore.getState().document.revision)
-
-/**
- * 新建"动圆"的默认半径（世界单位）。与画布默认取景相称：够大能看清，又不至于一出来就超出视野。
- */
-
-/**
- * 新建**空间圆轨道**的默认半径（世界单位）。只选了一个点时用它：与默认取景相称，
- * 用户随后可以在属性栏改成想要的圈。
- */
-
-/**
- * "以点为圆心作圆"的默认半径。比动圆小一点：它是一个真正的圆（要标圆心），
- * 摆在点的正右侧一个半径处，视觉上不会一出来就压住旁边的图形。
- */
+// 确保在 Agent 引擎与会话 store 懒加载之前，即已注册文档版本号读取器。
+registerDocumentGenerationReader(() => useSceneStore.getState().document.revision)
 
 export function App() {
   const document = useSceneStore((state) => state.document)
@@ -474,22 +460,9 @@ export function App() {
     await runAgentPromptViaBridge(prompt, promptMessageId, { selectedIds })
   }
 
-  /**
-   * 重试：用**上一句话**再跑一轮。
-   *
-   * 取的是那条失败消息之前最近的一条用户消息 —— 判据与自动运行完全一样（都在消息列表里找），
-   * 所以不会出现"重试了另一句话"的情况。找不到就什么都不做（而不是编一个空 prompt 去跑）。
-   */
+  /** 重试：用上一条用户消息再跑一轮。 */
   const retryLastPrompt = () => {
-    const messages = useAgentStore.getState().activeConversation?.messages ?? []
-    const lastUser = [...messages].reverse().find((message) => message.role === "user")
-    if (!lastUser) return
-    // 新的一轮要有自己的用户消息与在途助手消息，所以走 `sendPrompt` 再交给运行器。
-    useAgentStore.getState().sendPrompt(lastUser.text)
-    const after = useAgentStore.getState()
-    const userMessage = [...(after.activeConversation?.messages ?? [])].reverse().find((message) => message.role === "user")
-    if (!userMessage) return
-    void retryAgentPromptViaBridge(userMessage.text, userMessage.id, { selectedIds })
+    void retryLastUserPromptViaBridge({ selectedIds })
   }
 
 

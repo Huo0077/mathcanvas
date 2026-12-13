@@ -14,6 +14,89 @@ import type { AgentRunner, RunPromptOptions, RunPromptResult } from "./agentRunn
  */
 let loadedRunner: AgentRunner | null = null
 let pendingLoad: Promise<AgentRunner> | null = null
+let documentGenerationReader: (() => number | undefined) | null = null
+
+export interface ActiveGhostDraftRef {
+  readonly runId: string | undefined
+  readonly draftId: string
+}
+
+export interface AgentDocumentBindingTarget {
+  readonly projectId: string
+  readonly documentId: string
+  readonly workspace: "conics" | "geometry3d" | "cad"
+}
+
+let activeGhostDraftRef: ActiveGhostDraftRef | null = null
+const ghostDraftListeners = new Set<() => void>()
+let agentBusy = false
+const agentBusyListeners = new Set<() => void>()
+let desiredBinding: AgentDocumentBindingTarget | null = null
+let applyBindingFn: ((binding: AgentDocumentBindingTarget) => void) | null = null
+let retryLastPromptFn: ((options?: RunPromptOptions) => void) | null = null
+
+export function publishAgentBusy(busy: boolean): void {
+  if (agentBusy === busy) return
+  agentBusy = busy
+  for (const listener of agentBusyListeners) listener()
+}
+
+export function getAgentBusy(): boolean {
+  return agentBusy
+}
+
+export function subscribeAgentBusy(listener: () => void): () => void {
+  agentBusyListeners.add(listener)
+  return () => {
+    agentBusyListeners.delete(listener)
+  }
+}
+
+export function requestAgentDocumentBinding(binding: AgentDocumentBindingTarget): void {
+  desiredBinding = binding
+  applyBindingFn?.(binding)
+}
+
+export function registerAgentStoreBridge(handlers: {
+  applyBinding: (binding: AgentDocumentBindingTarget) => void
+  retryLastPrompt: (options?: RunPromptOptions) => void
+}): void {
+  applyBindingFn = handlers.applyBinding
+  retryLastPromptFn = handlers.retryLastPrompt
+  if (desiredBinding) {
+    applyBindingFn(desiredBinding)
+  }
+}
+
+export function registerDocumentGenerationReader(reader: (() => number | undefined) | null): void {
+  documentGenerationReader = reader
+}
+
+export function readDocumentGenerationViaBridge(): number | undefined {
+  return documentGenerationReader?.()
+}
+
+export function publishActiveGhostDraftRef(next: ActiveGhostDraftRef | null): void {
+  if (
+    activeGhostDraftRef?.runId === next?.runId &&
+    activeGhostDraftRef?.draftId === next?.draftId
+  ) {
+    return
+  }
+  activeGhostDraftRef = next
+  for (const listener of ghostDraftListeners) listener()
+}
+
+export function getActiveGhostDraftRef(): ActiveGhostDraftRef | null {
+  return activeGhostDraftRef
+}
+
+export function subscribeActiveGhostDraftRef(listener: () => void): () => void {
+  ghostDraftListeners.add(listener)
+  return () => {
+    ghostDraftListeners.delete(listener)
+  }
+}
 
 export function registerAgentRunner(runner: AgentRunner): void {
   loadedRunner = runner
@@ -52,6 +135,13 @@ export async function retryAgentPromptViaBridge(
 ): Promise<RunPromptResult> {
   const runner = await loadAgentRunner()
   return runner.retry(prompt, promptMessageId, options)
+}
+
+export async function retryLastUserPromptViaBridge(options?: RunPromptOptions): Promise<void> {
+  if (!retryLastPromptFn) {
+    await loadAgentRunner()
+  }
+  retryLastPromptFn?.(options)
 }
 
 export function confirmAgentDraft(runId?: string): CommitOutcome | null {

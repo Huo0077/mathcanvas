@@ -1,6 +1,14 @@
 import { create } from "zustand"
 
 import type { DraftObjectCounts } from "@draw/agent-core"
+import {
+  publishActiveGhostDraftRef,
+  publishAgentBusy,
+  readDocumentGenerationViaBridge,
+  registerAgentStoreBridge,
+  registerDocumentGenerationReader,
+  retryAgentPromptViaBridge
+} from "./agent/agentBridge"
 
 import { deriveConversationTitle } from "./agentTranscript"
 import {
@@ -336,17 +344,9 @@ function initialProjection(): AgentConversation[] {
   return restored.length > 0 ? restored : [createAgentConversation()]
 }
 
-let documentGenerationReader: (() => number | undefined) | null = null
-
-/**
- * **注入"现在文档是第几版"**（Follow-up item 3）。
- *
- * 用户提问那条消息由 `sendPrompt` 追加，而 `sendPrompt` 的调用方在界面那一层、
- * 手里没有文档句柄 —— 所以这里按与仓储注入同一个风格留一个读口：谁同时知道消息与文档
- * （运行器），谁把它装上。没装时读到 `undefined`（就是原先的 `NULL`），不会编一个数。
- */
+/** 注入当前文档版本号读取器（供 `sendPrompt` 写入消息元数据）。 */
 export function setDocumentGenerationReader(reader: (() => number | undefined) | null): void {
-  documentGenerationReader = reader
+  registerDocumentGenerationReader(reader)
 }
 
 interface AgentState {
@@ -591,7 +591,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
        * 带上**当前文档版本**（Follow-up item 3）：这一行是事实的证据，它要说得出
        * "这是哪一版文档上的提问"。读口没装时是 `undefined` → 存成 `NULL`（不编数）。
        */
-      () => conversationRepository().append(updated, get().binding, userMessage, documentGenerationReader?.()),
+      () => conversationRepository().append(updated, get().binding, userMessage, readDocumentGenerationViaBridge()),
       () => {
         const conversations = get().conversations.map((conversation) => (conversation.id === updated.id ? updated : conversation))
         set({ conversations, activeConversationId: updated.id, activeConversation: updated, pendingReplyId: pendingMessage.id })
@@ -750,3 +750,42 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     )
   }
 }))
+
+function syncAgentStoreToBridge(state: AgentState): void {
+  publishAgentBusy(state.pendingReplyId !== null)
+  const messages = state.activeConversation?.messages ?? []
+  const latestAssistant = [...messages].reverse().find((m) => m.role === "assistant")
+  if (!latestAssistant || latestAssistant.pending || latestAssistant.commit || latestAssistant.failure || !latestAssistant.draft) {
+    publishActiveGhostDraftRef(null)
+    return
+  }
+  publishActiveGhostDraftRef({ runId: latestAssistant.runId, draftId: latestAssistant.draft.draftId })
+}
+
+syncAgentStoreToBridge(useAgentStore.getState())
+useAgentStore.subscribe(syncAgentStoreToBridge)
+registerAgentStoreBridge({
+  applyBinding: (binding) => {
+    const state = useAgentStore.getState()
+    if (state.pendingReplyId !== null) return
+    const current = state.binding
+    if (
+      current.projectId === binding.projectId &&
+      current.documentId === binding.documentId &&
+      current.workspace === binding.workspace
+    ) {
+      return
+    }
+    void state.setBinding(binding)
+  },
+  retryLastPrompt: (options) => {
+    const messages = useAgentStore.getState().activeConversation?.messages ?? []
+    const lastUser = [...messages].reverse().find((message) => message.role === "user")
+    if (!lastUser) return
+    useAgentStore.getState().sendPrompt(lastUser.text)
+    const after = useAgentStore.getState()
+    const userMessage = [...(after.activeConversation?.messages ?? [])].reverse().find((message) => message.role === "user")
+    if (!userMessage) return
+    void retryAgentPromptViaBridge(userMessage.text, userMessage.id, options)
+  }
+})
