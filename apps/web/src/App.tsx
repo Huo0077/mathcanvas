@@ -1,5 +1,4 @@
-import { SettingsWorkspace } from "./components/settings/SettingsWorkspace"
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import { decodeMgeo, type DrawingSheetSpec, type PrimitiveSpec, type Vector3, type Workspace } from "@draw/dsl"
 import { commitPatch, commitTransaction, cascadeDeletionClosure } from "@draw/scene-graph"
@@ -13,27 +12,21 @@ import { AlgebraView } from "./components/AlgebraView"
 import { AppChrome } from "./components/AppChrome"
 import { AppErrorBoundary } from "./components/AppErrorBoundary"
 import { DocumentTreePanel } from "./components/DocumentTreePanel"
-import { DrawingSheetView } from "./components/DrawingSheetView"
-import { DraftControlsRow } from "./components/DraftControlsRow"
 import { DrawingTree } from "./components/DrawingTree"
 import type { DrawingViewPatch } from "./components/DrawingViewport"
-import { EngineeringDrawingView, type ProjectionSource } from "./components/EngineeringDrawingView"
-import { EngineeringInspector, type InspectorSource } from "./components/EngineeringInspector"
-import { EngineeringWorkbench, type CadMode } from "./components/EngineeringWorkbench"
-import { CalculusWorkbench } from "./components/calculus/CalculusWorkbench"
-import { DigitalLogicWorkbench } from "./components/digital/DigitalLogicWorkbench"
-import { FinanceWorkbench } from "./components/finance/FinanceWorkbench"
+import type { ProjectionSource } from "./components/EngineeringDrawingView"
+import type { InspectorSource } from "./components/EngineeringInspector"
+import type { CadMode } from "./components/EngineeringWorkbench"
 import type { InspectorTab } from "./components/InspectorTabs"
 import { GraphicsView } from "./components/GraphicsView"
 import { GuidanceHint } from "./components/GuidanceHint"
+import { WorkspaceLoadingFallback } from "./components/WorkspaceLoadingFallback"
 import { IMAGE_READER_UI_ENABLED } from "./featureFlags"
 import { guidanceFor } from "./guidance"
 import { LayerTree } from "./components/LayerTree"
 import { PropertiesBar, type PropertiesBarProps } from "./components/PropertiesBar"
-import { SpatialSolidWizard } from "./components/SpatialSolidWizard"
 import { buildTeachingSolid } from "./spatialSolidCommands"
 import { DEFAULT_SOLID_WIZARD_DRAFT, solidWizardInput, type SolidWizardDraft } from "./spatialSolidWizardModel"
-import { StatusBar } from "./components/StatusBar"
 import { createRibbonGroups } from "./ribbonCommands"
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts"
 import { createCommandDispatch } from "./commandDispatch"
@@ -48,7 +41,6 @@ import { AgentWorkspace } from "./components/agent/AgentWorkspace"
 import { CopilotDrawer } from "./components/agent/CopilotDrawer"
 import { useActiveGhostDraft } from "./agent/useActiveGhostDraft"
 import { isTextEditingTarget } from "./documentIds"
-import { ProjectPackagePanel } from "./components/ProjectPackagePanel"
 import { readDesktopRuntime, type DesktopRuntimeInfo } from "./services/desktopRuntime"
 import { agentRunner } from "./agent/agentRunner"
 import { useAgentStore } from "./agentStore"
@@ -56,7 +48,6 @@ import { useAgentDocumentBinding } from "./useAgentDocumentBinding"
 import { useDraftPersistence } from "./useDraftPersistence"
 import { DEFAULT_APP_MODULE, type AppModuleId } from "./shellModules"
 import { resolveIntersectionPreview } from "./intersectionPreview3d"
-import { ThreeSceneView } from "./threeScene"
 import { loadViewPreference3d, saveViewPreference3d } from "./persistence/draftStorage"
 import type { ThreeViewOptionKey, ThreeViewOptionsState } from "./threeViewOptions"
 import { resolveGeometryEdit, type GeometryEditRequest } from "./draftEditing"
@@ -138,6 +129,16 @@ import { createDraftingCommands, type CreationMode, type CreationStep } from "./
 import { deriveCanvasStatusPrompt } from "./canvasStatusPrompt"
 
 const engineeringDrawingViews = ["front", "top", "left", "axonometric"] as const
+
+// 非首屏 6 大独立工作区与重型弹窗按需懒加载：默认打开 2D 平面几何时不解析 Three.js、高数、金融、数电、CAD 与设置模块。
+const ThreeSceneView = lazy(() => import("./threeScene").then((m) => ({ default: m.ThreeSceneView })))
+const CalculusWorkbench = lazy(() => import("./components/calculus/CalculusWorkbench").then((m) => ({ default: m.CalculusWorkbench })))
+const DigitalLogicWorkbench = lazy(() => import("./components/digital/DigitalLogicWorkbench").then((m) => ({ default: m.DigitalLogicWorkbench })))
+const FinanceWorkbench = lazy(() => import("./components/finance/FinanceWorkbench").then((m) => ({ default: m.FinanceWorkbench })))
+const CadWorkbenchContainer = lazy(() => import("./components/CadWorkbenchContainer").then((m) => ({ default: m.CadWorkbenchContainer })))
+const SettingsWorkspace = lazy(() => import("./components/settings/SettingsWorkspace").then((m) => ({ default: m.SettingsWorkspace })))
+const ProjectPackagePanel = lazy(() => import("./components/ProjectPackagePanel").then((m) => ({ default: m.ProjectPackagePanel })))
+const SpatialSolidWizard = lazy(() => import("./components/SpatialSolidWizard").then((m) => ({ default: m.SpatialSolidWizard })))
 
 /**
  * 新建"动圆"的默认半径（世界单位）。与画布默认取景相称：够大能看清，又不至于一出来就超出视野。
@@ -963,9 +964,9 @@ export function App() {
    */
 
   const planarCanvas = <GraphicsView document={document} ghostCandidate={activeGhostDraft?.candidate} selectedIds={selectedIds} creationMode={creationMode} creationStep={creationStep} onSelect={updateSelection} onBoxSelect={selectBox} onCanvasClick={handleCanvasCreationClick} onCanvasDoubleClick={handleCanvasDoubleClick} onCancelCreation={() => { setCreationStep(null); setActiveCommand(null); setGuidance(null) }} onCanvasContextMenu={handleCanvasContextMenu} onDoubleClickPrimitive={handleDoubleClickPrimitive} onDragEnd={handleDragEnd} onCreateIntersection={(preview) => { setCreationStep(null); setActiveCommand(null); setGuidance(null); createIntersectionFromPreview(preview) }} onPointerCoordinate={setPointerCoordinate} />
-  const threeCanvas = <AppErrorBoundary scope="canvas3d"><ThreeSceneView document={activeGhostDraft ? activeGhostDraft.candidate : wizardPreviewDocument} ghostActive={activeGhostDraft !== null} selectedIds={solidWizardOpen ? [] : selectedIds} onSelect={solidWizardOpen ? () => undefined : updateSelection} onCanvasContextMenu={handleCanvasContextMenu} creationSession={spatialSession} solidWizardOpen={solidWizardOpen} solidPreviewActive={solidWizardOpen && wizardPreviewDocument !== document} onOpenSolidWizard={openSolidWizard} onCreationAnchor={handleSpatialAnchor} onCreationError={setGuidance} onFinishCreation={finishSpatialDrawing} onCancelCreation={() => { updateSpatialSession(null); setActiveCommand(null); setGuidance(null) }} onStepBackCreation={() => { const session = spatialSessionRef.current; if (session) updateSpatialSession(removeLastSpatialAnchor(session)) }} onStatusPromptChange={setSceneControl} previews={solidWizardOpen ? [] : scenePreviews} onPreviewHover={(hovering, preview) => setHoveredPreviewKey(hovering ? preview.key : null)} onPreviewClick={solidWizardOpen ? undefined : createFromPreview} onDragEnd={solidWizardOpen ? undefined : commitDrag3End} onMoveSection={(id, distance) => apply({ op: "moveSectionPlane", id, distance })} onHostDragEnd={(id, parameter) => {
+  const threeCanvas = <AppErrorBoundary scope="canvas3d"><Suspense fallback={<WorkspaceLoadingFallback label="正在加载 3D 渲染视口…" />}><ThreeSceneView document={activeGhostDraft ? activeGhostDraft.candidate : wizardPreviewDocument} ghostActive={activeGhostDraft !== null} selectedIds={solidWizardOpen ? [] : selectedIds} onSelect={solidWizardOpen ? () => undefined : updateSelection} onCanvasContextMenu={handleCanvasContextMenu} creationSession={spatialSession} solidWizardOpen={solidWizardOpen} solidPreviewActive={solidWizardOpen && wizardPreviewDocument !== document} onOpenSolidWizard={openSolidWizard} onCreationAnchor={handleSpatialAnchor} onCreationError={setGuidance} onFinishCreation={finishSpatialDrawing} onCancelCreation={() => { updateSpatialSession(null); setActiveCommand(null); setGuidance(null) }} onStepBackCreation={() => { const session = spatialSessionRef.current; if (session) updateSpatialSession(removeLastSpatialAnchor(session)) }} onStatusPromptChange={setSceneControl} previews={solidWizardOpen ? [] : scenePreviews} onPreviewHover={(hovering, preview) => setHoveredPreviewKey(hovering ? preview.key : null)} onPreviewClick={solidWizardOpen ? undefined : createFromPreview} onDragEnd={solidWizardOpen ? undefined : commitDrag3End} onMoveSection={(id, distance) => apply({ op: "moveSectionPlane", id, distance })} onHostDragEnd={(id, parameter) => {
     applyBatch(hostPointDragOperations(document, id, parameter))
-  }} onRotateEnd={(id, axis, degrees) => apply({ op: "rotatePrimitive3", id, axis, degrees })} onTrackRadiusEnd={(id, radius) => apply({ op: "updatePrimitive", id, patch: { radius3: radius } })} onPickSectionFace={applySectionFace} viewOptions={threeViewOptions} onChangeViewOptions={setThreeViewOptions} onMeasureDihedral={measureDihedralLinked} onMeasureLinePlaneAngle={measureLinePlaneLinked} onMeasureLineAngle={measureLineAngleLinked} /></AppErrorBoundary>
+  }} onRotateEnd={(id, axis, degrees) => apply({ op: "rotatePrimitive3", id, axis, degrees })} onTrackRadiusEnd={(id, radius) => apply({ op: "updatePrimitive", id, patch: { radius3: radius } })} onPickSectionFace={applySectionFace} viewOptions={threeViewOptions} onChangeViewOptions={setThreeViewOptions} onMeasureDihedral={measureDihedralLinked} onMeasureLinePlaneAngle={measureLinePlaneLinked} onMeasureLineAngle={measureLineAngleLinked} /></Suspense></AppErrorBoundary>
 
   /**
    * 可作宿主的图元：空间直线 / 线段 / 射线 / 棱 / 面 / 圆柱与圆锥侧面，以及**实体的内部**
@@ -980,7 +981,7 @@ export function App() {
 
   const propertiesPanel = <PropertiesBar {...propertiesBarProps} />
 
-  const inspectorPanel = <aside id="properties-dock" className={`panel right${mobileDock === "properties" ? " is-mobile-open" : ""}`} data-mobile-dock="properties">{solidWizardOpen ? <SpatialSolidWizard draft={solidWizardDraft} selectedFaceLabel={wizardFace?.label ?? wizardFace?.id} error={wizardError} onChange={setSolidWizardDraft} onConfirm={confirmSolidWizard} onCancel={closeSolidWizard} /> : propertiesPanel}</aside>
+  const inspectorPanel = <aside id="properties-dock" className={`panel right${mobileDock === "properties" ? " is-mobile-open" : ""}`} data-mobile-dock="properties">{solidWizardOpen ? <Suspense fallback={<WorkspaceLoadingFallback label="正在加载立体向导…" />}><SpatialSolidWizard draft={solidWizardDraft} selectedFaceLabel={wizardFace?.label ?? wizardFace?.id} error={wizardError} onChange={setSolidWizardDraft} onConfirm={confirmSolidWizard} onCancel={closeSolidWizard} /></Suspense> : propertiesPanel}</aside>
 
 
   const layers = document.layers ?? []
@@ -1016,22 +1017,7 @@ export function App() {
   const sourceLabels = useMemo(() => Object.fromEntries(cadInspectorSources.map((source) => [source.id, source.label])), [cadInspectorSources])
 
   const activeViewLabel = activeViewId ? drawingViewLabels[drawingViews.find((view) => view.id === activeViewId)?.kind ?? "front"] : null
-  const cadInspector = <EngineeringInspector
-    activeTab={inspectorTab}
-    onTabChange={setInspectorTab}
-    context={{
-      sheetName: sheetForCanvas.name,
-      viewName: activeViewLabel,
-      layerName: activeLayerName,
-      layerVisible: cadActiveLayer?.visible !== false,
-      layerLocked: Boolean(cadActiveLayer?.locked),
-      commandPrompt: cadStatusPrompt,
-      unit: "mm",
-      selectedLayerName: selectedPrimitive?.layerId ? layers.find((layer) => layer.id === selectedPrimitive.layerId)?.name ?? selectedPrimitive.layerId : null
-    }}
-    sources={cadInspectorSources}
-    properties={propertiesBarProps}
-  />
+  const selectedLayerName = selectedPrimitive?.layerId ? layers.find((layer) => layer.id === selectedPrimitive.layerId)?.name ?? selectedPrimitive.layerId : null
 
   const documentTreePanel = <DocumentTreePanel
     activeTab={treeTab}
@@ -1062,41 +1048,6 @@ export function App() {
     apply({ op: "updatePrimitive", id: outcome.id, patch: outcome.patch })
     setLayerNotice(request.kind === "trim" ? "已修剪" : "已延伸到边界")
   }
-
-  const cadCanvas = <>
-    {cadMode === "draft"
-      ? <DrawingSheetView
-        sheet={sheetForCanvas}
-        views={[draftViewSpec]}
-        document={document}
-        selectedIds={selectedIds}
-        mode="draft"
-        activeViewId={draftViewSpec.id}
-        ariaLabel="二维绘图视图"
-        creation={creationStep}
-        onDragEnd={handleDragEnd}
-        onBoxSelect={selectBox}
-        onEditSelected={editSelectedGeometry}
-        draftControlsSlot={(controls) => <DraftControlsRow controls={controls} />}
-        draftControlsHandledExternally
-        onSelect={updateSelection}
-        onViewSelect={setActiveViewId}
-        onViewLayoutChange={handleViewLayoutChange}
-        onCreateAt={handleCanvasCreationClick}
-      />
-      : <EngineeringDrawingView
-        document={document}
-        selectedIds={selectedIds}
-        activeViewId={activeViewId}
-        spatialDocument={workspaceDocuments.geometry3d ?? null}
-        projectionSource={projectionSource}
-        onProjectionSourceChange={setProjectionSource}
-        onSelect={updateSelection}
-        onViewSelect={setActiveViewId}
-        onViewLayoutChange={handleViewLayoutChange}
-      />}
-    {showProjectionDiagnostics && <details className="engineering-drawing-diagnostics workbench-diagnostics" open><summary>投影诊断 {cadDiagnosticCount} 条</summary>{cadDiagnosticCount > 0 ? <ul>{engineeringDrawings.flatMap((drawing) => drawing.diagnostics).map((diagnostic, index) => <li key={`${index}-${diagnostic}`}>{diagnostic}</li>)}</ul> : <p role="status">当前四个投影视图没有诊断信息。</p>}</details>}
-  </>
 
   const effectiveActiveCommand = creationStep
     ? `create-${creationStep.mode}`
@@ -1154,20 +1105,6 @@ export function App() {
     onRetry={retryLastPrompt}
   />
 
-  const cadWorkbench = <EngineeringWorkbench
-    document={document}
-    mode={cadMode}
-    onModeChange={handleCadModeChange}
-    copilotOpen={copilotOpen}
-    onToggleCopilot={() => setCopilotOpen((open) => !open)}
-    copilotDrawer={copilotDrawer}
-    commandBar={null}
-    leftDock={documentTreePanel}
-    canvas={cadCanvas}
-    inspector={cadInspector} inspectorWidth={inspectorWidth} onInspectorResize={resizeInspector}
-    statusBar={<StatusBar commandPrompt={cadStatusPrompt} activeLayerName={activeLayerName} unit="mm" scale={activeSheetScale} diagnosticCount={cadDiagnosticCount} notice={layerNotice} />}
-  />
-
   const handleModuleChange = useCallback((module: AppModuleId) => {
     setOpenImageReader(false)
     setActiveModule(module)
@@ -1186,31 +1123,81 @@ export function App() {
     {activeModule === "traditional" ? <div className="app-module" data-module="traditional">
       <AppChrome
       activeWorkspace={document.workspace} onWorkspaceChange={handleWorkspaceChange} ribbonGroups={ribbonGroups} onRibbonCommand={handleRibbonCommand} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} onSave={save} onOpen={() => fileInputRef.current?.click()} onPackage={() => setPackagePanelOpen(true)} activeCommandId={effectiveActiveCommand} />
-      {document.workspace === "cad" ? cadWorkbench : document.workspace === "calculus" ? (
-        <CalculusWorkbench
-          document={document}
-          inspectorWidth={inspectorWidth}
-          onInspectorResize={resizeInspector}
-          leftDockOpen={leftDockOpen}
-          rightDockOpen={rightDockOpen}
-          onToggleLeftDock={() => setLeftDockOpen((open) => !open)}
-          onToggleRightDock={() => setRightDockOpen((open) => !open)}
-          copilotOpen={copilotOpen}
-          onToggleCopilot={() => setCopilotOpen((open) => !open)}
-          copilotDrawer={copilotDrawer}
-        />
+      {document.workspace === "cad" ? (
+        <Suspense fallback={<WorkspaceLoadingFallback label="正在加载 CAD 工程工作台…" />}>
+          <CadWorkbenchContainer
+            document={document}
+            spatialDocument={workspaceDocuments.geometry3d ?? null}
+            cadMode={cadMode}
+            onModeChange={handleCadModeChange}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen((open) => !open)}
+            copilotDrawer={copilotDrawer}
+            leftDock={documentTreePanel}
+            inspectorWidth={inspectorWidth}
+            onInspectorResize={resizeInspector}
+            inspectorTab={inspectorTab}
+            onInspectorTabChange={setInspectorTab}
+            sheetForCanvas={sheetForCanvas}
+            draftViewSpec={draftViewSpec}
+            activeViewId={activeViewId}
+            activeViewLabel={activeViewLabel}
+            activeLayerName={activeLayerName}
+            activeLayerVisible={cadActiveLayer?.visible !== false}
+            activeLayerLocked={Boolean(cadActiveLayer?.locked)}
+            activeSheetScale={activeSheetScale}
+            selectedLayerName={selectedLayerName}
+            selectedIds={selectedIds}
+            creationStep={creationStep}
+            projectionSource={projectionSource}
+            onProjectionSourceChange={setProjectionSource}
+            cadStatusPrompt={cadStatusPrompt}
+            cadInspectorSources={cadInspectorSources}
+            propertiesBarProps={propertiesBarProps}
+            engineeringDrawings={engineeringDrawings}
+            cadDiagnosticCount={cadDiagnosticCount}
+            showProjectionDiagnostics={showProjectionDiagnostics}
+            layerNotice={layerNotice}
+            onSelect={updateSelection}
+            onBoxSelect={selectBox}
+            onDragEnd={handleDragEnd}
+            onEditSelected={editSelectedGeometry}
+            onViewSelect={setActiveViewId}
+            onViewLayoutChange={handleViewLayoutChange}
+            onCreateAt={handleCanvasCreationClick}
+          />
+        </Suspense>
+      ) : document.workspace === "calculus" ? (
+        <Suspense fallback={<WorkspaceLoadingFallback label="正在加载大学高数工作台…" />}>
+          <CalculusWorkbench
+            document={document}
+            inspectorWidth={inspectorWidth}
+            onInspectorResize={resizeInspector}
+            leftDockOpen={leftDockOpen}
+            rightDockOpen={rightDockOpen}
+            onToggleLeftDock={() => setLeftDockOpen((open) => !open)}
+            onToggleRightDock={() => setRightDockOpen((open) => !open)}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen((open) => !open)}
+            copilotDrawer={copilotDrawer}
+          />
+        </Suspense>
       ) : document.workspace === "digital" ? (
-        <DigitalLogicWorkbench
-          copilotOpen={copilotOpen}
-          onToggleCopilot={() => setCopilotOpen((open) => !open)}
-          copilotDrawer={copilotDrawer}
-        />
+        <Suspense fallback={<WorkspaceLoadingFallback label="正在加载数字电路工作台…" />}>
+          <DigitalLogicWorkbench
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen((open) => !open)}
+            copilotDrawer={copilotDrawer}
+          />
+        </Suspense>
       ) : document.workspace === "finance" ? (
-        <FinanceWorkbench
-          copilotOpen={copilotOpen}
-          onToggleCopilot={() => setCopilotOpen((open) => !open)}
-          copilotDrawer={copilotDrawer}
-        />
+        <Suspense fallback={<WorkspaceLoadingFallback label="正在加载专业金融分析工作台…" />}>
+          <FinanceWorkbench
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen((open) => !open)}
+            copilotDrawer={copilotDrawer}
+          />
+        </Suspense>
       ) : (
         <div className="workbench" data-left-open={leftDockOpen ? "true" : "false"} data-right-open={rightDockOpen ? "true" : "false"} data-copilot-open={copilotOpen ? "true" : "false"}>
         {activeGhostDraft && (
@@ -1339,14 +1326,14 @@ export function App() {
       {document.workspace !== "cad" && document.workspace !== "calculus" && document.workspace !== "digital" && document.workspace !== "finance" && guidance && <GuidanceHint text={guidance} onDismiss={() => setGuidance(null)} />}
       {/* 项目包（`.mcanvas` 导出/导入 + 附件）：文件级动作，与"打开/保存 .mgeo"同一组入口。
           导入走的是 `load` —— 与打开文件**同一条路**（换文档 + 换一世），所以不需要第二套逻辑。 */}
-      {packagePanelOpen && <ProjectPackagePanel
+      {packagePanelOpen && <Suspense fallback={<WorkspaceLoadingFallback label="正在加载项目包面板…" />}><ProjectPackagePanel
         document={document}
         projectId="local"
         onImported={load}
         onNotice={(notice) => setFileError(notice.kind === "error" ? notice.text : null)}
         onClose={() => setPackagePanelOpen(false)}
         unavailableReason={desktopRuntimeHint}
-      />}
+      /></Suspense>}
     </div> : activeModule === "agent" ? <div className="app-module" data-module="agent">
       <WorkspaceHeader title="Agent 工作区" />
       <div className="agent-run-layout">
@@ -1376,7 +1363,9 @@ export function App() {
       </div>}
     </div> : <div className="app-module" data-module="settings">
       <WorkspaceHeader title="应用设置" />
-      <SettingsWorkspace unavailableReason={desktopRuntimeHint} onBack={() => setActiveModule("traditional")} />
+      <Suspense fallback={<WorkspaceLoadingFallback label="正在加载应用设置…" />}>
+        <SettingsWorkspace unavailableReason={desktopRuntimeHint} onBack={() => setActiveModule("traditional")} />
+      </Suspense>
     </div>}
     <input ref={fileInputRef} hidden aria-label="加载 .mgeo 文件" type="file" accept=".mgeo,application/json" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; file.text().then(load).catch(() => setFileError("无法读取 .mgeo 文件")); event.target.value = "" }} />
   </div>

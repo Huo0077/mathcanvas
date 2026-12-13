@@ -110,11 +110,11 @@ describe("MathCanvas workbench", () => {
     expect(useSceneStore.getState().document.constraints).toEqual([])
   })
 
-  it("routes the CAD workspace to four engineering drawing views", () => {
+  it("routes the CAD workspace to four engineering drawing views", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
 
-    const engineeringDrawing = screen.getByRole("main", { name: "工程制图视图" })
+    const engineeringDrawing = await screen.findByRole("main", { name: "工程制图视图" })
     expect(engineeringDrawing).toBeTruthy()
     expect(engineeringDrawing.querySelectorAll("[data-drawing-view]")).toHaveLength(4)
     expect(screen.getAllByText("暂无可投影的空间对象")).toHaveLength(4)
@@ -132,7 +132,7 @@ describe("MathCanvas workbench", () => {
    * 于是切到"投影立体几何"之后，明明看得见的空间对象会被标成**"来源已删除"**。
    * 源 id 落在哪一份文档由来源上下文决定，不能假定它就是布局文档。
    */
-  it("resolves engineering sources in the projected document instead of calling them deleted", () => {
+  it("resolves engineering sources in the projected document instead of calling them deleted", async () => {
     const layout = withDocumentLayout({
       ...createEmptyDocument("cad"),
       // 图纸视图记录来源 id —— 这在"先建空间模型、再在图纸里标注"的正常流程里必然发生。
@@ -155,7 +155,7 @@ describe("MathCanvas workbench", () => {
     render(<App />)
 
     // 布局文档里没有这个 id —— 缺陷状态下这里显示的是裸 id「来源 point3-1」。
-    expect(screen.getByRole("region", { name: "模型与图纸树" }).textContent).toContain("空间点 A")
+    expect((await screen.findByRole("region", { name: "模型与图纸树" })).textContent).toContain("空间点 A")
 
     // 切到"立体几何"来源之后，检查器必须仍认识这个来源，而不是宣称它被删了。
     fireEvent.click(screen.getByRole("button", { name: "改为投影立体几何的模型" }))
@@ -165,7 +165,7 @@ describe("MathCanvas workbench", () => {
     expect(sources?.querySelector('[data-source-id="point3-1"]')?.getAttribute("data-missing")).toBe("false")
   })
 
-  it("routes CAD source selection back through the shared application state", () => {
+  it("routes CAD source selection back through the shared application state", async () => {
     const cadDocument = {
       ...createEmptyDocument("cad"),
       primitives: [{ id: "point3-1", type: "point3" as const, position: { x: 2, y: 3, z: 4 }, label: "A" }]
@@ -173,13 +173,13 @@ describe("MathCanvas workbench", () => {
     useSceneStore.getState().replace(cadDocument)
     render(<App />)
 
-    const sourceButtons = screen.getAllByRole("button", { name: /point3-1/ })
+    const sourceButtons = await screen.findAllByRole("button", { name: /point3-1/ })
     expect(sourceButtons).toHaveLength(4)
     fireEvent.click(sourceButtons[0])
     expect(sourceButtons.every((button) => button.getAttribute("data-selected") === "true")).toBe(true)
   })
 
-  it("creates a linear engineering annotation from two selected space points", () => {
+  it("creates a linear engineering annotation from two selected space points", async () => {
     const cadDocument = {
       ...createEmptyDocument("cad"),
       primitives: [
@@ -190,7 +190,7 @@ describe("MathCanvas workbench", () => {
     useSceneStore.getState().replace(cadDocument)
     render(<App />)
 
-    const sourceButtons = screen.getAllByRole("button", { name: /point3-/ })
+    const sourceButtons = await screen.findAllByRole("button", { name: /point3-/ })
     fireEvent.click(sourceButtons[0])
     fireEvent.click(sourceButtons[1], { shiftKey: true })
     fireEvent.click(screen.getByRole("tab", { name: "工程标注" }))
@@ -212,7 +212,7 @@ describe("MathCanvas workbench", () => {
     expect(commandButton("添加椭圆")).toBeTruthy()
   })
 
-  it("still opens a legacy document saved in the retired workspace without crashing", () => {
+  it("still opens a legacy document saved in the retired workspace without crashing", async () => {
     const legacy = {
       ...createEmptyDocument("calculus"),
       primitives: [{ id: "fn-1", type: "function" as const, expression: "x*x", domain: [-1, 1] as [number, number], label: "旧函数" }]
@@ -222,7 +222,7 @@ describe("MathCanvas workbench", () => {
 
     // Compatibility promise: it opens, its objects are listed (so they can be inspected and deleted),
     // and the retired workspace is still not offered as a destination.
-    expect(screen.getByText("旧函数", { selector: ".object-name" })).toBeTruthy()
+    expect(await screen.findByText("旧函数", { selector: ".object-name" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "微积分" })).toBeNull()
   })
 
@@ -277,10 +277,10 @@ describe("MathCanvas workbench", () => {
     expect(redoButton().disabled).toBe(false)
   })
 
-  it("creates and activates layers from the CAD layer tree", () => {
+  it("creates and activates layers from the CAD layer tree", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
-    fireEvent.click(screen.getByRole("tab", { name: "图层树" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "图层树" }))
 
     expect(screen.getByRole("button", { name: "几何" })).toBeTruthy()
 
@@ -291,10 +291,10 @@ describe("MathCanvas workbench", () => {
     expect(useSceneStore.getState().document.activeLayerId).toBe("layer-1")
   })
 
-  it("selects a sheet view from the CAD drawing tree and toggles its visibility", () => {
+  it("selects a sheet view from the CAD drawing tree and toggles its visibility", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
-    fireEvent.click(screen.getByRole("tab", { name: "图纸树" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "图纸树" }))
 
     const tree = screen.getByRole("region", { name: "模型与图纸树" })
     fireEvent.click(within(tree).getByRole("button", { name: "主视图" }))
@@ -304,19 +304,19 @@ describe("MathCanvas workbench", () => {
     expect(useSceneStore.getState().document.drawingViews?.find((view) => view.id === "view-front")?.visible).toBe(false)
   })
 
-  it("scales a projection viewport and persists the layout on the document", () => {
+  it("scales a projection viewport and persists the layout on the document", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
 
-    fireEvent.click(screen.getByRole("button", { name: "放大 主视图" }))
+    fireEvent.click(await screen.findByRole("button", { name: "放大 主视图" }))
 
     expect(useSceneStore.getState().document.drawingViews?.find((view) => view.id === "view-front")?.scale).toBe(1.5)
   })
 
-  it("drafts 2D geometry into the active layer and hides it with that layer", () => {
+  it("drafts 2D geometry into the active layer and hides it with that layer", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
-    fireEvent.click(screen.getByRole("button", { name: "2D 绘图" }))
+    fireEvent.click(await screen.findByRole("button", { name: "2D 绘图" }))
     fireEvent.click(commandButton("添加点"))
 
     expect(useSceneStore.getState().document.primitives[0]).toMatchObject({ type: "point", layerId: "layer-geometry" })
@@ -328,10 +328,10 @@ describe("MathCanvas workbench", () => {
     expect(pointObjectRows()).toHaveLength(0)
   })
 
-  it("refuses to draft on a hidden layer and explains the rejection in the status bar", () => {
+  it("refuses to draft on a hidden layer and explains the rejection in the status bar", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "工程制图" }))
-    fireEvent.click(screen.getByRole("tab", { name: "图层树" }))
+    fireEvent.click(await screen.findByRole("tab", { name: "图层树" }))
     fireEvent.click(screen.getByRole("button", { name: "隐藏 几何" }))
     fireEvent.click(screen.getByRole("button", { name: "2D 绘图" }))
     fireEvent.click(commandButton("添加点"))
@@ -1888,11 +1888,11 @@ describe("MathCanvas workbench", () => {
     expect(primitives.some((primitive) => primitive.type === "section")).toBe(true)
   })
 
-  it("shows a WebGL fallback state instead of a silent blank 3D canvas", () => {
+  it("shows a WebGL fallback state instead of a silent blank 3D canvas", async () => {
     render(<App />)
     fireEvent.click(screen.getByRole("button", { name: "立体几何" }))
 
-    expect(screen.getByText(/不支持 WebGL/)).toBeTruthy()
+    expect(await screen.findByText(/不支持 WebGL/)).toBeTruthy()
   })
 
   it("disables projected exports in the 3D workspace and keeps them in planar workspaces", () => {

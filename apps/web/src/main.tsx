@@ -14,14 +14,9 @@ import { App } from "./App"
 import { AppErrorBoundary } from "./components/AppErrorBoundary"
 import { invokeDesktop, isDesktopShell } from "./services/desktopRuntime"
 import "./styles/global.css"
-// Agent 工作区（模块 B）自成一套版式：单独一份样式表，改动它不会碰到画布的那套规则。
+// Agent 工作区样式表在 Block 4 随 Agent 组件下沉；其余非首屏工作区（settings / calculus / digital / finance）已随对应懒加载组件按需拆包。
 import "./styles/agent.css"
-// 模型服务（模块 C）：配置表单的版式，同样与画布那套规则互不干扰。
-import "./styles/settings.css"
 import "./styles/workspace-layout.css"
-import "./styles/calculus.css"
-import "./styles/digital.css"
-import "./styles/finance.css"
 
 applyReducedMotion(loadReducedMotion())
 applyFontScale(loadFontScale())

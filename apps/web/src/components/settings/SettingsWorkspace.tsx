@@ -1,3 +1,4 @@
+import "../../styles/settings.css"
 import { useState } from "react"
 import { loadViewPreference3d, saveViewPreference3d, type ViewPreference3d } from "../../persistence/draftStorage"
 import { parseMathLabelRuns } from "../../mathLabelTypography"

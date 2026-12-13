@@ -36,5 +36,24 @@ const ATOMIC_WRITE_ARTIFACTS = [/\.tmpdir[\\/]/, /\.tmp$/]
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   define: { "import.meta.env.VITE_MATHCANVAS_BUILD": JSON.stringify(command === "build" ? buildFingerprint() : "") },
-  server: { watch: { ignored: ATOMIC_WRITE_ARTIFACTS } }
+  server: { watch: { ignored: ATOMIC_WRITE_ARTIFACTS } },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, "/")
+          if (normalized.includes("/node_modules/three/")) return "vendor-three"
+          if (
+            normalized.includes("/node_modules/react/") ||
+            normalized.includes("/node_modules/react-dom/") ||
+            normalized.includes("/node_modules/scheduler/") ||
+            normalized.includes("/node_modules/zustand/")
+          ) {
+            return "vendor-react"
+          }
+          return undefined
+        }
+      }
+    }
+  }
 }))

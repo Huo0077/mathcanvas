@@ -1,3 +1,4 @@
+import "../../styles/calculus.css"
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react"
 
 import type { GeometryDocument } from "@draw/dsl"

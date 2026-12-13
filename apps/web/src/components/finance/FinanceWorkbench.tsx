@@ -1,3 +1,4 @@
+import "../../styles/finance.css"
 import {
   useEffect,
   useId,

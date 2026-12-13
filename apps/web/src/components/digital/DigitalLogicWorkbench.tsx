@@ -1,3 +1,4 @@
+import "../../styles/digital.css"
 import {
   useCallback,
   useEffect,
