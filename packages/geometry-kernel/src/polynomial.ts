@@ -90,15 +90,10 @@ export function rationalToNumber(value: Rational): number {
   return Number(value.numerator) / Number(value.denominator)
 }
 
-const qZero = rational(0n)
 const qOne = rational(1n)
 
 function qAdd(first: Rational, second: Rational): Rational {
   return rational(first.numerator * second.denominator + second.numerator * first.denominator, first.denominator * second.denominator)
-}
-
-function qSub(first: Rational, second: Rational): Rational {
-  return rational(first.numerator * second.denominator - second.numerator * first.denominator, first.denominator * second.denominator)
 }
 
 function qMul(first: Rational, second: Rational): Rational {

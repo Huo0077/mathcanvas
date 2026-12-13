@@ -171,8 +171,6 @@ describe("见证坐标 + 折角反求（2026-10-17）", () => {
     const B = { x: 8, y: 0, z: 0 }
     const C = { x: 9, y: Math.sqrt(3), z: 0 }
     const D = { x: 7.5, y: (5 * Math.sqrt(3)) / 2, z: 0 }
-    const E = { x: 3, y: Math.sqrt(3), z: 0 }
-    const F = { x: 4, y: 0, z: 0 }
     const plan = {
       schemaVersion: PLAN_SCHEMA_VERSION,
       kind: "plan",

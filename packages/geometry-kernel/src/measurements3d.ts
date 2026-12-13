@@ -1,4 +1,4 @@
-import type { Face3Primitive, Line3Primitive, Measurement3, Plane3Primitive, Polyhedron3Primitive, PrimitiveSpec, Point3Primitive, Vector3 } from "@draw/dsl"
+import type { Face3Primitive, Measurement3, Polyhedron3Primitive, PrimitiveSpec, Vector3 } from "@draw/dsl"
 
 import { addVector3, crossVector3, distanceVector3, dotVector3, lengthVector3, normalizeVector3, planeFromPoints, subtractVector3, type Plane3 } from "./geometry3d"
 import { dihedralAngleDetail3, lineAngleDetail3, linePlaneAngleDetail3, sharedRingEdge3 } from "./markers3d"

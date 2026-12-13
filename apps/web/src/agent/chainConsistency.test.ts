@@ -20,7 +20,6 @@ const A: Point = { x: 0, y: 0, z: 0 }
 const B: Point = { x: 0, y: 2, z: 0 }
 const C: Point = { x: 2, y: 1, z: 0 }
 const D: Point = { x: 2, y: 0, z: 0 }
-const M: Point = { x: 1, y: 0, z: 0 }
 const P: Point = { x: 1, y: 0, z: 2 }
 
 function plan(overrides: { cd?: number; mParameter?: number } = {}): Extract<PlanEnvelope, { kind: "plan" }> {

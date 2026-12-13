@@ -705,10 +705,6 @@ function points3Of(prims: readonly Record<string, unknown>[]): Map<string, Vec3>
   return inspectPointAndPrimitiveIntegrity(prims).pts3
 }
 
-function points2Of(prims: readonly Record<string, unknown>[]): Map<string, Vec2> {
-  return inspectPointAndPrimitiveIntegrity(prims).pts2
-}
-
 function labelsOf(prims: readonly Record<string, unknown>[]): Set<string> {
   const set = new Set<string>()
   for (const p of prims) {

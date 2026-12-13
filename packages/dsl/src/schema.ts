@@ -1,4 +1,4 @@
-import type { GeometryDocument, PrimitiveSpec, ValidationResult, Vector3 } from "./types"
+import type { ValidationResult, Vector3 } from "./types"
 import { MEASUREMENT_METRICS } from "./types"
 import { isSampledPrimitiveType } from "./sampledTypes"
 

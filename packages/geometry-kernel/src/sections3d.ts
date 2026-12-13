@@ -59,10 +59,6 @@ export function orderSectionPoints3(points: Vector3[], plane: Plane3): Vector3[]
   return points.length < 3 ? [...points] : orderConvexRing(points, plane)
 }
 
-function polygonPerimeter(points: Vector3[]): number {
-  return points.reduce((sum, point, index) => sum + lengthVector3(subtractVector3(points[(index + 1) % points.length], point)), 0)
-}
-
 function polygonArea(points: Vector3[]): number {
   if (points.length < 3) return 0
   const origin = points[0]

@@ -25,7 +25,6 @@ import {
 const ellipse: EllipsePrimitive = { id: "e", type: "ellipse", center: { x: 0, y: 0 }, radiusX: 4, radiusY: 1 }
 const circleLike: EllipsePrimitive = { id: "ec", type: "ellipse", center: { x: 0, y: 0 }, radiusX: 2, radiusY: 2 }
 const hyperbola: HyperbolaPrimitive = { id: "h", type: "hyperbola", center: { x: 0, y: 0 }, radiusX: 3, radiusY: 2, axis: "x" }
-const parabola: ParabolaPrimitive = { id: "p", type: "parabola", vertex: { x: 0, y: 0 }, focalParameter: 2, axis: "y" }
 
 describe("linear constraints", () => {
   const segment = segmentConstraint("s", { x: 0, y: 0 }, { x: 4, y: 0 })

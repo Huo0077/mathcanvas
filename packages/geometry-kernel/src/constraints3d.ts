@@ -1,4 +1,4 @@
-import type { ConstraintSpec, Face3Primitive, Line3Primitive, Plane3Primitive, PrimitiveSpec, Point3Primitive, Vector3 } from "@draw/dsl"
+import type { ConstraintSpec, Face3Primitive, Plane3Primitive, PrimitiveSpec, Point3Primitive, Vector3 } from "@draw/dsl"
 
 import { addVector3, crossVector3, dotVector3, lengthVector3, normalizeVector3, planeFromPoints, scaleVector3, subtractVector3 } from "./geometry3d"
 

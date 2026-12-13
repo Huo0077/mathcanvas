@@ -22,7 +22,6 @@ import { GraphicsView } from "./components/GraphicsView"
 import { GuidanceHint } from "./components/GuidanceHint"
 import { WorkspaceLoadingFallback } from "./components/WorkspaceLoadingFallback"
 import { IMAGE_READER_UI_ENABLED } from "./featureFlags"
-import { guidanceFor } from "./guidance"
 import { LayerTree } from "./components/LayerTree"
 import { PropertiesBar, type PropertiesBarProps } from "./components/PropertiesBar"
 import { buildTeachingSolid } from "./spatialSolidCommands"
@@ -360,7 +359,6 @@ export function App() {
   }, [])
   const desktopRuntimeHint = desktopInfo ? undefined : "密钥保存在原生端安全凭据库中，需要桌面版（Windows / Linux）或 Android 应用；当前在浏览器里运行，配置无法保存。"
   const slope = document.parameters.slope
-  const slopeLine = useMemo(() => document.primitives.find((primitive) => primitive.id === "line-slope"), [document.primitives])
   // Projection geometry is derived once per revision and shared by the four viewports and every exporter.
   /**
    * **显示与导出必须解析同一个来源**（Task 0.6 Step 3，计划点名的"display and export use the

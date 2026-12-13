@@ -93,7 +93,6 @@ export class DynamicPoint {
 
   /** 把 {parameter, branch} 写进去并同步坐标。所有状态变更的唯一出口。 */
   private apply(parameter: number, branch: number, snapDistance: number, converged: boolean, clamped: boolean): PointMoveResult {
-    const bounds = this.constraint.parameterBounds(branch)
     const previousPoint = this.pointValue
     const previousParameter = this.parameterValue
     this.branchValue = branch

@@ -1,7 +1,7 @@
 import type { GeometryDocument } from "@draw/dsl"
 import { canonicalPointName } from "@draw/geometry-kernel"
 
-import { ACTIONS, type ActionId } from "./actionRegistry"
+import { ACTIONS } from "./actionRegistry"
 import { readFoldTransformations } from "./figureIntent"
 import { normalizeGeometryPrompt } from "./latexNormalisation"
 import { parseObligationWithLegacy, type ObligationIR } from "./obligationIR"
