@@ -1,7 +1,5 @@
 import { encodeMgeo, type GeometryDocument } from "@draw/dsl"
 
-import { exportCsv, exportSvg } from "./exporters"
-import { collectHtmlOmissions, exportHtmlSnapshot } from "./htmlExporter"
 import { invokeDesktop, isDesktopShell, readDesktopRuntime } from "../services/desktopRuntime"
 import type { ProjectedDrawing } from "../projectionVisuals"
 
@@ -82,8 +80,8 @@ function blobToBase64(blob: Blob): Promise<string> {
 export interface FileExports {
   save(): void
   exportSvgFile(format?: VectorExportFormat): Promise<void>
-  exportCsvFile(): void
-  exportPngFile(): void
+  exportCsvFile(): Promise<void>
+  exportPngFile(): Promise<void>
   exportHtmlFile(): Promise<void>
 }
 
@@ -195,23 +193,24 @@ export function createFileExports(dependencies: FileExportDependencies): FileExp
       }
       const content = getDocument().workspace === "cad"
         ? (await import("./engineeringExporters")).exportEngineeringSvg(getExportableDrawings())
-        : exportSvg(getDocument())
+        : (await import("./exporters")).exportSvg(getDocument())
       download(content, "image/svg+xml", "svg")
       setFileError(null)
     } catch (error) { reportFileError(error, "无法导出 SVG 文件") }
   }
 
-  const exportCsvFile = () => {
-    try { download(exportCsv(getDocument()), "text/csv;charset=utf-8", "csv"); setFileError(null) } catch (error) { reportFileError(error, "无法导出 CSV 文件") }
+  const exportCsvFile = async () => {
+    try {
+      const { exportCsv } = await import("./exporters")
+      download(exportCsv(getDocument()), "text/csv;charset=utf-8", "csv")
+      setFileError(null)
+    } catch (error) { reportFileError(error, "无法导出 CSV 文件") }
   }
 
-  /**
-   * PNG 走"先把 SVG 渲染成图片再画进 canvas"这一步：没有这条路径就只能让用户自己截图。
-   * `image.onload` 是异步的，所以错误分三处上报（不支持 canvas / 渲染失败 / 编码失败），
-   * 而不是统一吞成一句"导出失败"。
-   */
-  const exportPngFile = () => {
+  /** 将 SVG 栅格化到离屏 canvas 导出 PNG；按不支持 canvas / 渲染失败 / 编码失败分别上报错误。 */
+  const exportPngFile = async () => {
     try {
+      const { exportSvg } = await import("./exporters")
       const svgUrl = URL.createObjectURL(new Blob([exportSvg(getDocument())], { type: "image/svg+xml" }))
       const image = new Image()
       image.onload = () => {
@@ -249,10 +248,11 @@ export function createFileExports(dependencies: FileExportDependencies): FileExp
       const drawings = isCad ? getExportableDrawings() : []
       const svg = isCad
         ? (await import("./engineeringExporters")).exportEngineeringSvg(drawings)
-        : exportSvg(document)
+        : (await import("./exporters")).exportSvg(document)
       // 桌面外壳给真版本；浏览器里 `info` 是 null，如实写 unknown（不编号、也不省略）。
       const runtime = await readDesktopRuntime()
       const appVersion = runtime.ok && runtime.info ? runtime.info.appVersion : "unknown"
+      const { collectHtmlOmissions, exportHtmlSnapshot } = await import("./htmlExporter")
       const html = exportHtmlSnapshot({
         document,
         svg,

@@ -105,9 +105,9 @@ describe("file exports", () => {
     expect(downloads).toEqual(["初版.mgeo", "改过名.mgeo"])
   })
 
-  it("exports CSV of the planar document", () => {
+  it("exports CSV of the planar document", async () => {
     const exports = harness(() => document3d("平面"))
-    exports.exportCsvFile()
+    await exports.exportCsvFile()
     expect(downloads).toEqual(["平面.csv"])
     expect(errors).toEqual([null])
   })

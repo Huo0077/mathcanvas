@@ -1,6 +1,6 @@
 import { encodeMgeo, type GeometryDocument } from "@draw/dsl"
 
-import { isUnexportableType } from "../services/exportService"
+import { isUnexportableType } from "../services/unexportableTypes"
 
 /**
  * **HTML 导出**（自包含快照 + 可再导入存档）。

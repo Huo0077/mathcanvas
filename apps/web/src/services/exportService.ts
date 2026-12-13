@@ -2,6 +2,9 @@ import type { GeometryDocument } from "@draw/dsl"
 
 import { collectWinAnsiLoss } from "@draw/agent-core"
 import type { ProjectedDrawing } from "../projectionVisuals"
+import { isUnexportableType } from "./unexportableTypes"
+
+export { isUnexportableType }
 
 /**
  * **导出预检**（Task 0.6 Step 4）。
@@ -58,36 +61,8 @@ export interface ExportPlanInput {
   geometryDocumentId: string
 }
 
-/**
- * 投影**画不出来**、因此也导不出去的类型。
- *
- * 判据是"投影器会不会为它产出可写出的图元"，而不是"它是不是一个好对象"：
- * 平面交点集合、轨迹、连接、以及 3D 的解析交线/交面都在这条线之外。
- */
-const UNEXPORTABLE_TYPES = new Set([
-  "connection",
-  "locus",
-  "intersectionSet",
-  "analysisSet",
-  "intersectionLine",
-  "intersectionFace",
-  "intersectionPoint3",
-  "section",
-  "intersectionSolid"
-])
-
-/**
- * 这一类图元**投影不出来、导出器也不画**。
- *
- * 导出成函数而不是把那个 `Set` 暴露出去：调用方只该问"这一类算不算漏"，
- * 不该能改这张表。`htmlExporter` 的"这次漏了什么"复用**同一份**规则 ——
- * 两处各写一张表必然分叉，而分叉的症状是"界面说有损失、文件里说没有"。
- */
-export function isUnexportableType(type: string): boolean {
-  return UNEXPORTABLE_TYPES.has(type)
-}
-
-/** WinAnsi 装不下的字符：DXF 的文本编码是 WinAnsi，中文会被写成 `?`。 */function collectFontLoss(document: GeometryDocument, format: ExportFormat): FontLoss[] {
+/** WinAnsi 装不下的字符：DXF 的文本编码是 WinAnsi，中文会被写成 `?`。 */
+function collectFontLoss(document: GeometryDocument, format: ExportFormat): FontLoss[] {
   // 只有走 WinAnsi 的格式需要报这条；SVG / PDF 能带 UTF-8。
   // 规则本身在 `@draw/agent-core`：Agent 侧的导出预检也要报同一条损失，
   // 两处各写一份必然分叉（而分叉的症状是"界面说有损失、Agent 说没有"）。
@@ -120,7 +95,7 @@ export function buildExportPlan(input: ExportPlanInput): ExportPlan {
   const projected = new Set(projectedEntityIds)
   for (const primitive of sourceDocument.primitives) {
     if (projected.has(primitive.id)) continue
-    if (!UNEXPORTABLE_TYPES.has(primitive.type)) continue
+    if (!isUnexportableType(primitive.type)) continue
     omitted.push({ sourceId: primitive.id, kind: primitive.type, reason: `${primitive.type} cannot be projected, so it is not supported by the ${format} exporter` })
   }
 

@@ -24,7 +24,6 @@ applyCanvasLabelPrefs(loadCanvasLabelPrefs())
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppErrorBoundary scope="app">
-      {/* 纸纹滤镜由 `App` 自己渲染（它的 CSS 就在 App 的可视子树里，见 `components/PaperTexture.tsx`）。 */}
       <App />
     </AppErrorBoundary>
   </StrictMode>
