@@ -85,14 +85,17 @@ import {
 } from "@draw/geometry-kernel"
 
 import { CalculusCanvas2D } from "./CalculusCanvas2D"
+import { Extrema1DLeftControls, Extrema1DRightDiagnostics } from "./CalculusExtrema1DPanels"
 import { CalculusParametricPolarCanvas } from "./CalculusParametricPolarCanvas"
 import { ParametricPolarLeftControls, ParametricPolarRightDiagnostics } from "./CalculusParametricPolarPanels"
+import { Phase2LeftControls, Phase2RightDiagnostics } from "./CalculusPhase2Panels"
 import { CalculusPhase3Canvas } from "./CalculusPhase3Canvas"
 import { Phase3LeftControls, Phase3RightDiagnostics } from "./CalculusPhase3Panels"
 import { CalculusPhase4Canvas } from "./CalculusPhase4Canvas"
 import { Phase4LeftControls, Phase4RightDiagnostics } from "./CalculusPhase4Panels"
 import { CalculusSurface3D } from "./CalculusSurface3D"
-import { MathFormulaInput, MathKeyboardDock } from "./MathFormulaInput"
+import { defaultBoundsFor1D, fmtNum } from "./calculusFormatters"
+import { MathKeyboardDock } from "./MathFormulaInput"
 import {
   CALCULUS_MODULES,
   SMART_PROMPT_CHIPS,
@@ -128,29 +131,6 @@ interface CalculusWorkbenchProps {
   copilotOpen?: boolean
   onToggleCopilot?: () => void
   copilotDrawer?: ReactNode
-}
-
-function defaultBoundsFor1D(domain: [number, number], yRange: [number, number]): ViewportBounds2D {
-  const xPad = Math.max(0.4, (domain[1] - domain[0]) * 0.12)
-  return {
-    xMin: domain[0] - xPad,
-    xMax: domain[1] + xPad,
-    yMin: yRange[0],
-    yMax: yRange[1]
-  }
-}
-
-function fmtNum(v: number, digits = 4): string {
-  if (!Number.isFinite(v)) return "—"
-  const clean = Math.abs(v) < 1e-7 ? 0 : v
-  return Number(clean.toFixed(digits)).toString()
-}
-
-function fmtEigenvalue(z: ComplexNumber): string {
-  const re = fmtNum(z.re, 2)
-  if (Math.abs(z.im) < 1e-4) return re
-  const im = fmtNum(Math.abs(z.im), 2)
-  return `${re} ${z.im >= 0 ? "+" : "−"} ${im}i`
 }
 
 export function CalculusWorkbench({
@@ -1559,209 +1539,42 @@ export function CalculusWorkbench({
           )}
 
           {activeModule === "extrema1d" && (
-            <>
-              <section className="calculus-card">
-                <h2>目标函数与闭区间</h2>
-                <MathFormulaInput
-                  label="函数表达式 f(x)"
-                  prefix="f(x) ="
-                  value={expr1D}
-                  onChange={(next) => {
-                    setExpr1D(next)
-                    setFocusedExtremaIndex(null)
-                  }}
-                  placeholder="支持 2x^3 - 3x + 1、sin^2(x)、arcsin(x) 或粘贴 LaTeX"
-                />
-                <div className="calculus-domain-row">
-                  <label className="calculus-field">
-                    <span>左端点 a</span>
-                    <input
-                      type="number"
-                      step="0.2"
-                      value={domainAInput}
-                      onChange={(e) => {
-                        setDomainAInput(e.target.value)
-                        setCustomBounds1D(null)
-                      }}
-                    />
-                  </label>
-                  <label className="calculus-field">
-                    <span>右端点 b</span>
-                    <input
-                      type="number"
-                      step="0.2"
-                      value={domainBInput}
-                      onChange={(e) => {
-                        setDomainBInput(e.target.value)
-                        setCustomBounds1D(null)
-                      }}
-                    />
-                  </label>
-                </div>
-                <div className="calculus-inline-actions" role="group" aria-label="快捷闭区间">
-                  {([
-                    ["[-2.2, 2.5]", "-2.2", "2.5"],
-                    ["[-π, π]", "-3.1416", "3.1416"],
-                    ["[-5, 5]", "-5", "5"]
-                  ] as const).map(([label, aVal, bVal]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className="calculus-chip-btn"
-                      onClick={() => {
-                        setDomainAInput(aVal)
-                        setDomainBInput(bVal)
-                        setCustomBounds1D(null)
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <label className="calculus-check">
-                  <input
-                    type="checkbox"
-                    checked={enableCompareG}
-                    onChange={(e) => setEnableCompareG(e.target.checked)}
-                  />
-                  <span>叠加对比函数 g(x)（求交点与围成面积）</span>
-                </label>
-
-                {enableCompareG && (
-                  <MathFormulaInput
-                    label="对比函数 g(x)"
-                    prefix="g(x) ="
-                    value={expr1DG}
-                    onChange={setExpr1DG}
-                    placeholder="例如：2x - 1 或 cos(x)"
-                  />
-                )}
-              </section>
-
-              <section className="calculus-card">
-                <h2>切线探针与极限点设置</h2>
-                <label className="calculus-check">
-                  <input
-                    type="checkbox"
-                    checked={showTangentProbe}
-                    onChange={(e) => setShowTangentProbe(e.target.checked)}
-                  />
-                  <span>在画布显示任意点 x₀ 切线与法线</span>
-                </label>
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>切点横坐标 x₀</span>
-                    <output>{fmtNum(tangentX0, 3)}</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={parsedDomain1D[0]}
-                    max={parsedDomain1D[1]}
-                    step={(parsedDomain1D[1] - parsedDomain1D[0]) / 200}
-                    value={Math.max(parsedDomain1D[0], Math.min(parsedDomain1D[1], tangentX0))}
-                    onChange={(e) => {
-                      setTangentX0(Number(e.target.value))
-                      if (!showTangentProbe) setShowTangentProbe(true)
-                    }}
-                  />
-                </label>
-
-                <div className="calculus-field">
-                  <span>极限趋近目标（x → x₀ / ±∞）</span>
-                  <div className="calculus-inline-actions" role="group" aria-label="快捷极限点">
-                    <button
-                      type="button"
-                      className={`calculus-chip-btn${limitMode === "point" && limitX0Input === "0" ? " primary" : ""}`}
-                      onClick={() => { setLimitMode("point"); setLimitX0Input("0") }}
-                    >
-                      x→0
-                    </button>
-                    <button
-                      type="button"
-                      className={`calculus-chip-btn${limitMode === "point" && limitX0Input === "1" ? " primary" : ""}`}
-                      onClick={() => { setLimitMode("point"); setLimitX0Input("1") }}
-                    >
-                      x→1
-                    </button>
-                    <button
-                      type="button"
-                      className={`calculus-chip-btn${limitMode === "pos_inf" ? " primary" : ""}`}
-                      onClick={() => setLimitMode("pos_inf")}
-                    >
-                      x→+∞
-                    </button>
-                    <button
-                      type="button"
-                      className={`calculus-chip-btn${limitMode === "neg_inf" ? " primary" : ""}`}
-                      onClick={() => setLimitMode("neg_inf")}
-                    >
-                      x→−∞
-                    </button>
-                  </div>
-                  {limitMode === "point" && (
-                    <input
-                      type="number"
-                      aria-label="极限点 x0"
-                      step="0.1"
-                      value={limitX0Input}
-                      onChange={(e) => setLimitX0Input(e.target.value)}
-                    />
-                  )}
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>可视化图层</h2>
-                <div className="calculus-checks">
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showIntegralArea} onChange={(e) => setShowIntegralArea(e.target.checked)} />
-                    <span>填充定积分有向面积 ∫f(x)dx</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showRoots1D} onChange={(e) => setShowRoots1D(e.target.checked)} />
-                    <span>标注方程零点 f(x) = 0</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showDerivative} onChange={(e) => setShowDerivative(e.target.checked)} />
-                    <span>显示导函数曲线 f&apos;(x)</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showHorizontalTangents} onChange={(e) => setShowHorizontalTangents(e.target.checked)} />
-                    <span>极值处绘制水平切线</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showInflections} onChange={(e) => setShowInflections(e.target.checked)} />
-                    <span>标注拐点（凹凸性转变）</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showAsymptotes} onChange={(e) => setShowAsymptotes(e.target.checked)} />
-                    <span>显示垂直 / 水平 / 斜渐近线</span>
-                  </label>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>大学高数 / 考研预设</h2>
-                <div className="calculus-preset-list">
-                  {EXTREMA_1D_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="calculus-preset-btn"
-                      data-active={expr1D === preset.expression}
-                      onClick={() => apply1DPreset(preset)}
-                    >
-                      <span className="calculus-preset-top">
-                        <strong>{preset.title}</strong>
-                        <small>{preset.courseTag}</small>
-                      </span>
-                      <code>y = {preset.expression}</code>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
+            <Extrema1DLeftControls
+              expr1D={expr1D}
+              setExpr1D={setExpr1D}
+              domainAInput={domainAInput}
+              setDomainAInput={setDomainAInput}
+              domainBInput={domainBInput}
+              setDomainBInput={setDomainBInput}
+              setCustomBounds1D={setCustomBounds1D}
+              showDerivative={showDerivative}
+              setShowDerivative={setShowDerivative}
+              showInflections={showInflections}
+              setShowInflections={setShowInflections}
+              showHorizontalTangents={showHorizontalTangents}
+              setShowHorizontalTangents={setShowHorizontalTangents}
+              showAsymptotes={showAsymptotes}
+              setShowAsymptotes={setShowAsymptotes}
+              showIntegralArea={showIntegralArea}
+              setShowIntegralArea={setShowIntegralArea}
+              showRoots1D={showRoots1D}
+              setShowRoots1D={setShowRoots1D}
+              showTangentProbe={showTangentProbe}
+              setShowTangentProbe={setShowTangentProbe}
+              tangentX0={tangentX0}
+              setTangentX0={setTangentX0}
+              parsedDomain1D={parsedDomain1D}
+              enableCompareG={enableCompareG}
+              setEnableCompareG={setEnableCompareG}
+              expr1DG={expr1DG}
+              setExpr1DG={setExpr1DG}
+              limitMode={limitMode}
+              setLimitMode={setLimitMode}
+              limitX0Input={limitX0Input}
+              setLimitX0Input={setLimitX0Input}
+              setFocusedExtremaIndex={setFocusedExtremaIndex}
+              apply1DPreset={apply1DPreset}
+            />
           )}
 
           {activeModule === "parametricPolar" && (
@@ -1803,376 +1616,70 @@ export function CalculusWorkbench({
             />
           )}
 
-          {activeModule === "lagrange" && (
-            <>
-              <section className="calculus-card">
-                <h2>目标函数与约束条件</h2>
-                <MathFormulaInput
-                  label="目标函数 f(x, y)"
-                  prefix="f(x,y) ="
-                  value={objectiveExpr}
-                  onChange={(next) => {
-                    setObjectiveExpr(next)
-                    setFocusedStationaryIndex(null)
-                  }}
-                  placeholder="例如：x + 2y 或 xy"
-                />
-                <MathFormulaInput
-                  label="约束曲线 g(x, y) = 0"
-                  mode="implicit"
-                  value={constraintExpr}
-                  onChange={(next) => {
-                    setConstraintExpr(next)
-                    setFocusedStationaryIndex(null)
-                  }}
-                  placeholder="支持等式，如 x^2 + y^2 = 4"
-                />
-              </section>
-
-              <section className="calculus-card">
-                <h2>视图联动（2D ↔ 3D）</h2>
-                <div className="calculus-view-toggle" role="group" aria-label="拉格朗日视口模式">
-                  <button type="button" aria-pressed={lagrangeViewMode === "2d"} onClick={() => setLagrangeViewMode("2d")}>2D 等高线</button>
-                  <button type="button" aria-pressed={lagrangeViewMode === "split"} onClick={() => setLagrangeViewMode("split")}>2D+3D 联动</button>
-                  <button type="button" aria-pressed={lagrangeViewMode === "3d"} onClick={() => setLagrangeViewMode("3d")}>3D 曲面</button>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>等高线相切交互</h2>
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>等高线值 c（f(x,y) = c）</span>
-                    <output>{fmtNum(activeLevel, 3)}</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={levelRange[0]}
-                    max={levelRange[1]}
-                    step={(levelRange[1] - levelRange[0]) / 240}
-                    value={Math.max(levelRange[0], Math.min(levelRange[1], activeLevel))}
-                    onChange={(e) => {
-                      setSyncLevelToPoint(false)
-                      setManualLevel(Number(e.target.value))
-                    }}
-                  />
-                </label>
-                <div className="calculus-inline-actions">
-                  <button
-                    type="button"
-                    className="calculus-chip-btn"
-                    onClick={() => setSyncLevelToPoint(true)}
-                  >
-                    同步 c = f(P)
-                  </button>
-                  {lagrangeResult.ok && lagrangeResult.analysis.stationaryPoints.length > 0 && (
-                    <button
-                      type="button"
-                      className="calculus-chip-btn primary"
-                      onClick={() => handleSelectStationary(0)}
-                    >
-                      跳转全局最大相切
-                    </button>
-                  )}
-                </div>
-
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>等高线密度</span>
-                    <output>{contourCount} 条</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={7}
-                    max={23}
-                    step={2}
-                    value={contourCount}
-                    onChange={(e) => setContourCount(Number(e.target.value))}
-                  />
-                </label>
-
-                <div className="calculus-checks">
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showGradients} onChange={(e) => setShowGradients(e.target.checked)} />
-                    <span>显示梯度向量 ∇f 与 ∇g</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showHeatmap} onChange={(e) => setShowHeatmap(e.target.checked)} />
-                    <span>显示函数高度色带底图</span>
-                  </label>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>经典条件极值预设</h2>
-                <div className="calculus-preset-list">
-                  {LAGRANGE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="calculus-preset-btn"
-                      data-active={objectiveExpr === preset.objective && constraintExpr === preset.constraint}
-                      onClick={() => applyLagrangePreset(preset)}
-                    >
-                      <span className="calculus-preset-top">
-                        <strong>{preset.title}</strong>
-                        <small>{preset.courseTag}</small>
-                      </span>
-                      <code>f = {preset.objective} ｜ {preset.constraint}</code>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-
-          {activeModule === "ode1d" && (
-            <>
-              <section className="calculus-card">
-                <h2>一阶微分方程 y&apos; = f(x, y)</h2>
-                <MathFormulaInput
-                  label="右端函数 f(x, y)"
-                  prefix="y' ="
-                  value={odeRhsExpr}
-                  onChange={setOdeRhsExpr}
-                  placeholder="例如：y(1 - y/3) 或 x - y"
-                />
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>斜率场网格密度</span>
-                    <output>{odeGridDensity} 列</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={12}
-                    max={30}
-                    step={2}
-                    value={odeGridDensity}
-                    onChange={(e) => setOdeGridDensity(Number(e.target.value))}
-                  />
-                </label>
-                <div className="calculus-inline-actions">
-                  <button type="button" className="calculus-chip-btn" onClick={() => setOdeInitialPoints([])}>
-                    清空特解曲线
-                  </button>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>经典一阶 ODE 预设</h2>
-                <div className="calculus-preset-list">
-                  {ODE_1D_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="calculus-preset-btn"
-                      data-active={odeRhsExpr === preset.rhs}
-                      onClick={() => applyOde1DPreset(preset)}
-                    >
-                      <span className="calculus-preset-top">
-                        <strong>{preset.title}</strong>
-                        <small>{preset.courseTag}</small>
-                      </span>
-                      <code>y&apos; = {preset.rhs}</code>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-
-          {activeModule === "phase2d" && (
-            <>
-              <section className="calculus-card">
-                <h2>二维自治系统</h2>
-                <MathFormulaInput
-                  label="dx/dt = P(x, y)"
-                  prefix="x' ="
-                  value={phasePExpr}
-                  onChange={(next) => {
-                    setPhasePExpr(next)
-                    setFocusedEquilibriumIndex(null)
-                  }}
-                  placeholder="例如：y"
-                />
-                <MathFormulaInput
-                  label="dy/dt = Q(x, y)"
-                  prefix="y' ="
-                  value={phaseQExpr}
-                  onChange={(next) => {
-                    setPhaseQExpr(next)
-                    setFocusedEquilibriumIndex(null)
-                  }}
-                  placeholder="例如：-sin(x) - 0.35y"
-                />
-                <div className="calculus-checks">
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showNullclines} onChange={(e) => setShowNullclines(e.target.checked)} />
-                    <span>显示零倾线（P=0 红 / Q=0 青）</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showEquilibria} onChange={(e) => setShowEquilibria(e.target.checked)} />
-                    <span>标注平衡点稳定性符号</span>
-                  </label>
-                </div>
-                <div className="calculus-inline-actions">
-                  <button type="button" className="calculus-chip-btn" onClick={() => setPhaseInitialPoints([])}>
-                    清空轨线
-                  </button>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>经典非线性动力学预设</h2>
-                <div className="calculus-preset-list">
-                  {PHASE_PLANE_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="calculus-preset-btn"
-                      data-active={phasePExpr === preset.pExpr && phaseQExpr === preset.qExpr}
-                      onClick={() => applyPhasePreset(preset)}
-                    >
-                      <span className="calculus-preset-top">
-                        <strong>{preset.title}</strong>
-                        <small>{preset.courseTag}</small>
-                      </span>
-                      <code>x&apos;={preset.pExpr} ｜ y&apos;={preset.qExpr}</code>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-
-          {activeModule === "surface3d" && (
-            <>
-              <section className="calculus-card">
-                <h2>二元显式曲面 z = f(x, y)</h2>
-                <MathFormulaInput
-                  label="函数表达式 f(x, y)"
-                  prefix="z ="
-                  value={surfaceExpr}
-                  onChange={(next) => {
-                    setSurfaceExpr(next)
-                    setFocusedSurfaceIndex(0)
-                  }}
-                  placeholder="例如：x^3 - 3x + y^2 或 sin(x)cos(y)"
-                />
-
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>曲面不透明度</span>
-                    <output>{Math.round(surfaceOpacity * 100)}%</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={0.35}
-                    max={1}
-                    step={0.05}
-                    value={surfaceOpacity}
-                    onChange={(e) => setSurfaceOpacity(Number(e.target.value))}
-                  />
-                </label>
-
-                <div className="calculus-checks">
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={surfaceWireframe} onChange={(e) => setSurfaceWireframe(e.target.checked)} />
-                    <span>叠加参数网格线</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showTangentPlane} onChange={(e) => setShowTangentPlane(e.target.checked)} />
-                    <span>绘制局部切平面</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={useCustomSurfaceProbe} onChange={(e) => setUseCustomSurfaceProbe(e.target.checked)} />
-                    <span>自由指定探针点 (x₀, y₀) 求方向导数与切平面</span>
-                  </label>
-                  <label className="calculus-check">
-                    <input type="checkbox" checked={showSurfaceSlice} onChange={(e) => setShowSurfaceSlice(e.target.checked)} />
-                    <span>显示水平截平面 z = c</span>
-                  </label>
-                </div>
-
-                {useCustomSurfaceProbe && (
-                  <>
-                    <div className="calculus-domain-row">
-                      <label className="calculus-field">
-                        <span>探针 x₀</span>
-                        <input
-                          type="number"
-                          step="0.2"
-                          value={surfaceProbeX}
-                          onChange={(e) => setSurfaceProbeX(Number(e.target.value))}
-                        />
-                      </label>
-                      <label className="calculus-field">
-                        <span>探针 y₀</span>
-                        <input
-                          type="number"
-                          step="0.2"
-                          value={surfaceProbeY}
-                          onChange={(e) => setSurfaceProbeY(Number(e.target.value))}
-                        />
-                      </label>
-                    </div>
-                  </>
-                )}
-
-                <label className="calculus-slider-field">
-                  <span className="calculus-slider-head">
-                    <span>方向导数方向角 θ</span>
-                    <output>{surfaceDirDeg}°</output>
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={360}
-                    step={5}
-                    value={surfaceDirDeg}
-                    onChange={(e) => setSurfaceDirDeg(Number(e.target.value))}
-                  />
-                </label>
-
-                {showSurfaceSlice && surfaceResult.ok && (
-                  <label className="calculus-slider-field">
-                    <span className="calculus-slider-head">
-                      <span>截平面高度 z = c</span>
-                      <output>{fmtNum(surfaceSliceZ, 2)}</output>
-                    </span>
-                    <input
-                      type="range"
-                      min={surfaceResult.analysis.zMin}
-                      max={surfaceResult.analysis.zMax}
-                      step={(surfaceResult.analysis.zMax - surfaceResult.analysis.zMin) / 120}
-                      value={Math.max(surfaceResult.analysis.zMin, Math.min(surfaceResult.analysis.zMax, surfaceSliceZ))}
-                      onChange={(e) => setSurfaceSliceZ(Number(e.target.value))}
-                    />
-                  </label>
-                )}
-              </section>
-
-              <section className="calculus-card">
-                <h2>二元曲面与鞍点预设</h2>
-                <div className="calculus-preset-list">
-                  {SURFACE_3D_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="calculus-preset-btn"
-                      data-active={surfaceExpr === preset.expression}
-                      onClick={() => applySurfacePreset(preset)}
-                    >
-                      <span className="calculus-preset-top">
-                        <strong>{preset.title}</strong>
-                        <small>{preset.courseTag}</small>
-                      </span>
-                      <code>z = {preset.expression}</code>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
+          {(activeModule === "lagrange" || activeModule === "ode1d" || activeModule === "phase2d" || activeModule === "surface3d") && (
+            <Phase2LeftControls
+              activeModule={activeModule}
+              objectiveExpr={objectiveExpr}
+              setObjectiveExpr={setObjectiveExpr}
+              constraintExpr={constraintExpr}
+              setConstraintExpr={setConstraintExpr}
+              lagrangeViewMode={lagrangeViewMode}
+              setLagrangeViewMode={setLagrangeViewMode}
+              lagrangeResult={lagrangeResult}
+              activeLevel={activeLevel}
+              levelRange={levelRange}
+              setSyncLevelToPoint={setSyncLevelToPoint}
+              setManualLevel={setManualLevel}
+              setFocusedStationaryIndex={setFocusedStationaryIndex}
+              handleSelectStationary={handleSelectStationary}
+              contourCount={contourCount}
+              setContourCount={setContourCount}
+              showGradients={showGradients}
+              setShowGradients={setShowGradients}
+              showHeatmap={showHeatmap}
+              setShowHeatmap={setShowHeatmap}
+              applyLagrangePreset={applyLagrangePreset}
+              odeRhsExpr={odeRhsExpr}
+              setOdeRhsExpr={setOdeRhsExpr}
+              odeGridDensity={odeGridDensity}
+              setOdeGridDensity={setOdeGridDensity}
+              setOdeInitialPoints={setOdeInitialPoints}
+              applyOde1DPreset={applyOde1DPreset}
+              phasePExpr={phasePExpr}
+              setPhasePExpr={setPhasePExpr}
+              phaseQExpr={phaseQExpr}
+              setPhaseQExpr={setPhaseQExpr}
+              showNullclines={showNullclines}
+              setShowNullclines={setShowNullclines}
+              showEquilibria={showEquilibria}
+              setShowEquilibria={setShowEquilibria}
+              setPhaseInitialPoints={setPhaseInitialPoints}
+              setFocusedEquilibriumIndex={setFocusedEquilibriumIndex}
+              applyPhasePreset={applyPhasePreset}
+              surfaceExpr={surfaceExpr}
+              setSurfaceExpr={setSurfaceExpr}
+              surfaceWireframe={surfaceWireframe}
+              setSurfaceWireframe={setSurfaceWireframe}
+              showSurfaceSlice={showSurfaceSlice}
+              setShowSurfaceSlice={setShowSurfaceSlice}
+              showTangentPlane={showTangentPlane}
+              setShowTangentPlane={setShowTangentPlane}
+              surfaceOpacity={surfaceOpacity}
+              setSurfaceOpacity={setSurfaceOpacity}
+              useCustomSurfaceProbe={useCustomSurfaceProbe}
+              setUseCustomSurfaceProbe={setUseCustomSurfaceProbe}
+              surfaceProbeX={surfaceProbeX}
+              setSurfaceProbeX={setSurfaceProbeX}
+              surfaceProbeY={surfaceProbeY}
+              setSurfaceProbeY={setSurfaceProbeY}
+              surfaceDirDeg={surfaceDirDeg}
+              setSurfaceDirDeg={setSurfaceDirDeg}
+              surfaceResult={surfaceResult}
+              surfaceSliceZ={surfaceSliceZ}
+              setSurfaceSliceZ={setSurfaceSliceZ}
+              setFocusedSurfaceIndex={setFocusedSurfaceIndex}
+              applySurfacePreset={applySurfacePreset}
+            />
           )}
 
           {(activeModule === "pde" || activeModule === "series" || activeModule === "doubleIntegral") && (
@@ -2554,181 +2061,16 @@ export function CalculusWorkbench({
 
           <div className="calculus-diagnostics-content" data-stale={activeDiagnosticsError ? "true" : "false"}>
           {activeModule === "extrema1d" && displayExtrema1d && (
-            <>
-              <section className="calculus-card">
-                <h2>闭区间 [{fmtNum(displayExtrema1d.domain[0], 2)}, {fmtNum(displayExtrema1d.domain[1], 2)}] 全局最值</h2>
-                <div className="calculus-metric-pair">
-                  <div className="calculus-metric max">
-                    <span className="metric-label">全局最大值</span>
-                    {displayExtrema1d.unboundedAbove ? (
-                      <strong>+∞（无上界）</strong>
-                    ) : displayExtrema1d.globalMax ? (
-                      <>
-                        <strong>{fmtNum(displayExtrema1d.globalMax.y, 4)}</strong>
-                        <small>x = {fmtNum(displayExtrema1d.globalMax.x, 4)}（{displayExtrema1d.globalMax.label}）</small>
-                      </>
-                    ) : (
-                      <strong>无</strong>
-                    )}
-                  </div>
-                  <div className="calculus-metric min">
-                    <span className="metric-label">全局最小值</span>
-                    {displayExtrema1d.unboundedBelow ? (
-                      <strong>−∞（无下界）</strong>
-                    ) : displayExtrema1d.globalMin ? (
-                      <>
-                        <strong>{fmtNum(displayExtrema1d.globalMin.y, 4)}</strong>
-                        <small>x = {fmtNum(displayExtrema1d.globalMin.x, 4)}（{displayExtrema1d.globalMin.label}）</small>
-                      </>
-                    ) : (
-                      <strong>无</strong>
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>极值点与端点明细（点击高亮）</h2>
-                <div tabIndex={0} role="region" aria-label="极值点与端点表格" className="calculus-table-wrapper">
-                  <table className="calculus-table">
-                    <thead>
-                      <tr>
-                        <th>类别</th>
-                        <th>x</th>
-                        <th>f(x)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {displayExtrema1d.extrema.map((pt, idx) => (
-                        <tr
-                          key={`${pt.kind}-${pt.x.toFixed(5)}-${idx}`}
-                          data-selected={focusedExtremaIndex === idx}
-                          onClick={() => setFocusedExtremaIndex(focusedExtremaIndex === idx ? null : idx)}
-                        >
-                          <th>
-                            <span className={`calculus-badge ${pt.isGlobalMax ? "max" : pt.isGlobalMin ? "min" : pt.kind.includes("cusp") ? "warn" : ""}`}>
-                              {pt.isGlobalMax ? "全局最大" : pt.isGlobalMin ? "全局最小" : pt.label}
-                            </span>
-                          </th>
-                          <td>{fmtNum(pt.x, 4)}</td>
-                          <td>{fmtNum(pt.y, 4)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className="calculus-card">
-                <h2>拐点与渐近线</h2>
-                {displayExtrema1d.inflections.length > 0 ? (
-                  <ul className="calculus-kv-list">
-                    {displayExtrema1d.inflections.map((inf, idx) => (
-                      <li key={`inf-${idx}`}>
-                        <span>拐点 ({fmtNum(inf.x, 3)}, {fmtNum(inf.y, 3)})</span>
-                        <small>{inf.concavityChange === "up_to_down" ? "下凸 → 上凸" : "上凸 → 下凸"}</small>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="calculus-muted-note">当前闭区间内未检测到拐点。</p>
-                )}
-
-                {displayExtrema1d.asymptotes.length > 0 && (
-                  <ul className="calculus-kv-list calculus-asymptote-list">
-                    {displayExtrema1d.asymptotes.map((asy, idx) => (
-                      <li key={`asy-${idx}`}>
-                        <span>{asy.kind === "vertical" ? "垂直渐近线" : asy.kind === "horizontal" ? "水平渐近线" : "斜渐近线"}</span>
-                        <code>{asy.label}</code>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              {integral1dAnalysis && (
-                <section className="calculus-card">
-                  <h2>定积分 · 弧长 · 旋转体体积</h2>
-                  <dl className="calculus-dl">
-                    <div><dt>定积分 ∫f(x)dx</dt><dd>{fmtNum(integral1dAnalysis.signedArea, 5)}</dd></div>
-                    <div><dt>绝对面积 ∫|f|dx</dt><dd>{fmtNum(integral1dAnalysis.absoluteArea, 5)}</dd></div>
-                    <div><dt>曲线弧长 L</dt><dd>{fmtNum(integral1dAnalysis.arcLength, 5)}</dd></div>
-                    <div><dt>绕 x 轴体积 Vₓ</dt><dd>{fmtNum(integral1dAnalysis.revolutionVolumeX, 4)}</dd></div>
-                    <div><dt>区间平均值 f̄</dt><dd>{fmtNum(integral1dAnalysis.averageValue, 4)}</dd></div>
-                  </dl>
-                </section>
-              )}
-
-              {tangent1dAnalysis && (
-                <section className="calculus-card">
-                  <h2>符号导数 · 切线 / 法线（x₀ = {fmtNum(tangent1dAnalysis.x0, 3)}）</h2>
-                  {tangent1dAnalysis.symbolicDerivativePretty && (
-                    <p className="calculus-formula-callout">f&apos;(x) = {tangent1dAnalysis.symbolicDerivativePretty}</p>
-                  )}
-                  <dl className="calculus-dl">
-                    <div><dt>f(x₀)</dt><dd>{fmtNum(tangent1dAnalysis.y0, 4)}</dd></div>
-                    <div><dt>一阶导 f&apos;(x₀)</dt><dd>{fmtNum(tangent1dAnalysis.slope, 4)}</dd></div>
-                    <div><dt>二阶导 f&apos;&apos;(x₀)</dt><dd>{fmtNum(tangent1dAnalysis.secondDerivative, 4)}</dd></div>
-                    <div><dt>曲率 κ(x₀)</dt><dd>{fmtNum(tangent1dAnalysis.curvature, 4)}</dd></div>
-                  </dl>
-                  <p className="calculus-formula-callout">切线：{tangent1dAnalysis.tangentEquation}</p>
-                  <p className="calculus-formula-callout">法线：{tangent1dAnalysis.normalEquation}</p>
-                </section>
-              )}
-
-              {limit1dAnalysis && (
-                <section className="calculus-card">
-                  <h2>极限与连续性诊断</h2>
-                  <div className="calculus-probe-box" data-tangent={limit1dAnalysis.continuity === "continuous"}>
-                    <div className="calculus-probe-status">{limit1dAnalysis.summary}</div>
-                    {limit1dAnalysis.target.kind === "point" && (
-                      <dl className="calculus-dl">
-                        <div><dt>左极限 x₀⁻</dt><dd>{limit1dAnalysis.leftLimit ? formatLimitValue(limit1dAnalysis.leftLimit) : "—"}</dd></div>
-                        <div><dt>右极限 x₀⁺</dt><dd>{limit1dAnalysis.rightLimit ? formatLimitValue(limit1dAnalysis.rightLimit) : "—"}</dd></div>
-                        <div><dt>双侧极限</dt><dd>{formatLimitValue(limit1dAnalysis.overallLimit)}</dd></div>
-                        <div><dt>函数值 f(x₀)</dt><dd>{limit1dAnalysis.valueAtPoint !== null && limit1dAnalysis.valueAtPoint !== undefined ? fmtNum(limit1dAnalysis.valueAtPoint, 4) : "无定义"}</dd></div>
-                      </dl>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {dualCurve1dResult?.ok && (
-                <section className="calculus-card">
-                  <h2>双曲线对比：交点与围成面积</h2>
-                  <dl className="calculus-dl">
-                    <div><dt>围成面积 ∫|f−g|dx</dt><dd>{fmtNum(dualCurve1dResult.analysis.areaBetween, 5)}</dd></div>
-                    <div><dt>有向差积分 ∫(f−g)dx</dt><dd>{fmtNum(dualCurve1dResult.analysis.signedDiffIntegral, 5)}</dd></div>
-                  </dl>
-                  {dualCurve1dResult.analysis.intersections.length > 0 ? (
-                    <ul className="calculus-kv-list">
-                      {dualCurve1dResult.analysis.intersections.map((pt, idx) => (
-                        <li key={`inter-${idx}`}>
-                          <span>交点 P{idx + 1}</span>
-                          <code>({fmtNum(pt.x, 4)}, {fmtNum(pt.y, 4)})</code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="calculus-muted-note">当前闭区间内两条曲线无交点。</p>
-                  )}
-                </section>
-              )}
-
-              {roots1d.length > 0 && (
-                <section className="calculus-card">
-                  <h2>方程实根 / 零点（f(x) = 0，共 {roots1d.length} 个）</h2>
-                  <ul className="calculus-kv-list">
-                    {roots1d.map((rt, idx) => (
-                      <li key={`root-${idx}`}>
-                        <span>零点 x{idx + 1}</span>
-                        <code>x = {fmtNum(rt.x, 5)}</code>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </>
+            <Extrema1DRightDiagnostics
+              displayExtrema1d={displayExtrema1d}
+              focusedExtremaIndex={focusedExtremaIndex}
+              setFocusedExtremaIndex={setFocusedExtremaIndex}
+              integral1dAnalysis={integral1dAnalysis}
+              tangent1dAnalysis={tangent1dAnalysis}
+              limit1dAnalysis={limit1dAnalysis}
+              roots1d={roots1d}
+              dualCurve1dResult={dualCurve1dResult}
+            />
           )}
 
           {activeModule === "parametricPolar" && (
@@ -2739,305 +2081,31 @@ export function CalculusWorkbench({
             />
           )}
 
-          {activeModule === "lagrange" && displayLagrange && (
-            <>
-              <section className="calculus-card">
-                <h2>动点 P 梯度共线实时诊断</h2>
-                {activeProbe ? (
-                  <div className="calculus-probe-box" data-tangent={activeProbe.isTangent}>
-                    <div className="calculus-probe-status">
-                      {activeProbe.isTangent
-                        ? "✓ 梯度共线 · 等高线与约束相切！"
-                        : "拖动动点 P，使 ∇f 与 ∇g 方向共线"}
-                    </div>
-                    <dl className="calculus-dl">
-                      <div><dt>动点 P</dt><dd>({fmtNum(activeProbe.x, 3)}, {fmtNum(activeProbe.y, 3)})</dd></div>
-                      <div><dt>目标值 f(P)</dt><dd>{fmtNum(activeProbe.fValue, 4)}</dd></div>
-                      <div><dt>∇f(P)</dt><dd>({fmtNum(activeProbe.gradF[0], 3)}, {fmtNum(activeProbe.gradF[1], 3)})</dd></div>
-                      <div><dt>∇g(P)</dt><dd>({fmtNum(activeProbe.gradG[0], 3)}, {fmtNum(activeProbe.gradG[1], 3)})</dd></div>
-                      <div><dt>梯度夹角 θ</dt><dd>{fmtNum(activeProbe.angleDeg, 2)}°</dd></div>
-                      <div><dt>估计乘数 λ</dt><dd>{fmtNum(activeProbe.estimatedLambda, 4)}</dd></div>
-                    </dl>
-                    <div className="calculus-collinearity-meter" aria-label="梯度共线度">
-                      <span>共线逼近度：{Math.round((1 - activeProbe.collinearitySin) * 100)}%</span>
-                      <progress max={1} value={Math.max(0, Math.min(1, 1 - activeProbe.collinearitySin))} />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="calculus-muted-note">当前视野内未找到约束曲线 g(x, y) = 0。</p>
-                )}
-              </section>
-
-              <section className="calculus-card">
-                <h2>KKT 条件驻点精确解（点击定位）</h2>
-                {displayLagrange.stationaryPoints.length > 0 ? (
-                  <div tabIndex={0} role="region" aria-label="拉格朗日驻点列表" className="calculus-table-wrapper">
-                    <table className="calculus-table">
-                      <thead>
-                        <tr>
-                          <th>类别</th>
-                          <th>(x*, y*)</th>
-                          <th>f*</th>
-                          <th>λ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayLagrange.stationaryPoints.map((sp, idx) => (
-                          <tr
-                            key={`sp-${idx}`}
-                            data-selected={focusedStationaryIndex === idx}
-                            onClick={() => handleSelectStationary(idx)}
-                          >
-                            <th>
-                              <span className={`calculus-badge ${sp.isGlobalMax ? "max" : sp.isGlobalMin ? "min" : ""}`}>
-                                {sp.isGlobalMax ? "最大" : sp.isGlobalMin ? "最小" : sp.kind === "constrained_max" ? "极大" : sp.kind === "constrained_min" ? "极小" : "驻点"}
-                              </span>
-                            </th>
-                            <td>({fmtNum(sp.x, 2)}, {fmtNum(sp.y, 2)})</td>
-                            <td>{fmtNum(sp.value, 3)}</td>
-                            <td>{fmtNum(sp.lambda, 3)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="calculus-muted-note">当前视野内未检测到条件驻点，可尝试缩小视野或检查约束方程。</p>
-                )}
-              </section>
-
-              <section className="calculus-card calculus-tip-card">
-                <h2>几何直觉（拉格朗日乘数法）</h2>
-                <p>
-                  沿约束曲线 <code>g(x,y) = 0</code> 移动时，只要目标函数等高线 <code>f(x,y) = c</code> 与约束曲线<strong>横截相交</strong>，函数值仍可继续增减；唯有二者<strong>相切</strong>时达到临界态（在 3D 联动视图中表现为水平面 <code>z = c</code> 刚好切过空间约束曲线的最高/最低点）：
-                </p>
-                <p className="calculus-formula-callout">∇f(x*, y*) = λ · ∇g(x*, y*)</p>
-              </section>
-            </>
-          )}
-
-          {activeModule === "ode1d" && (
-            <>
-              <section className="calculus-card">
-                <h2>当前特解初值列表（{odeInitialPoints.length}）</h2>
-                {odeInitialPoints.length > 0 ? (
-                  <ul className="calculus-kv-list">
-                    {odeInitialPoints.map((pt, idx) => (
-                      <li key={`ode-init-${idx}`}>
-                        <span>y({fmtNum(pt.x, 2)}) = {fmtNum(pt.y, 2)}</span>
-                        <button
-                          type="button"
-                          className="calculus-mini-del"
-                          onClick={() => setOdeInitialPoints((prev) => prev.filter((_, i) => i !== idx))}
-                        >
-                          移除
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="calculus-muted-note">点击左侧斜率场任意位置即可生成 RK45 双向特解曲线。</p>
-                )}
-              </section>
-
-              <section className="calculus-card calculus-tip-card">
-                <h2>数值求解说明（RK45 自适应步长）</h2>
-                <p>
-                  采用 <strong>Dormand–Prince 5(4) 阶龙格-库塔法</strong> 从初值 <code>(x₀, y₀)</code> 同时向正负方向积分，自动缩短步长应对陡峭区域与渐近奇点。拖动彩色初值圆点可直观观察解曲线族对初值的依赖性。
-                </p>
-              </section>
-            </>
-          )}
-
-          {activeModule === "phase2d" && displayPhasePlane && (
-            <>
-              <section className="calculus-card">
-                <h2>平衡点与雅可比稳定性分类</h2>
-                {displayPhasePlane.equilibria.length > 0 ? (
-                  <div tabIndex={0} role="region" aria-label="相平面平衡点稳定性表" className="calculus-table-wrapper">
-                    <table className="calculus-table">
-                      <thead>
-                        <tr>
-                          <th>分类</th>
-                          <th>(x*, y*)</th>
-                          <th>特征值 λ₁, λ₂</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayPhasePlane.equilibria.map((eq, idx) => (
-                          <tr
-                            key={`eq-${idx}`}
-                            data-selected={focusedEquilibriumIndex === idx}
-                            onClick={() => setFocusedEquilibriumIndex(focusedEquilibriumIndex === idx ? null : idx)}
-                          >
-                            <th>
-                              <span className={`calculus-badge ${eq.stability === "stable" ? "min" : eq.stability === "saddle" ? "warn" : eq.stability === "unstable" ? "max" : ""}`}>
-                                {eq.label}
-                              </span>
-                            </th>
-                            <td>({fmtNum(eq.x, 2)}, {fmtNum(eq.y, 2)})</td>
-                            <td>{fmtEigenvalue(eq.eigenvalues[0])}, {fmtEigenvalue(eq.eigenvalues[1])}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="calculus-muted-note">当前视野内未找到平衡点 P = Q = 0。</p>
-                )}
-              </section>
-
-              {focusedEquilibriumIndex !== null && displayPhasePlane.equilibria[focusedEquilibriumIndex] && (
-                <section className="calculus-card">
-                  <h2>选中平衡点雅可比矩阵 J</h2>
-                  {(() => {
-                    const eq = displayPhasePlane.equilibria[focusedEquilibriumIndex]!
-                    return (
-                      <dl className="calculus-dl">
-                        <div><dt>迹 τ = tr(J)</dt><dd>{fmtNum(eq.trace, 3)}</dd></div>
-                        <div><dt>行列式 Δ = det(J)</dt><dd>{fmtNum(eq.determinant, 3)}</dd></div>
-                        <div><dt>J₁₁, J₁₂</dt><dd>{fmtNum(eq.jacobian[0][0], 2)}, {fmtNum(eq.jacobian[0][1], 2)}</dd></div>
-                        <div><dt>J₂₁, J₂₂</dt><dd>{fmtNum(eq.jacobian[1][0], 2)}, {fmtNum(eq.jacobian[1][1], 2)}</dd></div>
-                      </dl>
-                    )
-                  })()}
-                </section>
-              )}
-
-              <section className="calculus-card">
-                <h2>相轨线初值点（{phaseInitialPoints.length}）</h2>
-                {phaseInitialPoints.length > 0 ? (
-                  <ul className="calculus-kv-list">
-                    {phaseInitialPoints.map((pt, idx) => (
-                      <li key={`ph-init-${idx}`}>
-                        <span>({fmtNum(pt.x, 2)}, {fmtNum(pt.y, 2)})</span>
-                        <button
-                          type="button"
-                          className="calculus-mini-del"
-                          onClick={() => setPhaseInitialPoints((prev) => prev.filter((_, i) => i !== idx))}
-                        >
-                          移除
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="calculus-muted-note">点击相平面画布任意处即可发射一条双向轨线。</p>
-                )}
-              </section>
-
-              {phaseDivCurlProbe && (
-                <section className="calculus-card">
-                  <h2>向量场散度与旋度探针（鼠标悬停）</h2>
-                  <dl className="calculus-dl">
-                    <div><dt>探针位置</dt><dd>({fmtNum(phaseDivCurlProbe.x, 2)}, {fmtNum(phaseDivCurlProbe.y, 2)})</dd></div>
-                    <div><dt>流速 |F|</dt><dd>{fmtNum(phaseDivCurlProbe.speed, 3)}</dd></div>
-                    <div>
-                      <dt>散度 div F</dt>
-                      <dd>
-                        {fmtNum(phaseDivCurlProbe.divergence, 3)}（{phaseDivCurlProbe.divKind === "source" ? "发散源" : phaseDivCurlProbe.divKind === "sink" ? "汇聚汇" : "无源"}）
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>旋度 curl_z F</dt>
-                      <dd>
-                        {fmtNum(phaseDivCurlProbe.curlZ, 3)}（{phaseDivCurlProbe.curlKind === "ccw" ? "逆时针旋" : phaseDivCurlProbe.curlKind === "cw" ? "顺时针旋" : "无旋"}）
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-              )}
-            </>
-          )}
-
-          {activeModule === "surface3d" && displaySurface && (
-            <>
-              <section className="calculus-card">
-                <h2>二元驻点 Hessian 判别（AC − B²）</h2>
-                {displaySurface.stationaryPoints.length > 0 ? (
-                  <div tabIndex={0} role="region" aria-label="三维曲面驻点判别表" className="calculus-table-wrapper">
-                    <table className="calculus-table">
-                      <thead>
-                        <tr>
-                          <th>分类</th>
-                          <th>(x, y, z)</th>
-                          <th>AC − B²</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displaySurface.stationaryPoints.map((sp, idx) => (
-                          <tr
-                            key={`surf-sp-${idx}`}
-                            data-selected={focusedSurfaceIndex === idx}
-                            onClick={() => setFocusedSurfaceIndex(idx)}
-                          >
-                            <th>
-                              <span className={`calculus-badge ${sp.kind === "local_max" ? "max" : sp.kind === "local_min" ? "min" : sp.kind === "saddle" ? "warn" : ""}`}>
-                                {sp.label}
-                              </span>
-                            </th>
-                            <td>({fmtNum(sp.x, 2)}, {fmtNum(sp.y, 2)}, {fmtNum(sp.z, 2)})</td>
-                            <td>{fmtNum(sp.discriminant, 2)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="calculus-muted-note">当前视野内未检测到驻点 ∇f(x, y) = 0。</p>
-                )}
-              </section>
-
-              {selectedSurfaceStationary && (
-                <section className="calculus-card">
-                  <h2>选中驻点二阶偏导与切平面</h2>
-                  <dl className="calculus-dl">
-                    <div><dt>A = f_xx</dt><dd>{fmtNum(selectedSurfaceStationary.fxx, 3)}</dd></div>
-                    <div><dt>B = f_xy</dt><dd>{fmtNum(selectedSurfaceStationary.fxy, 3)}</dd></div>
-                    <div><dt>C = f_yy</dt><dd>{fmtNum(selectedSurfaceStationary.fyy, 3)}</dd></div>
-                    <div><dt>判别式 AC−B²</dt><dd>{fmtNum(selectedSurfaceStationary.discriminant, 3)}</dd></div>
-                  </dl>
-                  {activeTangentPlane && (
-                    <p className="calculus-formula-callout">切平面：{activeTangentPlane.equation}</p>
-                  )}
-                  <div className="calculus-inline-actions">
-                    <button
-                      type="button"
-                      className="calculus-chip-btn"
-                      onClick={() => {
-                        setShowSurfaceSlice(true)
-                        setSurfaceSliceZ(selectedSurfaceStationary.z)
-                      }}
-                    >
-                      水平截平面移至 z = {fmtNum(selectedSurfaceStationary.z, 2)}
-                    </button>
-                  </div>
-                </section>
-              )}
-
-              {surfaceDirectionalProbe && (
-                <section className="calculus-card">
-                  <h2>梯度 ∇f 与方向导数 ∂f/∂l（θ = {surfaceDirectionalProbe.dirDeg}°）</h2>
-                  <dl className="calculus-dl">
-                    <div><dt>探针点 (x₀, y₀)</dt><dd>({fmtNum(surfaceDirectionalProbe.x, 2)}, {fmtNum(surfaceDirectionalProbe.y, 2)})</dd></div>
-                    <div><dt>函数值 z₀</dt><dd>{fmtNum(surfaceDirectionalProbe.z, 3)}</dd></div>
-                    <div><dt>梯度 ∇f</dt><dd>({fmtNum(surfaceDirectionalProbe.fx, 3)}, {fmtNum(surfaceDirectionalProbe.fy, 3)})</dd></div>
-                    <div><dt>最大增长率 |∇f|</dt><dd>{fmtNum(surfaceDirectionalProbe.gradNorm, 3)}</dd></div>
-                    <div><dt>方向导数 ∂f/∂l</dt><dd>{fmtNum(surfaceDirectionalProbe.directionalDerivative, 4)}</dd></div>
-                  </dl>
-                  {useCustomSurfaceProbe && (
-                    <p className="calculus-formula-callout">任意点切平面：{surfaceDirectionalProbe.equation}</p>
-                  )}
-                </section>
-              )}
-
-              <section className="calculus-card calculus-tip-card">
-                <h2>二元极值判别法（高数下必考）</h2>
-                <p>
-                  在驻点 <code>∇f = 0</code> 处令 <code>A=f_xx, B=f_xy, C=f_yy</code>：当 <code>AC − B² &gt; 0</code> 时为严格极值（<code>A &lt; 0</code> 极大，<code>A &gt; 0</code> 极小）；当 <code>AC − B² &lt; 0</code> 时为<strong>鞍点</strong>（非极值）。
-                </p>
-              </section>
-            </>
+          {(activeModule === "lagrange" || activeModule === "ode1d" || activeModule === "phase2d" || activeModule === "surface3d") && (
+            <Phase2RightDiagnostics
+              activeModule={activeModule}
+              displayLagrange={displayLagrange}
+              activeProbe={activeProbe}
+              focusedStationaryIndex={focusedStationaryIndex}
+              handleSelectStationary={handleSelectStationary}
+              odeInitialPoints={odeInitialPoints}
+              setOdeInitialPoints={setOdeInitialPoints}
+              displayPhasePlane={displayPhasePlane}
+              focusedEquilibriumIndex={focusedEquilibriumIndex}
+              setFocusedEquilibriumIndex={setFocusedEquilibriumIndex}
+              phaseInitialPoints={phaseInitialPoints}
+              setPhaseInitialPoints={setPhaseInitialPoints}
+              phaseDivCurlProbe={phaseDivCurlProbe}
+              displaySurface={displaySurface}
+              focusedSurfaceIndex={focusedSurfaceIndex}
+              setFocusedSurfaceIndex={setFocusedSurfaceIndex}
+              setSurfaceSliceZ={setSurfaceSliceZ}
+              setShowSurfaceSlice={setShowSurfaceSlice}
+              selectedSurfaceStationary={selectedSurfaceStationary}
+              activeTangentPlane={activeTangentPlane}
+              surfaceDirectionalProbe={surfaceDirectionalProbe}
+              useCustomSurfaceProbe={useCustomSurfaceProbe}
+            />
           )}
 
           {(activeModule === "pde" || activeModule === "series" || activeModule === "doubleIntegral") && (
