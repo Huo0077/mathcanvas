@@ -124,5 +124,17 @@
 | **O4** | 全仓注释治理（基于 TypeScript AST 100% 语义等价证明）：精炼 287 个源码文件中长篇 AI 开发日记式注释、清零全部过期 `file.ts:line` 硬编码行号引用、修复重复/粘连 JSDoc 注释、删除已空置的 `PaperTexture.tsx` | `backup/before-opt-o4` | `0bbf1ec1` | 注释行数 **33,140（18.6%）→ 22,413（13.3%）**（净减 **10,727 行**）；过期行号引用 **21 → 0**；日记式注释行 **1,202 → 65（-94.6%）**；重复/粘连注释 **7 → 0** |
 | **O5** | 全仓 6 项门禁终极顺序验收 | `backup/before-opt-o5` | `polish-complete-v6.2.0` | `lint` 0/0、`typecheck` 0、`vite build` 0 警告（805.26 KiB）、Vitest **580/580（6,195 passed）**、`test:docs` **8/8（22 passed）**、Rust **327/327** 全部绿灯 |
 
+---
+
+## 八、第四阶段：架构级解耦与自动化边界守卫（A1–A4，2026-12-13 完成）
+
+| 阶段 | 架构升级内容 | 前置备份标签 | 提交 Hash | 实测成果 |
+|---|---|---|---|---|
+| **A1** | 彻底清零全仓 6 条静态循环依赖：`solver/witnessSearch.ts` 改为调用单次无救援编译 `compiler/compileOnce`（消除 `@draw/agent-core` 全部 5 条环）；抽离 `apps/web/src/threeSceneTypes.ts`（消除 `@draw/web` 唯一 1 条环） | `backup/before-arch-a1` | `485f0788` | **全仓 5 大包 / 575 个源码文件：0 条静态循环依赖** |
+| **A2** | 通过 `agentBridge.ts` 轻量发布订阅原子解耦 `agentStore.ts`、`useActiveGhostDraft.ts` 与 `useAgentDocumentBinding.ts`，彻底剥离首屏对 AI 会话仓与历史持久化（~125 KB）的静态依赖 | `backup/before-arch-a2` | `cd1974d1` | 首屏入口 JS 突破 800 kB 红线降至 **777.13 KiB（gzip 235.85 kB）**，0 Vite 警告 |
+| **A3** | 将 `packages/scene-graph/src/actions/index.ts`（1,937 行）拆分为 5 个按族划分的动作模块并移出 ESLint 豁免清单；`derivedSphereDrawing.ts` 改为直接调用 `compileDerivedSphereAction` 释放 tree-shaking | `backup/before-arch-a3` | `0fa95133` | `actions/index.ts` **1,937 行 → 168 行（-91.3%）**；首屏入口 JS 再降至 **733.23 KiB（gzip 225.76 kB，较基线 -79.7% / -79.9%，压缩近 5 倍）** |
+| **A4** | 新增永久架构边界回归测试 `scripts/docs-consistency/architecture-boundaries.test.ts`（守卫全仓 0 循环依赖、`App.tsx` 首屏隔离与 0 个 >3,000 行巨型文件），通过全仓 6 项终极门禁 | `backup/before-arch-a4` | `arch-complete-v6.2.0` | 全仓 581 文件 / 6,202+ 项测试、9/9 文档架构守卫、327/327 Rust 测试全绿 |
+
+
 
 

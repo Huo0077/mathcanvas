@@ -18,7 +18,6 @@ import type { Point3Primitive, SectionPrimitive } from "@draw/dsl"
 import { pickRaycastHit3, resolveSelectableHit } from "./threePicking"
 import { resolveSpatialAnchor, type SpatialPickResult, type WorkPlane } from "./spatialPick"
 import { updateThreeCreationPreview } from "./threeCreationPreview"
-import { reactive, type Host3, type Host3Parameter } from "@draw/geometry-kernel"
 import { resolveMeasurementVisual } from "./measurementVisuals"
 import { sceneContentKey } from "./sceneContentKey"
 import { applyCameraState, isContentOutOfView, shouldAutoFit, zoomCameraState } from "./threeCamera"
@@ -27,12 +26,7 @@ import type { ThreeScenePreview } from "./threeScenePreview"
 import { dragWorldPoint } from "./threeDrag"
 import { PICK_TOLERANCE_PX, pointHandleWorldRadius } from "./threePicking"
 import { sectionUnitNormal, disposeScene } from "./threePrimitives"
-import type {
-  DragSessionState,
-  PointerState,
-  ThreeSceneEffectDeps,
-  ThreeSceneRuntime
-} from "./threeSceneTypes"
+import type { ThreeSceneEffectDeps } from "./threeSceneTypes"
 
 export type {
   DragSessionState,
