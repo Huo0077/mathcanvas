@@ -516,7 +516,7 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     }
   },
   {
-    pattern: /设三棱柱的侧棱垂直于底面[，,]所有棱长都为\s*[a-zA-Z0-9.√/]+(?:[，,]顶点都在一个球面上)?/g,
+    pattern: new RegExp(`设(?:直|正)?三棱柱(?:\\s*${POINT_NAME}${POINT_NAME}${POINT_NAME}\\s*[-−–]\\s*${POINT_NAME}${POINT_NAME}${POINT_NAME}\\s*)?的侧棱垂直于底面[，,]所有棱长都为\\s*[a-zA-Z0-9.√/]+(?:[，,]顶点都在一个球面上)?`, "g"),
     read: () => ({ kind: "solidPrismShape", targets: [], prismShape: { sides: 3, straight: true, regular: true } })
   },
   {

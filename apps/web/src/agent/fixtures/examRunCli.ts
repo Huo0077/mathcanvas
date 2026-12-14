@@ -15,10 +15,11 @@ import { createModelPlanner, resolveActiveProvider, type ModelPlannerStructuredE
 import { SYSTEM_PROMPT_VERSION } from "../systemPrompt"
 import { planRequestFor } from "./benchmarkPlanningEval"
 import { createExamRunCase } from "./examRunAdapter"
+import { runGaokaoDsLiveEval } from "./gaokaoDsLiveEval"
 
 /**
- * 受闸的四族真题评测跑：当报告路径文件名包含 `higher-math-ds-live` 时，走大学高等数学 10 题真实 DeepSeek
- * `ds_action`端到端评测（同样经 Rust `provider_run` 安全借用密钥、隔离画布不污染用户会话）。
+ * 受闸的四族真题评测跑：当报告路径文件名包含 `higher-math-ds-live` 时走高等数学 10 题真机评测，
+ * 包含 `gaokao-ds-live` 时走高考立体几何 + 平面/解析几何 10 题真机正确性评测。
  */
 export async function maybeRunExamFromShell(): Promise<boolean> {
   const target = await examRunTarget()
@@ -26,7 +27,9 @@ export async function maybeRunExamFromShell(): Promise<boolean> {
 
   const envelope = target.includes("higher-math-ds-live")
     ? await runHigherMathDsLiveEval(target)
-    : await runFrozenExam(target)
+    : target.includes("gaokao-ds-live")
+      ? await runGaokaoDsLiveEval(target)
+      : await runFrozenExam(target)
   try {
     await invokeDesktop<string>("exam_run_finish", { report: JSON.stringify(envelope, null, 2) })
   } catch (error) {
