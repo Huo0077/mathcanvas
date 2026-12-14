@@ -285,4 +285,37 @@ describe("P4 / T13 drawingCertificate gate & full contract certification", () =>
     expect(cert.certificateStatus).not.toBe("passed")
     expect(cert.failedObligations?.length ?? 0).toBeGreaterThan(0)
   })
+
+  it("auto-selects passing subquestion scope on multi-premise problems (e.g. GK-S01 with trailing draw clause) and still blocks invalid figures", () => {
+    const prompt = "在四棱锥 P-ABCD 中，PA⊥底面 ABCD，PA=AC=2，BC=1，AB=√3。（1）若 AD⊥PB，证明：AD∥平面 PBC；（2）若 AD⊥DC，且二面角 A-CP-D 的正弦值为 √42/7，求 AD，并在三维空间画出该四棱锥。"
+    const base = createEmptyDocument("geometry3d")
+    const validDoc: GeometryDocument = {
+      ...base,
+      primitives: [
+        { id: "p-a", type: "point3", label: "A", position: { x: 0, y: 0, z: 0 } },
+        { id: "p-b", type: "point3", label: "B", position: { x: 1.5, y: -Math.sqrt(3) / 2, z: 0 } },
+        { id: "p-c", type: "point3", label: "C", position: { x: 2, y: 0, z: 0 } },
+        { id: "p-d", type: "point3", label: "D", position: { x: 1.5, y: Math.sqrt(3) / 2, z: 0 } },
+        { id: "p-p", type: "point3", label: "P", position: { x: 0, y: 0, z: 2 } }
+      ]
+    }
+    const passCert = certifyDrawingAgainstContract({
+      prompt,
+      document: validDoc,
+      candidateHash: "hash-gks01-ok",
+      sourceHash: "src-gks01"
+    })
+    expect(passCert.certificateStatus).toBe("passed")
+
+    const tampered = structuredClone(validDoc)
+    const ptD = tampered.primitives.find((p) => p.type === "point3" && p.label === "D")
+    if (ptD && ptD.type === "point3") ptD.position = { x: 1, y: 2, z: 0 }
+    const failCert = certifyDrawingAgainstContract({
+      prompt,
+      document: tampered,
+      candidateHash: "hash-gks01-bad",
+      sourceHash: "src-gks01"
+    })
+    expect(failCert.certificateStatus).toBe("blocked")
+  })
 })

@@ -1178,4 +1178,25 @@ describe("T03 — 角等式链与类型/单位边界", () => {
     expect(alt2.unverified).toEqual([])
     expect(alt2.givens.filter((g) => g.kind === "fixedLength" && g.value === 2).length).toBe(6)
   })
+
+  it("parses named right triangular prism with equal edges and circumsphere without unparsed residuals", () => {
+    const prompt = "设直三棱柱 ABC-A₁B₁C₁ 的侧棱垂直于底面，所有棱长都为 2，顶点都在一个球面上。求该外接球的半径 R 与表面积 S。"
+    const parsed = parseDiagramObligations(prompt)
+    expect(parsed.unverified).toEqual([])
+    expect(parsed.givens).toContainEqual(expect.objectContaining({
+      kind: "solidPrismShape",
+      prismShape: { sides: 3, straight: true, regular: true }
+    }))
+  })
+
+  it("does not flag back-references to an already-parsed midpoint/median as unparsed, while still flagging undeclared medians", () => {
+    const declared = parseDiagramObligations(
+      "在平面三角形 △ABC 中，AB = 4，AC = 3，∠BAC = 60°，点 D 为边 BC 的中点。（1）求边 BC 的长和中线 AD 的长；（2）求 △ABC 的面积与外接圆半径 R，并在平面上画出 △ABC、中点 D、中线 AD 及外接圆。"
+    )
+    expect(declared.unverified).toEqual([])
+    expect(declared.givens).toContainEqual(expect.objectContaining({ kind: "midpoint", targets: ["D", "B", "C"] }))
+
+    const undeclared = parseDiagramObligations("在 △ABC 中，AD 为中线，AB = 4。")
+    expect(undeclared.unverified.length).toBeGreaterThan(0)
+  })
 })

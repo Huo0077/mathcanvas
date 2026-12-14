@@ -386,10 +386,10 @@ export interface DraftStoreProofOptions {
   backendVersion?: string
 }
 
-function inferUniquePremiseScopeId(prompt: string | undefined): string | undefined {
-  if (!prompt) return undefined
+function inferCandidatePremiseScopeIds(prompt: string | undefined): string[] {
+  if (!prompt) return []
   const parsed = parseDiagramObligations(prompt)
-  if (!parsed.parts || parsed.parts.length < 2) return undefined
+  if (!parsed.parts || parsed.parts.length < 2) return []
   const shared = parseDiagramObligations(prompt, { selectedScopeId: "shared" })
   const partsWithPremise = parsed.parts.filter((part) => {
     const boundary = /(?:求证|试?证明|^\s*求|(?<=[，,。；;\n])\s*求)/.exec(part.text)
@@ -401,10 +401,7 @@ function inferUniquePremiseScopeId(prompt: string | undefined): string | undefin
       part.obligations.unverified.length > shared.unverified.length
     )
   })
-  if (partsWithPremise.length === 1) {
-    return `subquestion:${partsWithPremise[0]!.number}`
-  }
-  return undefined
+  return [...partsWithPremise].reverse().map((part) => `subquestion:${part.number}`)
 }
 
 export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) => IdAllocator = createIdAllocator, compile: CompileStrategy = compileOnCallerThread, proof: DraftStoreProofOptions = {}): DraftStore {
@@ -602,17 +599,18 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       const hasExplicitRelationalContractSignal = parserPrompt !== undefined && !onlyParameterActions && /(?:\$|(?<![A-Za-z])[xy]\s*(?:\^|²)|(?<![A-Za-z0-9_])[fgh]\s*\(|(?<![A-Za-z0-9_])y\s*=|=|⊥|∥|∠|切线|二面角|最长弦|最短弦|[A-Z]{2}\s*=)/.test(parserPrompt)
       const verifiedUniquePremiseScopeId = (() => {
         if (effectiveSelectedScopeId !== undefined || parserPrompt === undefined) return undefined
-        const inferredScopeId = inferUniquePremiseScopeId(parserPrompt)
-        if (inferredScopeId === undefined) return undefined
-        const probeObligations = parseObligationWithLegacy(parserPrompt, {
-          spatialPointConditions: witnessSearch === true,
-          selectedScopeId: inferredScopeId
-        }).legacy
-        const probeReport = verifyDiagramObligations(probeObligations, materialised, compiled.draftDocument, record.candidate, {
-          prompt: parserPrompt,
-          activeScopeId: inferredScopeId
-        })
-        return probeReport.status === "passed" ? inferredScopeId : undefined
+        for (const inferredScopeId of inferCandidatePremiseScopeIds(parserPrompt)) {
+          const probeObligations = parseObligationWithLegacy(parserPrompt, {
+            spatialPointConditions: witnessSearch === true,
+            selectedScopeId: inferredScopeId
+          }).legacy
+          const probeReport = verifyDiagramObligations(probeObligations, materialised, compiled.draftDocument, record.candidate, {
+            prompt: parserPrompt,
+            activeScopeId: inferredScopeId
+          })
+          if (probeReport.status === "passed") return inferredScopeId
+        }
+        return undefined
       })()
       const candidateScopeId = effectiveSelectedScopeId ?? verifiedUniquePremiseScopeId
       const resolvedFallbackScopeId = parserPrompt !== undefined

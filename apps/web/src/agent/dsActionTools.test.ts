@@ -1727,4 +1727,17 @@ describe("dsActionTools (Task F2 closed action-level protocol)", () => {
     expect(dh.ok).toBe(true)
     expect(Number(dh.measurement?.degrees)).toBeCloseTo(90, 6)
   })
+
+  it("rejects 3D-only construct_base inside a 2D conics workspace so planar problems stay in 2D", () => {
+    const session = createDsActionSession({
+      workspace: "conics",
+      baseDocument: createEmptyDocument("conics"),
+      problemText: "在平面三角形 △ABC 中，AB = 4，AC = 3，∠BAC = 60°，点 D 为边 BC 的中点。"
+    })
+    const res = session.execute("construct_base", { id: "BASE", shape: "triangle", vertexNames: ["A", "B", "C"] })
+    expect(res.ok).toBe(false)
+    expect(res.blockerCode).toBe("workspace_mismatch")
+    expect(res.stateChanged).toBe(false)
+    expect(res.primitiveCount).toBe(0)
+  })
 })

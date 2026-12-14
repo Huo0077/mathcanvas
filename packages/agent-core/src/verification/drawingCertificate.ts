@@ -470,15 +470,18 @@ export function certifyDrawingAgainstContract(input: {
           part.obligations.givens.length > sharedOnly.givens.length ||
           part.obligations.unverified.some((u) => u.sourceText !== "各小问的条件" && !sharedOnly.unverified.some((su) => su.sourceText === u.sourceText))
       )
-      if (premiseParts.length === 1) {
-        const candidateScopeId = subquestionScopeId(premiseParts[0]!.number)
-        const scopedCheck = verifyDiagramObligations(premiseParts[0]!.obligations, input.plan ?? neutralPlan, input.document, input.baseDocument, {
-          obligationIR: input.obligationIR === true,
-          prompt: parserPrompt,
-          activeScopeId: candidateScopeId
-        })
-        if (scopedCheck.status === "passed") {
-          effectiveScopeId = candidateScopeId
+      if (premiseParts.length >= 1) {
+        for (const part of [...premiseParts].reverse()) {
+          const candidateScopeId = subquestionScopeId(part.number)
+          const scopedCheck = verifyDiagramObligations(part.obligations, input.plan ?? neutralPlan, input.document, input.baseDocument, {
+            obligationIR: input.obligationIR === true,
+            prompt: parserPrompt,
+            activeScopeId: candidateScopeId
+          })
+          if (scopedCheck.status === "passed") {
+            effectiveScopeId = candidateScopeId
+            break
+          }
         }
       }
     }

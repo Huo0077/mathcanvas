@@ -1,3 +1,4 @@
+import { canonicalPointName } from "@draw/geometry-kernel"
 import { parseLengthChains } from "./lengthEquality"
 import { parseAngleChains } from "./relationChains"
 import {
@@ -14,7 +15,7 @@ import {
   type Matcher,
   type DiagramParseOptions
 } from "./obligations/obligationTypes"
-import { POINT_COORDINATE_MATCHER, isGenericShapeDrawInstruction } from "./obligations/obligationParsingHelpers"
+import { POINT_NAME, POINT_COORDINATE_MATCHER, isGenericShapeDrawInstruction } from "./obligations/obligationParsingHelpers"
 import { resolveSymbolicConics, resolveFocusEccentricity } from "./obligations/conicObligationResolvers"
 import { resolveSolidDimensions, resolveExplicitSolidConditions } from "./obligations/solidObligationResolvers"
 import { CONIC_AND_FUNCTION_MATCHERS } from "./obligations/conicAndFunctionMatchers"
@@ -344,10 +345,26 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
       && (/[A-Z]\s*\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*\)/.test(maskedLeftover)
         || /[A-Z]\s*(?:在|位于)[^，,。；;\n]{0,30}(?:上方|下方)/.test(maskedLeftover))
     const originalClause = clause[0].trim()
-    const goalQuestion = /^(?:则|求)[^，,。;；]*=\s*[.。]?$/.test(maskedLeftover)
-      || (!/['′’]/.test(maskedLeftover) && /^(?:[（(]\s*[1-9\d一二三ⅠⅡⅢ]+\s*[)）]\s*)?求\s*二面角\s*[A-Z]-[A-Z]{2}-[A-Z]\s*的(?:余弦|正弦|正切)?值$/.test(maskedLeftover))
-    if (!goalQuestion && !isGenericShapeDrawInstruction(originalClause) && (/[=⊥∥]|二面角|等边|等长|长度相等|线段相等|边相等|相等|中点|垂直|平行|共面|之比|比值|比例|共线|菱形|圆周|(?<!椭)圆上|母线|底面圆|(?:椭圆|双曲线|抛物线|圆)外|上一点|上的点|上任意一点|(?:点?[A-Z]\s*在\s*平面)|角平分线|中位线|中线|内心|旁心|弦心距|弧长|弧.{0,3}的长|轴截面|展开图|仰角|俯角|坡度|坡角|棱数|(?:内切|外接)球的?(?:半径|表面积|面积)|球的(?:半径|表面积|面积)|渐近线|相切/.test(maskedLeftover) || unknownPointCondition)) {
-      const classified = classifyUnverifiedResidual(maskedLeftover, recognizedEntities)
+    const knownMidpointNames = new Set(
+      givens
+        .filter((g) => g.kind === "midpoint")
+        .map((g) => g.targets[0])
+        .filter((n): n is string => Boolean(n))
+    )
+    const residualCheckText = knownMidpointNames.size === 0
+      ? maskedLeftover
+      : maskedLeftover.replace(
+          new RegExp(`(?:中线\\s*(?:(${POINT_NAME})(${POINT_NAME}))|中点\\s*(${POINT_NAME}))`, "g"),
+          (full, m1: string | undefined, m2: string | undefined, m3: string | undefined) => {
+            if (m3 && knownMidpointNames.has(canonicalPointName(m3))) return ""
+            if (m1 && m2 && (knownMidpointNames.has(canonicalPointName(m1)) || knownMidpointNames.has(canonicalPointName(m2)))) return ""
+            return full
+          }
+        )
+    const goalQuestion = /^(?:则|求)[^，,。;；]*=\s*[.。]?$/.test(residualCheckText)
+      || (!/['′’]/.test(residualCheckText) && /^(?:[（(]\s*[1-9\d一二三ⅠⅡⅢ]+\s*[)）]\s*)?求\s*二面角\s*[A-Z]-[A-Z]{2}-[A-Z]\s*的(?:余弦|正弦|正切)?值$/.test(residualCheckText))
+    if (!goalQuestion && !isGenericShapeDrawInstruction(originalClause) && (/[=⊥∥]|二面角|等边|等长|长度相等|线段相等|边相等|相等|中点|垂直|平行|共面|之比|比值|比例|共线|菱形|圆周|(?<!椭)圆上|母线|底面圆|(?:椭圆|双曲线|抛物线|圆)外|上一点|上的点|上任意一点|(?:点?[A-Z]\s*在\s*平面)|角平分线|中位线|中线|内心|旁心|弦心距|弧长|弧.{0,3}的长|轴截面|展开图|仰角|俯角|坡度|坡角|棱数|(?:内切|外接)球的?(?:半径|表面积|面积)|球的(?:半径|表面积|面积)|渐近线|相切/.test(residualCheckText) || unknownPointCondition)) {
+      const classified = classifyUnverifiedResidual(residualCheckText, recognizedEntities)
       unverified.push({
         sourceText: originalClause,
         reason: classified.reason,

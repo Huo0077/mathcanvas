@@ -41,7 +41,7 @@ export function tryBuildScopedPyramidPlan(prompt: string): {
   const compactMeasurement = measurement.replace(/\s/g, "")
   const proofPattern = new RegExp(`^若${ad}⊥${pb}[，,](?:试?证明|求证)[：:]?${ad}(?:∥|//)平面${face}[。；;.]?$`)
   if (!proofPattern.test(compactProof)) return null
-  if (!compactMeasurement.startsWith(`若${ad}⊥${dc}`) || !new RegExp(`[，,]求${ad}[。；;.]?$`).test(compactMeasurement)) return null
+  if (!compactMeasurement.startsWith(`若${ad}⊥${dc}`) || !new RegExp(`[，,]求${ad}(?:[，,]?(?:并)?(?:在[^。；;.]{0,16})?(?:画|作|绘)[^。；;.]{0,24})?[。；;.]?$`).test(compactMeasurement)) return null
 
   const shared = parseDiagramObligations(common)
   const diagramPrompt = [common, measurement.trim()].join("\n")

@@ -538,6 +538,13 @@ export function handleConstructSolid(
   }
 
   if (name === "construct_base") {
+    if (options.workspace === "conics") {
+      return failRepairable(
+        name,
+        "workspace_mismatch",
+        "This is a 2D planar scene (conics); construct_base creates a 3D face3 and is 3D-only. Use construct_point(id, x, y), construct_segment(from, to), and construct_circle(center, radius) in 2D instead."
+      )
+    }
     const shape = asString(input.shape ?? input.kind)?.toLowerCase() ?? "rectangle"
     const mappedKind = shape === "triangle" ? "triangular_prism" : shape
     const scopeId = asString(input.scopeId) ?? "shared"
