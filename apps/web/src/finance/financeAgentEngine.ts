@@ -80,7 +80,7 @@ const CONTEXTUAL_FINANCE_COMMANDS =
   /麦肯锡|商务蓝|ibcs|16:9|宽屏|a4|切到|切换|改成|换成|提高|降低|上调|下调|开启|关闭|分析当前|诊断|检查|利润|成本|费用|营收|收入|预算|实际|单价|销量|折现|终值|现金流|请问|是多少|为什么/i
 
 const OTHER_DOMAIN_EXCLUSION =
-  /椭圆|抛物线|双曲线|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|导数|积分|微分方程|泰勒|傅里叶|卡诺图|真值表|逻辑门|全加器|半加器|译码器|竞争冒险|与非门|或非门/
+  /椭圆|抛物线|双曲线|马鞍面|抛物面|双曲面|椭球面|三维曲面|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|导数|积分|微分方程|泰勒|傅里叶|卡诺图|真值表|逻辑门|全加器|半加器|译码器|竞争冒险|与非门|或非门/
 
 export function hasFinanceIntent(prompt: string, activeWorkspace: Workspace): boolean {
   const text = prompt.trim()
@@ -1746,7 +1746,7 @@ export async function runFinanceAgentTurn(
       snapshot,
       "规则：",
       useNativeTools
-        ? "1. 当用户提供多期营收/利润与毛利率/增速时优先调用 `finance_set_combo`（双轴组合图）；多期业务构成调用 `finance_set_stacked`；同业估值对标调用 `finance_set_scatter`；整段公司财报（含营收/成本/费用/资产/权益）要求全面分析时优先调用 `finance_set_unified_report` 一次性联动生成利润桥、杜邦树、桑基图与预算偏差 4 张图；其余单一专业图调用对应确定性工具（finance_set_waterfall / finance_set_dupont / finance_set_breakeven / finance_set_dcf / finance_set_variance / finance_set_sankey / finance_set_football / finance_set_ebit_eps / finance_set_options / finance_set_marimekko / finance_set_trend），不要自己心算 IRR/NPV/ROE/Greeks。"
+        ? "1. 只要用户同时给出损益科目（营收/成本/费用/利润）与资产负债科目（总资产/净资产/权益）或同时要求利润桥与杜邦分析/ROE，**必须优先调用 `finance_set_unified_report`**（一次联动同步更新利润桥、杜邦树、桑基图与预算偏差 4 张图，禁止只调用单一的 `finance_set_waterfall`）。其余场景：多期营收与毛利率/增速优先 `finance_set_combo`；多期业务构成 `finance_set_stacked`；同业估值对标 `finance_set_scatter`；单一专业图调用对应确定性工具（finance_set_waterfall / finance_set_dupont / finance_set_breakeven / finance_set_dcf / finance_set_variance / finance_set_sankey / finance_set_football / finance_set_ebit_eps / finance_set_options / finance_set_marimekko / finance_set_trend），不要自己心算 IRR/NPV/ROE/Greeks。"
         : '1. 当用户需要绘图或更新模型时，请输出一个 ```json 代码块，格式为 `{"tool":"finance_set_combo","input":{...}}`。',
       "2. 当用户只是询问指标含义、基于当前数据进行解读或问答时，直接基于上面的精确快照用专业清晰的中文回答，不要调用修改工具。"
     ].join("\n"),
@@ -1772,12 +1772,40 @@ export async function runFinanceAgentTurn(
   }
 
   let textReply = ""
+  let workingModel = current
+  const appliedOutcomes: FinanceAgentOutcome[] = []
   for (const ev of result.events) {
     if (ev.kind === "tool_call") {
-      const outcome = executeFinanceToolCall(ev.toolId, ev.input, current, prompt)
-      if (outcome) return outcome
+      const outcome = executeFinanceToolCall(ev.toolId, ev.input, workingModel, prompt)
+      if (outcome) {
+        if (outcome.nextModel) workingModel = outcome.nextModel
+        appliedOutcomes.push(outcome)
+      }
     } else if (ev.kind === "delta") {
       textReply += ev.text
+    }
+  }
+
+  if (appliedOutcomes.length === 1) {
+    return appliedOutcomes[0]!
+  }
+  if (appliedOutcomes.length > 1) {
+    const firstActive = appliedOutcomes[0]!.nextModel?.activeChart ?? workingModel.activeChart
+    const mergedModel: FinanceModelState = { ...workingModel, activeChart: firstActive }
+    const linkedCharts = Array.from(
+      new Set(
+        appliedOutcomes.flatMap((o) =>
+          o.linkedCharts?.length ? o.linkedCharts : o.nextModel ? [o.nextModel.activeChart] : []
+        )
+      )
+    )
+    return {
+      handled: true,
+      nextModel: mergedModel,
+      linkedCharts,
+      noticeSummary: appliedOutcomes.map((o) => o.noticeSummary).filter(Boolean).join(" · "),
+      replyText: appliedOutcomes.map((o) => o.replyText).join("\n\n---\n\n"),
+      traceSteps: appliedOutcomes.flatMap((o) => o.traceSteps)
     }
   }
 

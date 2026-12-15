@@ -60,4 +60,14 @@ describe("agentDomainRouter (unified 4-domain arbitration & multi-turn memory)",
     expect(routeAgentDomain("点 P 到点 B 连线 PB 且 PE 垂直于底面", "geometry3d")).toBe("geometry")
     expect(routeAgentDomain("y = x", "conics")).toBe("geometry")
   })
+
+  it("routes 3D explicit & named surfaces (saddle, hyperbolic/elliptic paraboloid, monkey saddle, Mexican hat) from any workspace to calculus", () => {
+    for (const ws of ["conics", "geometry3d", "digital", "finance"] as const) {
+      expect(routeAgentDomain("画一个马鞍面", ws)).toBe("calculus")
+      expect(routeAgentDomain("画双曲抛物面 z = x² - y²", ws)).toBe("calculus")
+      expect(routeAgentDomain("画一个椭圆抛物面 z = x^2 + y^2", ws)).toBe("calculus")
+      expect(routeAgentDomain("画猴鞍面 z = x^3 - 3*x*y^2", ws)).toBe("calculus")
+      expect(routeAgentDomain("画曲面 z = sin(x) * cos(y)", ws)).toBe("calculus")
+    }
+  })
 })

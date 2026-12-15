@@ -165,4 +165,71 @@ describe("financeAgentEngine (v2 — 11 charts + unified multi-chart sync)", () 
     expect(reply.commit?.status).toBe("committed")
     expect(reply.text).toContain("IRR")
   })
+
+  it("folds multiple parallel finance tool_calls sequentially onto the same model without dropping later calls", async () => {
+    const startModelRun = vi.fn().mockResolvedValue({
+      ok: true,
+      events: [
+        {
+          kind: "tool_call",
+          requestId: "req-fin-dual",
+          attemptId: "att-1",
+          toolCallId: "tc-1",
+          toolId: "finance_set_waterfall",
+          input: {
+            title: "利润桥",
+            unit: "¥万",
+            items: [
+              { label: "营收", amount: 1200, kind: "start" },
+              { label: "营业成本", amount: -660, kind: "delta" },
+              { label: "费用", amount: -240, kind: "delta" },
+              { label: "税息", amount: -90, kind: "delta" },
+              { label: "净利润", amount: 0, kind: "total" }
+            ]
+          }
+        },
+        {
+          kind: "tool_call",
+          requestId: "req-fin-dual",
+          attemptId: "att-1",
+          toolCallId: "tc-2",
+          toolId: "finance_set_dupont",
+          input: {
+            title: "杜邦分析",
+            unit: "¥万",
+            revenue: 1200,
+            netIncome: 210,
+            totalAssets: 1500,
+            equity: 800
+          }
+        },
+        { kind: "completed", requestId: "req-fin-dual", attemptId: "att-1", stopReason: "tool_use" }
+      ]
+    })
+
+    const out = await runFinanceAgentTurn(
+      "某公司本年营收 1200 万、总资产 1500 万、净资产 800 万、净利润 210 万，请生成利润桥和杜邦分析图",
+      defaultModel,
+      {
+        runId: "run-fin-dual",
+        resolveProvider: async () => ({
+          ok: true,
+          provider: {
+            id: "mock-ds",
+            modelId: "deepseek-v4-flash",
+            dialect: "deepseek",
+            revision: 2,
+            capabilities: { tools: "verified", json: "verified", vision: "unknown" }
+          }
+        }),
+        startModelRun
+      }
+    )
+
+    expect(out.nextModel).toBeDefined()
+    expect(out.linkedCharts).toEqual(["waterfall", "dupont"])
+    expect(computeWaterfall(out.nextModel!.waterfall).finalValue).toBe(210)
+    expect(out.nextModel!.dupont.netIncome).toBe(210)
+    expect(computeDupont(out.nextModel!.dupont).roe).toBeCloseTo(210 / 800, 6)
+  })
 })

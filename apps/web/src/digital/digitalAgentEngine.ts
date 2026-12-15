@@ -57,7 +57,7 @@ const CONTEXTUAL_DIGITAL_COMMANDS =
   /全与非|全或非|与或非|或与非|国标|美标|消除冒险|消冒险|冗余项|整理布局|整理电路|检查电路|分析电路|当前电路|这个电路|真值表|卡诺图|画一个|设计一个|改成|转为|换成|实现|化简|表达式|为什么输出|输出不对/i
 
 const STRONG_GEOMETRY_EXCLUSION =
-  /椭圆|抛物线|双曲线|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|切线|导数|积分|微分方程|泰勒|傅里叶|特征值|矩阵变换|正态分布|财务|财报|利润桥|瀑布图|杜邦|盈亏平衡|现金流|折现|估值足球场|期权|双轴组合|堆叠柱|预算偏差|桑基图|\b(?:roe|npv|irr|dcf|wacc|ebit|eps|ibcs|marimekko)\b/i
+  /椭圆|抛物线|双曲线|马鞍面|抛物面|双曲面|椭球面|三维曲面|正方体|长方体|四面体|三棱锥|四棱锥|圆柱|圆锥|球体|二面角|截面|切线|导数|积分|微分方程|泰勒|傅里叶|特征值|矩阵变换|正态分布|财务|财报|利润桥|瀑布图|杜邦|盈亏平衡|现金流|折现|估值足球场|期权|双轴组合|堆叠柱|预算偏差|桑基图|\b(?:roe|npv|irr|dcf|wacc|ebit|eps|ibcs|marimekko)\b/i
 
 export function hasDigitalLogicIntent(prompt: string, activeWorkspace: Workspace): boolean {
   const text = prompt.trim()
@@ -124,6 +124,8 @@ export function summarizeCircuitForUser(
     if (out.kmapAnalysis && out.kmapAnalysis.hazards.length > 0) {
       const terms = out.kmapAnalysis.hazards.map((h) => h.consensusTerm).join(" + ")
       lines.push(`  - ⚠ 检测到**静态 1 冒险**，补入共识冗余项 \`${terms}\` 可消除毛刺。`)
+    } else if (out.kmapAnalysis) {
+      lines.push("  - **静态 1 冒险检测**：无静态 1 冒险（相邻最小项覆盖完整，无逻辑毛刺）。")
     }
   }
 
@@ -303,7 +305,7 @@ export function tryLocalDigitalAgent(
       { id: "full-adder", re: /全加器/ },
       { id: "half-adder", re: /半加器/ },
       { id: "decoder-2to4", re: /2[-\s]*4\s*译码器|二四译码器|译码器/ },
-      { id: "majority3", re: /三人表决器|三输入表决/ },
+      { id: "majority3", re: /三人(?:多数)?表决器|三输入(?:多数)?表决器?|多数表决器/ },
       { id: "mux2", re: /二选一|2[:：]1\s*(?:mux|选择器)|数据选择器|多路选择器/i }
     ]
     for (const item of templateMatch) {
@@ -343,7 +345,8 @@ export function tryLocalDigitalAgent(
         traceSteps: [{ phase: "digital", summary: "执行拓扑分层自动整理", toolId: "digital_transform_circuit" }]
       }
     }
-    if (requestedTopo && /改成|转为|换成|变成|转成|用.*实现|当前/.test(prompt)) {
+    const asksForNewCircuit = /设计(?:一个|出)?|画(?:一个|出)|构造(?:一个)?|新建|表决器|检测器|比较器|奇偶校验/.test(prompt)
+    if (requestedTopo && !asksForNewCircuit && /改成|转为|换成|变成|转成|用.*实现|当前/.test(prompt)) {
       const converted = transformGraphTopology(context.graph, requestedTopo, false)
       if (converted.ok) {
         return {
@@ -383,14 +386,14 @@ const DIGITAL_TOOL_SCHEMAS = [
     function: {
       name: "digital_synthesize_truth_table",
       description:
-        "根据输入变量名列表和各输出端口的完整真值表列（长度 2^n，元素为 0、1 或 'X' 无关项），由本地确定性内核完成 Quine-McCluskey 精确化简与无重叠门电路绘制。当题目包含无关项 'X'（如 8421 BCD 无效码 10~15）或给出真值表时优先调用；调用前务必按高位到低位逐项核对二进制下标（如 3 变量 m0=000, m1=001, m2=010, m3=011, m4=100, m5=101, m6=110, m7=111）。若逻辑关系可直接写成布尔方程且无无关项，请优先调用 digital_synthesize_equations 以避免人工算错二进制下标。",
+        "根据输入变量名列表和各输出端口的最小项编号列表 minterms（强烈推荐，零下标错误，例如 [3,6,9,12,15]）或完整真值表列 cells（长度 2^n，元素为 0/1/'X'），由本地确定性内核完成 Quine-McCluskey 精确化简与无重叠门电路绘制。当题目给出十进制最小项、整除/计数/表决规则或含无关项 'X'（如 BCD 10~15）时必须优先调用本工具并传 minterms（及可选 dontCares），切勿人工手算卡诺图后塞进 digital_synthesize_equations！",
       parameters: {
         type: "object",
         properties: {
           inputNames: {
             type: "array",
             items: { type: "string" },
-            description: "2 到 4 个输入变量名，按最高位到最低位顺序（如 ['A','B','C']）"
+            description: "2 到 4 个输入变量名，按最高位到最低位顺序（如 ['A','B','C','D']）"
           },
           outputs: {
             type: "array",
@@ -398,13 +401,23 @@ const DIGITAL_TOOL_SCHEMAS = [
               type: "object",
               properties: {
                 name: { type: "string", description: "输出端口名，如 'Y' 或 'Cout'" },
+                minterms: {
+                  type: "array",
+                  items: { type: "integer" },
+                  description: "推荐：输出为 1 的十进制最小项下标列表（如 [3, 6, 9, 12, 15]），内核自动生成精确 2^n 真值表"
+                },
+                dontCares: {
+                  type: "array",
+                  items: { type: "integer" },
+                  description: "可选：无关项 X 的十进制下标列表（如 BCD 无效码 [10,11,12,13,14,15]）"
+                },
                 cells: {
                   type: "array",
                   items: { type: ["integer", "string"] },
-                  description: "长度必须等于 2^inputNames.length，按自然二进制 m0..m(2^n-1) 顺序填 0、1 或 'X'"
+                  description: "可选（若未传 minterms）：长度必须等于 2^inputNames.length，按 m0..m(2^n-1) 顺序填 0、1 或 'X'"
                 }
               },
-              required: ["name", "cells"]
+              required: ["name"]
             }
           },
           topology: {
@@ -519,9 +532,23 @@ export function executeDigitalToolCall(
 
     for (const out of rawOutputs) {
       if (typeof out !== "object" || out === null) continue
-      const o = out as { name?: unknown; cells?: unknown }
+      const o = out as { name?: unknown; cells?: unknown; minterms?: unknown; dontCares?: unknown }
       const name = typeof o.name === "string" && o.name.trim() ? o.name.trim() : `Y${entries.length}`
-      const cells = normalizeCellList(o.cells, expectedLen)
+      let cells = normalizeCellList(o.cells, expectedLen)
+      if (!cells && Array.isArray(o.minterms)) {
+        const builtCells: LogicCell[] = Array.from({ length: expectedLen }, () => 0)
+        for (const m of o.minterms) {
+          const idx = Number(m)
+          if (Number.isInteger(idx) && idx >= 0 && idx < expectedLen) builtCells[idx] = 1
+        }
+        if (Array.isArray(o.dontCares)) {
+          for (const d of o.dontCares) {
+            const idx = Number(d)
+            if (Number.isInteger(idx) && idx >= 0 && idx < expectedLen && builtCells[idx] !== 1) builtCells[idx] = "X"
+          }
+        }
+        cells = builtCells
+      }
       if (!cells) return null
       let analyzed = analyzeTruthTable(cells, varCount as VarCount)
       if (args.eliminateHazards === true) analyzed = withHazardRedundancy(analyzed)
@@ -672,7 +699,7 @@ export async function runDigitalAgentTurn(
       snapshot,
       "规则：",
       useNativeTools
-        ? "1. 当用户需要设计、生成、化简或修改电路时：若无无关项 'X' 且可直接写出清晰逻辑方程（如 `Y = A(B + C)`），优先调用 `digital_synthesize_equations`（本地确定性求真值表与化简，零下标错误）；若含无关项 'X'（如 BCD 10~15）或明确给定真值表，则调用 `digital_synthesize_truth_table` 并逐项核对二进制 m0..m(2^n-1)；对当前电路做改门型/消冒险/整理则调用 `digital_transform_circuit`。"
+        ? "1. 当用户需要设计、生成、化简或修改电路时：若题目给出十进制最小项、整除/表决/计数条件或含无关项 'X'，必须优先调用 `digital_synthesize_truth_table` 并直接传入 `minterms`（如 `[3,6,9,12,15]`，由本地 Quine-McCluskey 内核精确化简，绝不手算出错）；若题目直接给出布尔方程（如 `Y = A(B + C)`），调用 `digital_synthesize_equations`；对当前电路做改门型/消冒险/整理则调用 `digital_transform_circuit`。"
         : '1. 当用户需要设计、生成、化简或修改电路时，请输出一个 ```json 代码块，格式为 `{"tool":"digital_synthesize_equations","input":{"equations":["Y = A(B + C)"],"topology":"and-or","explanation":"..."}}` 或含无关项时用 `digital_synthesize_truth_table`。',
       "2. 当用户只是询问原理、查错或提问当前电路时，直接基于上面的精确快照用简洁清晰的中文回答。"
     ].join("\n"),

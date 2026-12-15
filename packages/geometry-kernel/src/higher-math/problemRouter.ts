@@ -56,6 +56,7 @@ export type HigherMathRouteAction =
   | {
       module: "surface3d"
       expression: string
+      bounds?: { xMin: number; xMax: number; yMin: number; yMax: number }
       tangentPoint?: [number, number]
       dirAngleDeg?: number
       summary: string
@@ -158,11 +159,34 @@ function extractMatrix2x2(text: string): Matrix2x2 | null {
   return null
 }
 
+function normalizeBasicLatex(raw: string): string {
+  let s = raw
+    .replace(/\$/gu, "")
+    .replace(/\\left|\\right/gu, "")
+    .replace(/\\cdot|\\times|×|·/gu, "*")
+    .replace(/−|–|—/gu, "-")
+    .replace(/²/gu, "^2")
+    .replace(/³/gu, "^3")
+    .replace(/⁴/gu, "^4")
+    .replace(/π|\\pi\b/giu, "pi")
+    .replace(/\\(sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|sqrt|abs)\b/giu, "$1")
+  // Unwrap simple \frac{a}{b} (up to 2 nested levels)
+  for (let pass = 0; pass < 2; pass += 1) {
+    s = s.replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/gu, "(($1)/($2))")
+  }
+  // Unwrap ^{...} and \sqrt{...}
+  s = s
+    .replace(/\^\s*\{([^{}]+)\}/gu, "^($1)")
+    .replace(/sqrt\s*\{([^{}]+)\}/giu, "sqrt($1)")
+    .replace(/[{}]/gu, "")
+  return s
+}
+
 function cleanFormulaToken(raw: string): string {
-  return raw
+  return normalizeBasicLatex(raw)
     .trim()
     .replace(/[，。；！？、]+$/gu, "")
-    .replace(/\s*(?:在|上|的|当|满足|受限于|其中|求|并).*$/u, "")
+    .replace(/\s*(?:在|上|的|当|满足|受限于|其中|求|并|画|作|标出|解释).*$/u, "")
     .trim()
 }
 
@@ -556,18 +580,39 @@ export function routeHigherMathPrompt(rawPrompt: string): HigherMathRouteAction 
     }
   }
 
-  // 9. 3D Surface (z = ... or f(x, y) = ... without Lagrange constraint)
+  // 9. 3D Surface (z = ..., f(x, y) = ..., or named classic surfaces like saddle / paraboloid)
   const zMatch =
-    text.match(/(?:曲面\s*)?z\s*[=＝]\s*([^,，。;；]+)/iu) ??
-    text.match(/f\(\s*x\s*,\s*y\s*\)\s*[=＝]\s*([^,，。;；]+)/iu)
-  if (zMatch || (/鞍点|三维曲面|二元函数|切平面|偏导|方向导数/u.test(text) && /y/iu.test(text))) {
-    const expr = zMatch ? cleanFormulaToken(zMatch[1]!) : "x^3 - 3*x + y^2"
+    text.match(/(?:曲面\s*)?\$?\s*z\s*[=＝]\s*([^,，。;；\n]+)/iu) ??
+    text.match(/\$?\s*f\(\s*x\s*,\s*y\s*\)\s*[=＝]\s*([^,，。;；\n]+)/iu)
+  const namedSurfaceExpr: { expr: string; label: string; bounds?: { xMin: number; xMax: number; yMin: number; yMax: number } } | null =
+    /猴鞍面|monkey\s*saddle/iu.test(text)
+      ? { expr: "x^3 - 3*x*y^2", label: "猴鞍面", bounds: { xMin: -2.2, xMax: 2.2, yMin: -2.2, yMax: 2.2 } }
+      : /马鞍面|双曲抛物面|hyperbolic\s*paraboloid|\bsaddle\s*surface\b/iu.test(text)
+        ? { expr: "x^2 - y^2", label: "双曲抛物面（马鞍面）", bounds: { xMin: -2.5, xMax: 2.5, yMin: -2.5, yMax: 2.5 } }
+        : /旋转抛物面|椭圆抛物面|抛物面|paraboloid/iu.test(text)
+          ? { expr: "x^2 + y^2", label: "椭圆/旋转抛物面", bounds: { xMin: -2.5, xMax: 2.5, yMin: -2.5, yMax: 2.5 } }
+          : /墨西哥帽|径向波|sombrero/iu.test(text)
+            ? { expr: "2 * cos(sqrt(x^2 + y^2)) * exp(-0.18*(x^2 + y^2))", label: "墨西哥帽曲面", bounds: { xMin: -4.2, xMax: 4.2, yMin: -4.2, yMax: 4.2 } }
+            : /波纹曲面|多峰曲面|三角曲面/iu.test(text)
+              ? { expr: "sin(x) * cos(y)", label: "多峰多谷三角曲面", bounds: { xMin: -3.6, xMax: 3.6, yMin: -3.6, yMax: 3.6 } }
+              : /圆锥面/u.test(text)
+                ? { expr: "sqrt(x^2 + y^2)", label: "圆锥面", bounds: { xMin: -3, xMax: 3, yMin: -3, yMax: 3 } }
+                : /上半球面|半球面/u.test(text)
+                  ? { expr: "sqrt(4 - x^2 - y^2)", label: "上半球面", bounds: { xMin: -2.2, xMax: 2.2, yMin: -2.2, yMax: 2.2 } }
+                  : null
+  if (zMatch || namedSurfaceExpr || (/鞍点|三维曲面|3D\s*曲面|二元函数|二元曲面|切平面|偏导|方向导数/iu.test(text) && /y/iu.test(text))) {
+    const parsedExpr = zMatch ? cleanFormulaToken(zMatch[1]!) : ""
+    const expr = parsedExpr || namedSurfaceExpr?.expr || "x^3 - 3*x + y^2"
     const strippedForPt = text.replace(/f\(\s*x\s*,\s*y\s*\)/giu, "")
     const pt3Match = strippedForPt.match(/\(\s*([+-]?\d+(?:\.\d+)?)\s*[,，]\s*([+-]?\d+(?:\.\d+)?)(?:\s*[,，]\s*[+-]?\d+(?:\.\d+)?)?\s*\)/u)
     const tangentPoint: [number, number] | undefined =
       /切平面|法线|在点|方向导数/u.test(text) && pt3Match
         ? [Number(pt3Match[1]), Number(pt3Match[2])]
         : undefined
+    const surfInterval = extractInterval(text)
+    const bounds = surfInterval
+      ? { xMin: surfInterval[0], xMax: surfInterval[1], yMin: surfInterval[0], yMax: surfInterval[1] }
+      : namedSurfaceExpr?.bounds
     let dirAngleDeg: number | undefined
     const degMatch = text.match(/(?:方向角|夹角|角度|θ)\s*[=＝为]?\s*([+-]?\d+(?:\.\d+)?)\s*[°度]/iu)
     const dirVecMatch = text.match(/(?:沿方向|方向向量|方向)\s*(?:[lLvV]\u20d7?)?\s*[=＝]?\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*[,，]\s*([+-]?\d+(?:\.\d+)?)\s*\)/iu)
@@ -585,9 +630,10 @@ export function routeHigherMathPrompt(rawPrompt: string): HigherMathRouteAction 
     return {
       module: "surface3d",
       expression: expr,
+      ...(bounds ? { bounds } : {}),
       ...(tangentPoint ? { tangentPoint } : {}),
       ...(dirAngleDeg !== undefined ? { dirAngleDeg } : {}),
-      summary: `已切入「3D 曲面与鞍点」：z = ${expr}${dirAngleDeg !== undefined ? `（方向导数 θ=${dirAngleDeg}°）` : ""}`
+      summary: `已切入「3D 曲面与鞍点」：${namedSurfaceExpr ? `${namedSurfaceExpr.label} ` : ""}z = ${expr}${dirAngleDeg !== undefined ? `（方向导数 θ=${dirAngleDeg}°）` : ""}`
     }
   }
 

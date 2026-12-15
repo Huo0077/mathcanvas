@@ -15,11 +15,11 @@ import { createModelPlanner, resolveActiveProvider, type ModelPlannerStructuredE
 import { SYSTEM_PROMPT_VERSION } from "../systemPrompt"
 import { planRequestFor } from "./benchmarkPlanningEval"
 import { createExamRunCase } from "./examRunAdapter"
+import { runAllDomainsDsLiveEval } from "./allDomainsDsLiveEval"
 import { runGaokaoDsLiveEval } from "./gaokaoDsLiveEval"
 
 /**
- * 受闸的四族真题评测跑：当报告路径文件名包含 `higher-math-ds-live` 时走高等数学 10 题真机评测，
- * 包含 `gaokao-ds-live` 时走高考立体几何 + 平面/解析几何 10 题真机正确性评测。
+ * 受闸的四族真题评测跑：按报告路径文件名分派至高数 10 题、高考几何 10 题或全平台四大板块 12 题真机评测。
  */
 export async function maybeRunExamFromShell(): Promise<boolean> {
   const target = await examRunTarget()
@@ -29,7 +29,9 @@ export async function maybeRunExamFromShell(): Promise<boolean> {
     ? await runHigherMathDsLiveEval(target)
     : target.includes("gaokao-ds-live")
       ? await runGaokaoDsLiveEval(target)
-      : await runFrozenExam(target)
+      : target.includes("all-domains-ds-live")
+        ? await runAllDomainsDsLiveEval(target)
+        : await runFrozenExam(target)
   try {
     await invokeDesktop<string>("exam_run_finish", { report: JSON.stringify(envelope, null, 2) })
   } catch (error) {

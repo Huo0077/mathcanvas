@@ -9,9 +9,13 @@
 import { solveHigherMathRouteToPlan } from "@draw/agent-core"
 import {
   routeHigherMathPrompt,
+  type CltParentKind,
   type DistributionKind,
+  type DoubleIntegralOrder,
+  type FourierWaveformKind,
   type HigherMathRouteAction,
-  type Matrix2x2
+  type Matrix2x2,
+  type PdeKind
 } from "@draw/geometry-kernel"
 import { buildMultiTurnMessages, type AgentChatTurn } from "../agent/agentDomainRouter"
 import type { ProviderResolution } from "../agent/modelPlanner"
@@ -27,12 +31,17 @@ export interface CalculusAgentOutcome {
 }
 
 function summarizeRouteDeterministically(route: HigherMathRouteAction, headline: string): string {
-  const solved = solveHigherMathRouteToPlan(route)
-  const answer =
-    solved && "answer" in solved.plan && typeof solved.plan.answer === "string" && solved.plan.answer.trim()
-      ? solved.plan.answer.trim()
-      : `- **已同步模块**：${route.summary}`
-  return `${headline}\n${answer}\n\n已同步更新到「高等数学」画布，可直接拖拽切点/调阶数或继续追问。`
+  try {
+    const solved = solveHigherMathRouteToPlan(route)
+    const answer =
+      solved && "answer" in solved.plan && typeof solved.plan.answer === "string" && solved.plan.answer.trim()
+        ? solved.plan.answer.trim()
+        : `- **已同步模块**：${route.summary}`
+    return `${headline}\n${answer}\n\n已同步更新到「高等数学」画布，可直接拖拽切点/调阶数或继续追问。`
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    return `${headline}\n- **已同步模块**：${route.summary}\n- 注：数值预计算提示（${detail}），可在工作台微调区间或表达式。`
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -130,15 +139,18 @@ const CALCULUS_TOOL_SCHEMAS = [
     type: "function",
     function: {
       name: "calculus_set_1d",
-      description: "在一元微积分工作台绘制函数 f(x)，并精确求解极值、拐点、切线、定积分或零点。",
+      description: "在一元微积分工作台绘制函数 f(x)，并精确求解极值、拐点、切线、定积分、弧长、旋转体体积或零点。",
       parameters: {
         type: "object",
         properties: {
           expression: { type: "string", description: "JS 兼容数学表达式，如 x^3 - 3*x、sin(x)/x、exp(-x^2)" },
+          compareExpr: { type: "string", description: "可选：对比曲线 g(x)" },
           domainMin: { type: "number" },
           domainMax: { type: "number" },
           x0: { type: "number", description: "可选：切线探针横坐标" },
           computeIntegral: { type: "boolean" },
+          computeArcLength: { type: "boolean" },
+          computeVolume: { type: "boolean" },
           computeRoots: { type: "boolean" },
           explanation: { type: "string" }
         },
@@ -149,8 +161,28 @@ const CALCULUS_TOOL_SCHEMAS = [
   {
     type: "function",
     function: {
+      name: "calculus_set_parametric_or_polar",
+      description: "绘制参数方程曲线 x(t), y(t)（如摆线、星形线、利萨茹）或极坐标曲线 r(theta)（如心脏线、玫瑰线、阿基米德螺线）。",
+      parameters: {
+        type: "object",
+        properties: {
+          subMode: { type: "string", enum: ["parametric", "polar"] },
+          xExpr: { type: "string", description: "parametric 时 x(t) 表达式" },
+          yExpr: { type: "string", description: "parametric 时 y(t) 表达式" },
+          rExpr: { type: "string", description: "polar 时 r(theta) 表达式，如 1 + cos(theta)" },
+          tMin: { type: "number" },
+          tMax: { type: "number" },
+          explanation: { type: "string" }
+        },
+        required: ["subMode"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "calculus_set_ode_or_phase",
-      description: "绘制一阶微分方程 dy/dx = f(x,y) 斜率场与特解，或二维自治系统相平面。",
+      description: "绘制一阶微分方程 dy/dx = f(x,y) 斜率场与特解，或二维自治系统相平面 / 平面向量场散度与旋度。",
       parameters: {
         type: "object",
         properties: {
@@ -158,8 +190,11 @@ const CALCULUS_TOOL_SCHEMAS = [
           rhs: { type: "string", description: "ode1d 时 dy/dx 的右端表达式，如 y - x" },
           x0: { type: "number" },
           y0: { type: "number" },
-          pExpr: { type: "string", description: "phase2d 时 dx/dt" },
-          qExpr: { type: "string", description: "phase2d 时 dy/dt" },
+          pExpr: { type: "string", description: "phase2d 时 dx/dt 或向量场 P(x,y)" },
+          qExpr: { type: "string", description: "phase2d 时 dy/dt 或向量场 Q(x,y)" },
+          computeDivCurl: { type: "boolean", description: "是否在 probePoint 处计算散度 div F 与旋度 curl_z F" },
+          probeX: { type: "number" },
+          probeY: { type: "number" },
           explanation: { type: "string" }
         },
         required: ["mode"]
@@ -178,6 +213,7 @@ const CALCULUS_TOOL_SCHEMAS = [
           expression: { type: "string" },
           center: { type: "number" },
           order: { type: "number" },
+          waveform: { type: "string", enum: ["square", "sawtooth", "triangle", "full_rectified"] },
           explanation: { type: "string" }
         },
         required: ["subMode"]
@@ -188,16 +224,24 @@ const CALCULUS_TOOL_SCHEMAS = [
     type: "function",
     function: {
       name: "calculus_set_multivariable",
-      description: "绘制 3D 二元曲面与切平面，或拉格朗日条件极值，或二重积分区域。",
+      description: "绘制 3D 二元曲面（如马鞍面 x^2 - y^2、旋转抛物面 x^2 + y^2）与切平面/方向导数，或拉格朗日条件极值，或二重积分与极坐标积分。",
       parameters: {
         type: "object",
         properties: {
           mode: { type: "string", enum: ["surface3d", "lagrange", "doubleIntegral"] },
-          expression: { type: "string" },
-          objective: { type: "string" },
-          constraint: { type: "string" },
+          expression: { type: "string", description: "surface3d 时 z = f(x, y) 表达式，如 x^2 - y^2" },
+          boundsSpan: { type: "number", description: "可选：surface3d 视口半宽（默认 2.5，例如 3 表示 [-3, 3]^2）" },
+          objective: { type: "string", description: "lagrange 时目标函数 f(x, y)" },
+          constraint: { type: "string", description: "lagrange 时约束方程 g(x, y) = c" },
           tangentX: { type: "number" },
           tangentY: { type: "number" },
+          dirAngleDeg: { type: "number", description: "可选：方向导数方向角（度）" },
+          order: { type: "string", enum: ["xy", "yx", "polar"], description: "doubleIntegral 积分次序" },
+          integrand: { type: "string", description: "doubleIntegral 被积函数：直角坐标用 x, y；极坐标（polar）下内核已自动乘雅可比因子 r（算 ∬f(r,θ)·r dr dθ），此处只填原函数 f(r,θ)（如 x^2+y^2 填 r^2），严禁再手动乘 r！" },
+          outerMinExpr: { type: "string" },
+          outerMaxExpr: { type: "string" },
+          innerMinExpr: { type: "string" },
+          innerMaxExpr: { type: "string" },
           explanation: { type: "string" }
         },
         required: ["mode"]
@@ -207,18 +251,36 @@ const CALCULUS_TOOL_SCHEMAS = [
   {
     type: "function",
     function: {
-      name: "calculus_set_linalg_or_prob",
-      description: "绘制 2x2 线性变换（特征值/奇异值 SVD）或常见概率分布（正态/卡方/二项/泊松/指数）。",
+      name: "calculus_set_pde",
+      description: "启动 2D 偏微分方程（热传导 heat2d、波动方程 wave2d、泊松/拉普拉斯方程 poisson2d）实时数值模拟。",
       parameters: {
         type: "object",
         properties: {
-          mode: { type: "string", enum: ["linalg", "probability"] },
+          kind: { type: "string", enum: ["heat2d", "wave2d", "poisson2d"] },
+          initialExpr: { type: "string", description: "可选：初值或源项表达式" },
+          explanation: { type: "string" }
+        },
+        required: ["kind"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "calculus_set_linalg_or_prob",
+      description: "绘制 2x2 线性变换（特征值/奇异值 SVD）、常见概率分布（正态/卡方/t/二项/泊松/指数）或中心极限定理 CLT 抽样模拟。",
+      parameters: {
+        type: "object",
+        properties: {
+          mode: { type: "string", enum: ["linalg", "probability", "clt"] },
           matrix: { type: "array", items: { type: "array", items: { type: "number" } } },
           distKind: { type: "string", enum: ["normal", "chi_square", "student_t", "binomial", "poisson", "exponential"] },
           param1: { type: "number" },
           param2: { type: "number" },
           intervalMin: { type: "number" },
           intervalMax: { type: "number" },
+          sampleSize: { type: "number", description: "clt 样本量 n (1..50)" },
+          parent: { type: "string", enum: ["exponential", "bimodal", "dice", "uniform"] },
           explanation: { type: "string" }
         },
         required: ["mode"]
@@ -235,8 +297,17 @@ export function executeCalculusToolCall(
   const args = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>
   const explanation = typeof args.explanation === "string" ? args.explanation.trim() : ""
 
-  if (toolName === "calculus_set_1d" && typeof args.expression === "string" && args.expression.trim()) {
-    const expression = args.expression.trim()
+  const exprArg =
+    typeof args.expression === "string" && args.expression.trim()
+      ? args.expression.trim()
+      : typeof args.expr === "string" && args.expr.trim()
+        ? args.expr.trim()
+        : typeof args.formula === "string" && args.formula.trim()
+          ? args.formula.trim()
+          : ""
+
+  if (toolName === "calculus_set_1d" && exprArg) {
+    const expression = exprArg
     const dMin = Number.isFinite(Number(args.domainMin)) ? Number(args.domainMin) : -4
     const dMax = Number.isFinite(Number(args.domainMax)) ? Number(args.domainMax) : 4
     const route: HigherMathRouteAction = {
@@ -244,7 +315,10 @@ export function executeCalculusToolCall(
       expression,
       domain: dMin < dMax ? [dMin, dMax] : [-4, 4],
       ...(Number.isFinite(Number(args.x0)) ? { x0: Number(args.x0) } : {}),
+      ...(typeof args.compareExpr === "string" && args.compareExpr.trim() ? { compareExpr: args.compareExpr.trim() } : {}),
       computeIntegral: Boolean(args.computeIntegral),
+      computeArcLength: Boolean(args.computeArcLength),
+      computeVolume: Boolean(args.computeVolume),
       computeRoots: Boolean(args.computeRoots),
       summary: `f(x) = ${expression}`
     }
@@ -257,20 +331,64 @@ export function executeCalculusToolCall(
     }
   }
 
+  if (toolName === "calculus_set_parametric_or_polar") {
+    const subMode = args.subMode === "polar" ? "polar" : "parametric"
+    const tMin = Number.isFinite(Number(args.tMin)) ? Number(args.tMin) : 0
+    const tMax = Number.isFinite(Number(args.tMax)) ? Number(args.tMax) : Math.PI * 2
+    const range: [number, number] = tMin < tMax ? [tMin, tMax] : [0, Math.PI * 2]
+    if (subMode === "polar") {
+      const rExpr = typeof args.rExpr === "string" && args.rExpr.trim() ? args.rExpr.trim() : "1 + cos(theta)"
+      const route: HigherMathRouteAction = {
+        module: "parametricPolar",
+        subMode: "polar",
+        rExpr,
+        thetaRange: range,
+        summary: `极坐标 r(θ) = ${rExpr}`
+      }
+      return {
+        handled: true,
+        nextRoute: route,
+        noticeSummary: `AI 已绘制极坐标曲线 r(θ) = ${rExpr}`,
+        replyText: summarizeRouteDeterministically(route, explanation || "**已绘制极坐标曲线并计算对称性与面积：**"),
+        traceSteps: [{ phase: "calculus", summary: `同步极坐标曲线 r(θ) = ${rExpr}`, toolId: toolName }]
+      }
+    }
+    const xExpr = typeof args.xExpr === "string" && args.xExpr.trim() ? args.xExpr.trim() : "t - sin(t)"
+    const yExpr = typeof args.yExpr === "string" && args.yExpr.trim() ? args.yExpr.trim() : "1 - cos(t)"
+    const route: HigherMathRouteAction = {
+      module: "parametricPolar",
+      subMode: "parametric",
+      xExpr,
+      yExpr,
+      tRange: range,
+      summary: `参数方程 x(t)=${xExpr}, y(t)=${yExpr}`
+    }
+    return {
+      handled: true,
+      nextRoute: route,
+      noticeSummary: `AI 已绘制参数方程曲线`,
+      replyText: summarizeRouteDeterministically(route, explanation || "**已绘制参数方程曲线：**"),
+      traceSteps: [{ phase: "calculus", summary: `同步参数方程 ${route.summary}`, toolId: toolName }]
+    }
+  }
+
   if (toolName === "calculus_set_ode_or_phase") {
     if (args.mode === "phase2d" && typeof args.pExpr === "string" && typeof args.qExpr === "string") {
+      const hasProbe = Number.isFinite(Number(args.probeX)) && Number.isFinite(Number(args.probeY))
       const route: HigherMathRouteAction = {
         module: "phase2d",
         pExpr: args.pExpr.trim(),
         qExpr: args.qExpr.trim(),
+        ...(hasProbe ? { probePoint: [Number(args.probeX), Number(args.probeY)] as [number, number] } : {}),
+        ...(args.computeDivCurl ? { computeDivCurl: true } : {}),
         summary: `相平面 dx/dt=${args.pExpr}, dy/dt=${args.qExpr}`
       }
       return {
         handled: true,
         nextRoute: route,
-        noticeSummary: "AI 已绘制二维相平面系统",
-        replyText: summarizeRouteDeterministically(route, explanation || "**已绘制二维自治系统相平面：**"),
-        traceSteps: [{ phase: "calculus", summary: "同步二维相平面系统", toolId: toolName }]
+        noticeSummary: "AI 已绘制二维相平面/向量场",
+        replyText: summarizeRouteDeterministically(route, explanation || "**已绘制二维自治系统相平面/向量场：**"),
+        traceSteps: [{ phase: "calculus", summary: "同步二维相平面与平衡点/散度旋度", toolId: toolName }]
       }
     }
     if (typeof args.rhs === "string" && args.rhs.trim()) {
@@ -296,12 +414,17 @@ export function executeCalculusToolCall(
     const expression = typeof args.expression === "string" && args.expression.trim() ? args.expression.trim() : (snapshot?.taylorExpr ?? "sin(x)")
     const center = Number.isFinite(Number(args.center)) ? Number(args.center) : 0
     const order = Number.isFinite(Number(args.order)) ? Math.min(12, Math.max(1, Math.round(Number(args.order)))) : 5
+    const waveform: FourierWaveformKind | undefined =
+      args.waveform === "sawtooth" || args.waveform === "triangle" || args.waveform === "full_rectified" || args.waveform === "square"
+        ? args.waveform
+        : undefined
     const route: HigherMathRouteAction = {
       module: "series",
       subMode,
       expression,
       center,
       order,
+      ...(waveform ? { waveform } : {}),
       summary: subMode === "taylor" ? `${expression} 在 x₀=${center} 的 ${order} 阶泰勒展开` : `${order} 次谐波傅里叶级数`
     }
     return {
@@ -319,7 +442,7 @@ export function executeCalculusToolCall(
         module: "lagrange",
         objective: args.objective.trim(),
         constraint: args.constraint.trim(),
-        summary: `拉格朗日：${args.objective} s.t. ${args.constraint}=0`
+        summary: `拉格朗日：${args.objective} s.t. ${args.constraint}`
       }
       return {
         handled: true,
@@ -329,26 +452,99 @@ export function executeCalculusToolCall(
         traceSteps: [{ phase: "calculus", summary: "求解条件极值驻点并同步等高线图", toolId: toolName }]
       }
     }
-    if (args.mode === "surface3d" && typeof args.expression === "string") {
+    if (args.mode === "doubleIntegral") {
+      const order: DoubleIntegralOrder =
+        args.order === "polar" || args.order === "yx" || args.order === "xy" ? args.order : "xy"
+      let rawIntegrand = typeof args.integrand === "string" && args.integrand.trim() ? args.integrand.trim() : undefined
+      if (rawIntegrand && order === "polar") {
+        rawIntegrand = rawIntegrand
+          .replace(/x(?:\^2|²)\s*\+\s*y(?:\^2|²)/giu, "r^2")
+          .replace(/(?<![A-Za-z_])x(?![A-Za-z_])/gu, "(r*cos(theta))")
+          .replace(/(?<![A-Za-z_])y(?![A-Za-z_])/gu, "(r*sin(theta))")
+      }
       const route: HigherMathRouteAction = {
-        module: "surface3d",
-        expression: args.expression.trim(),
-        ...(Number.isFinite(Number(args.tangentX)) && Number.isFinite(Number(args.tangentY))
-          ? { tangentPoint: [Number(args.tangentX), Number(args.tangentY)] as [number, number] }
-          : {}),
-        summary: `3D 曲面 z = ${args.expression.trim()}`
+        module: "doubleIntegral",
+        order,
+        ...(rawIntegrand ? { integrand: rawIntegrand } : {}),
+        ...(typeof args.outerMinExpr === "string" && args.outerMinExpr.trim() ? { outerMinExpr: args.outerMinExpr.trim() } : {}),
+        ...(typeof args.outerMaxExpr === "string" && args.outerMaxExpr.trim() ? { outerMaxExpr: args.outerMaxExpr.trim() } : {}),
+        ...(typeof args.innerMinExpr === "string" && args.innerMinExpr.trim() ? { innerMinExpr: args.innerMinExpr.trim() } : {}),
+        ...(typeof args.innerMaxExpr === "string" && args.innerMaxExpr.trim() ? { innerMaxExpr: args.innerMaxExpr.trim() } : {}),
+        summary: `二重积分（${order === "polar" ? "极坐标" : order === "xy" ? "先 y 后 x" : "先 x 后 y"}）`
       }
       return {
         handled: true,
         nextRoute: route,
-        noticeSummary: `AI 已绘制曲面 z = ${args.expression.trim()}`,
-        replyText: summarizeRouteDeterministically(route, explanation || "**已绘制二元函数 3D 曲面：**"),
-        traceSteps: [{ phase: "calculus", summary: "同步 3D 曲面与切平面", toolId: toolName }]
+        noticeSummary: `AI 已计算并绘制${route.summary}`,
+        replyText: summarizeRouteDeterministically(route, explanation || "**已完成二重积分精确数值计算与积分域绘制：**"),
+        traceSteps: [{ phase: "calculus", summary: `同步${route.summary}`, toolId: toolName }]
+      }
+    }
+    if (args.mode === "surface3d" && exprArg) {
+      const expr = exprArg
+      const span = Number.isFinite(Number(args.boundsSpan)) && Number(args.boundsSpan) > 0.2
+        ? Math.min(20, Number(args.boundsSpan))
+        : 2.5
+      const route: HigherMathRouteAction = {
+        module: "surface3d",
+        expression: expr,
+        bounds: { xMin: -span, xMax: span, yMin: -span, yMax: span },
+        ...(Number.isFinite(Number(args.tangentX)) && Number.isFinite(Number(args.tangentY))
+          ? { tangentPoint: [Number(args.tangentX), Number(args.tangentY)] as [number, number] }
+          : {}),
+        ...(Number.isFinite(Number(args.dirAngleDeg)) ? { dirAngleDeg: Number(args.dirAngleDeg) } : {}),
+        summary: `3D 曲面 z = ${expr}`
+      }
+      return {
+        handled: true,
+        nextRoute: route,
+        noticeSummary: `AI 已绘制曲面 z = ${expr}`,
+        replyText: summarizeRouteDeterministically(route, explanation || "**已绘制二元函数 3D 曲面与驻点/切平面分析：**"),
+        traceSteps: [{ phase: "calculus", summary: `同步 3D 曲面 z = ${expr}`, toolId: toolName }]
       }
     }
   }
 
+  if (toolName === "calculus_set_pde") {
+    const kind: PdeKind =
+      args.kind === "wave2d" || args.kind === "poisson2d" || args.kind === "heat2d" ? args.kind : "heat2d"
+    const route: HigherMathRouteAction = {
+      module: "pde",
+      kind,
+      ...(typeof args.initialExpr === "string" && args.initialExpr.trim() ? { initialExpr: args.initialExpr.trim() } : {}),
+      summary: `PDE 偏微分方程（${kind === "heat2d" ? "2D 热传导" : kind === "wave2d" ? "2D 波动方程" : "2D 泊松/拉普拉斯"}）`
+    }
+    return {
+      handled: true,
+      nextRoute: route,
+      noticeSummary: `AI 已启动 ${route.summary}`,
+      replyText: summarizeRouteDeterministically(route, explanation || "**已同步 2D 偏微分方程数值模拟场：**"),
+      traceSteps: [{ phase: "calculus", summary: `同步 ${route.summary}`, toolId: toolName }]
+    }
+  }
+
   if (toolName === "calculus_set_linalg_or_prob") {
+    if (args.mode === "clt") {
+      const sampleSize = Number.isFinite(Number(args.sampleSize)) ? Math.max(1, Math.min(50, Math.round(Number(args.sampleSize)))) : 12
+      const parent: CltParentKind =
+        args.parent === "bimodal" || args.parent === "dice" || args.parent === "uniform" || args.parent === "exponential"
+          ? args.parent
+          : "exponential"
+      const route: HigherMathRouteAction = {
+        module: "probability",
+        subMode: "clt",
+        sampleSize,
+        parent,
+        summary: `中心极限定理抽样模拟（n=${sampleSize}, 母体=${parent}）`
+      }
+      return {
+        handled: true,
+        nextRoute: route,
+        noticeSummary: `AI 已运行中心极限定理模拟 (n=${sampleSize})`,
+        replyText: summarizeRouteDeterministically(route, explanation || "**已完成中心极限定理蒙特卡洛抽样模拟：**"),
+        traceSteps: [{ phase: "calculus", summary: `运行 CLT 抽样模拟 n=${sampleSize}`, toolId: toolName }]
+      }
+    }
     if (args.mode === "linalg" && Array.isArray(args.matrix) && args.matrix.length === 2) {
       const r0 = args.matrix[0] as unknown[]
       const r1 = args.matrix[1] as unknown[]
@@ -454,7 +650,7 @@ export async function runCalculusAgentTurn(
       snapshot ? JSON.stringify(snapshot) : "（工作台尚未上报具体表达式，默认为一元微积分模块）",
       "规则：",
       useNativeTools
-        ? "1. 当用户要求绘制新函数、斜率场、泰勒/傅里叶展开、曲面、拉格朗日条件极值、矩阵或概率分布，或修改阶数/切点/区间时，请调用对应的确定性工具（calculus_set_1d / calculus_set_ode_or_phase / calculus_set_series / calculus_set_multivariable / calculus_set_linalg_or_prob）。"
+        ? "1. 当用户要求绘制新函数、参数/极坐标曲线、斜率场/相平面/散度旋度、泰勒/傅里叶展开、3D 曲面（如马鞍面 x^2 - y^2、抛物面 x^2 + y^2）、拉格朗日条件极值、二重积分、PDE 偏微分方程、矩阵或概率分布/CLT，或修改阶数/切点/区间时，必须调用对应的确定性工具（calculus_set_1d / calculus_set_parametric_or_polar / calculus_set_ode_or_phase / calculus_set_series / calculus_set_multivariable / calculus_set_pde / calculus_set_linalg_or_prob）。"
         : '1. 当需要更新高数画布时，请输出一个 ```json 代码块，格式为 `{"tool":"calculus_set_1d","input":{"expression":"x^3 - 3*x"}}`。',
       "2. 当用户只是追问概念、误差分析或基于当前画布快照提问时，直接用专业清晰的中文回答，不要调用修改工具。"
     ].join("\n"),
@@ -498,6 +694,18 @@ export async function runCalculusAgentTurn(
   if (parsed) {
     const outcome = executeCalculusToolCall(parsed.tool, parsed.input, snapshot)
     if (outcome) return outcome
+  }
+
+  const fallbackRoute = routeHigherMathPrompt(prompt)
+  if (fallbackRoute) {
+    const det = summarizeRouteDeterministically(fallbackRoute, textReply.trim() || "**已完成高等数学确定性求解与可视化：**")
+    return {
+      handled: true,
+      nextRoute: fallbackRoute,
+      noticeSummary: `已同步高数画布：${fallbackRoute.summary}`,
+      replyText: det,
+      traceSteps: [{ phase: "calculus", summary: `兜底同步确定性高数模块：${fallbackRoute.module}`, toolId: `calculus_${fallbackRoute.module}` }]
+    }
   }
 
   return {

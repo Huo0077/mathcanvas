@@ -254,4 +254,59 @@ describe("digitalAgentEngine", () => {
     expect(reply.commit?.status).toBe("committed")
     expect(reply.text).toContain("2-4 译码器")
   })
+
+  it("builds 3-person majority voter in NAND without mistaking existing Full Adder and reports hazard-free status", () => {
+    const out = tryLocalDigitalAgent(
+      "用数字电路设计一个三人多数表决器（A、B、C 至少两人赞成时输出 Y=1），请用全与非门实现并解释最简与或式及是否存在静态竞争冒险",
+      { graph: defaultGraph, symbolStandard: "ansi" }
+    )
+    expect(out?.nextGraph).toBeDefined()
+    const analyzed = analyzeCircuitGraph(out!.nextGraph!)
+    expect(analyzed.inputLabels).toEqual(["A", "B", "C"])
+    expect(analyzed.outputAnalyses[0]?.column).toEqual([0, 0, 0, 1, 0, 1, 1, 1])
+    expect(out?.replyText).toContain("无静态 1 冒险")
+  })
+
+  it("synthesizes 4-input circuit directly from minterms array via digital_synthesize_truth_table", async () => {
+    const startModelRun = vi.fn().mockResolvedValue({
+      ok: true,
+      events: [
+        {
+          kind: "tool_call",
+          requestId: "req-minterms",
+          attemptId: "att-1",
+          toolCallId: "tc-minterms",
+          toolId: "digital_synthesize_truth_table",
+          input: {
+            inputNames: ["A", "B", "C", "D"],
+            outputs: [{ name: "Y", minterms: [3, 6, 9, 12, 15] }],
+            topology: "and-or"
+          }
+        },
+        { kind: "completed", requestId: "req-minterms", attemptId: "att-1", stopReason: "tool_use" }
+      ]
+    })
+
+    const out = await runDigitalAgentTurn(
+      "设计一个四输入电路，十进制非零且能被 3 整除时输出 Y=1",
+      { graph: defaultGraph, symbolStandard: "ansi" },
+      {
+        runId: "run-digital-minterms",
+        resolveProvider: async () => ({
+          ok: true,
+          provider: {
+            id: "mock-provider",
+            modelId: "mock-model",
+            dialect: "deepseek",
+            revision: 1,
+            capabilities: { tools: "verified", json: "verified", vision: "unknown" }
+          }
+        }),
+        startModelRun
+      }
+    )
+    expect(out.nextGraph).toBeDefined()
+    const analyzed = analyzeCircuitGraph(out.nextGraph!)
+    expect(analyzed.outputAnalyses[0]?.column).toEqual([0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])
+  })
 })

@@ -62,7 +62,7 @@ export function hasExplicitHigherMathIntent(rawPrompt: string): boolean {
       text
     )
   const isStrongHigherMath =
-    /拉格朗日|条件极值|偏导|方向导数|鞍点|切平面|法线方程|二元函数|参数方程|极坐标|心脏线|心形线|玫瑰线|摆线|星形线|利萨茹|阿基米德螺线|蜗线|微分方程|初值问题|斜率场|相平面|自治系统|平衡点|极限环|偏微分|热传导|波动方程|泊松方程|拉普拉斯|泰勒|麦克劳林|傅里叶|吉布斯|二重积分|累次积分|交换积分次序|极坐标积分|∬|散度|旋度|\bdiv\b|\bcurl\b|矩阵|特征值|特征向量|奇异值|\bsvd\b|正态分布|标准正态|卡方分布|\bt\s*分布|二项分布|泊松分布|指数分布|中心极限定理|\bclt\b|\bN\s*\(\s*[+-]?\d|\bExp\s*\(|\bPoisson\s*\(|可去间断点|跳跃间断点|无穷间断点|旋转体体积/iu.test(
+    /马鞍面|猴鞍面|双曲抛物面|椭圆抛物面|旋转抛物面|抛物面|单叶双曲面|双叶双曲面|双曲面|椭球面|墨西哥帽|三维曲面|3D\s*曲面|显式曲面|二元曲面|拉格朗日|条件极值|偏导|方向导数|梯度|等高线|鞍点|切平面|法线方程|二元函数|参数方程|极坐标|心脏线|心形线|玫瑰线|摆线|星形线|利萨茹|阿基米德螺线|蜗线|微分方程|初值问题|斜率场|相平面|自治系统|平衡点|极限环|偏微分|热传导|波动方程|泊松方程|拉普拉斯|泰勒|麦克劳林|傅里叶|吉布斯|二重积分|三重积分|曲面积分|曲线积分|累次积分|交换积分次序|极坐标积分|∬|散度|旋度|\bdiv\b|\bcurl\b|矩阵|特征值|特征向量|奇异值|\bsvd\b|正态分布|标准正态|卡方分布|\bt\s*分布|二项分布|泊松分布|指数分布|中心极限定理|\bclt\b|\bN\s*\(\s*[+-]?\d|\bExp\s*\(|\bPoisson\s*\(|可去间断点|跳跃间断点|无穷间断点|旋转体体积|z\s*[=＝]\s*[^,，。；\n]*[xy]/iu.test(
       text
     )
   if (isStrongHigherMath) return true
@@ -507,7 +507,7 @@ export function solveHigherMathRouteToPlan(route: HigherMathRouteAction): Determ
       }
 
       case "surface3d": {
-        const bounds = { xMin: -3.5, xMax: 3.5, yMin: -3.5, yMax: 3.5 }
+        const bounds = route.bounds ?? { xMin: -3.5, xMax: 3.5, yMin: -3.5, yMax: 3.5 }
         const normExpr = normalizeHigherMathInput(route.expression, "expression")
         const res = analyzeSurface3D(route.expression, bounds, { gridSize: 36 })
         const field = compileScalarField2D(route.expression)

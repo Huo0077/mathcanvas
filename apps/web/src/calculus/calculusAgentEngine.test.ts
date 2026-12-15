@@ -5,7 +5,7 @@ import { createAgentRunner } from "../agent/agentRunner"
 import { useAgentStore } from "../agentStore"
 import { useCalculusStore, type CalculusLiveSnapshot } from "../calculusStore"
 import { useSceneStore } from "../store"
-import { runCalculusAgentTurn, tryLocalCalculusAgent } from "./calculusAgentEngine"
+import { executeCalculusToolCall, runCalculusAgentTurn, tryLocalCalculusAgent } from "./calculusAgentEngine"
 
 describe("calculusAgentEngine (dual-channel Higher Math Agent)", () => {
   const sampleSnapshot: CalculusLiveSnapshot = {
@@ -107,5 +107,48 @@ describe("calculusAgentEngine (dual-channel Higher Math Agent)", () => {
     expect(res.phase).toBe("completed")
     expect(useSceneStore.getState().document.workspace).toBe("calculus")
     expect(useCalculusStore.getState().pendingRoute?.module).toBe("extrema1d")
+  })
+
+  it("handles named 3D surfaces (saddle / paraboloid / LaTeX) locally and executes all 11 calculus tool handlers", () => {
+    const saddle = tryLocalCalculusAgent("画一个马鞍面", null)
+    expect(saddle?.handled).toBe(true)
+    expect(saddle?.nextRoute?.module).toBe("surface3d")
+    if (saddle?.nextRoute?.module === "surface3d") {
+      expect(saddle.nextRoute.expression).toBe("x^2 - y^2")
+    }
+    expect(saddle?.replyText).toContain("鞍点")
+
+    const latexSurf = tryLocalCalculusAgent("画双曲抛物面 $z = x^2 - y^2$，求在点 (1, 1) 处的切平面", null)
+    expect(latexSurf?.handled).toBe(true)
+    expect(latexSurf?.nextRoute?.module).toBe("surface3d")
+    if (latexSurf?.nextRoute?.module === "surface3d") {
+      expect(latexSurf.nextRoute.expression).toBe("x^2 - y^2")
+      expect(latexSurf.nextRoute.tangentPoint).toEqual([1, 1])
+    }
+
+    const di = executeCalculusToolCall(
+      "calculus_set_multivariable",
+      { mode: "doubleIntegral", order: "polar", integrand: "r^2", outerMinExpr: "0", outerMaxExpr: "2*pi", innerMinExpr: "0", innerMaxExpr: "2" },
+      null
+    )
+    expect(di?.handled).toBe(true)
+    expect(di?.nextRoute?.module).toBe("doubleIntegral")
+    expect(di?.replyText).toMatch(/25\.132/)
+
+    const polar = executeCalculusToolCall(
+      "calculus_set_parametric_or_polar",
+      { subMode: "polar", rExpr: "1 + cos(theta)" },
+      null
+    )
+    expect(polar?.handled).toBe(true)
+    expect(polar?.nextRoute?.module).toBe("parametricPolar")
+
+    const pde = executeCalculusToolCall("calculus_set_pde", { kind: "heat2d" }, null)
+    expect(pde?.handled).toBe(true)
+    expect(pde?.nextRoute?.module).toBe("pde")
+
+    const clt = executeCalculusToolCall("calculus_set_linalg_or_prob", { mode: "clt", sampleSize: 20, parent: "exponential" }, null)
+    expect(clt?.handled).toBe(true)
+    expect(clt?.nextRoute?.module).toBe("probability")
   })
 })

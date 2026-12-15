@@ -85,6 +85,7 @@ export function CalculusSurface3D({
 }: CalculusSurface3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [webglUnavailable, setWebglUnavailable] = useState(false)
+  const [emptySurfaceMesh, setEmptySurfaceMesh] = useState(false)
   const orbitRef = useRef<OrbitState>({ ...DEFAULT_ORBIT })
   const dragRef = useRef<{ x: number; y: number; theta: number; phi: number } | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
@@ -164,11 +165,18 @@ export function CalculusSurface3D({
       ro.observe(container)
     }
     const handleBeforeCapture = () => syncCamera()
+    const handleNativeWheel = (ev: WheelEvent) => {
+      ev.preventDefault()
+      orbitRef.current.radius = Math.max(3.2, Math.min(16, orbitRef.current.radius * (ev.deltaY > 0 ? 1.1 : 0.91)))
+      syncCamera()
+    }
     globalThis.addEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
+    container.addEventListener("wheel", handleNativeWheel, { passive: false })
     syncCamera()
 
     return () => {
       globalThis.removeEventListener(BEFORE_CANVAS_CAPTURE_EVENT, handleBeforeCapture)
+      container.removeEventListener("wheel", handleNativeWheel)
       ro?.disconnect()
       disposeGroupChildren(group)
       renderer.dispose()
@@ -265,11 +273,14 @@ export function CalculusSurface3D({
       }
     }
 
+    setEmptySurfaceMesh(indices.length === 0)
     const surfGeom = new THREE.BufferGeometry()
     surfGeom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     surfGeom.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
     surfGeom.setIndex(indices)
-    surfGeom.computeVertexNormals()
+    if (indices.length > 0) {
+      surfGeom.computeVertexNormals()
+    }
 
     const surfMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -452,12 +463,6 @@ export function CalculusSurface3D({
     dragRef.current = null
   }
 
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    orbitRef.current.radius = Math.max(3.2, Math.min(16, orbitRef.current.radius * (e.deltaY > 0 ? 1.1 : 0.91)))
-    syncCamera()
-  }
-
   const setPresetOrbit = (theta: number, phi: number, radius = 7.4) => {
     orbitRef.current = { theta, phi, radius }
     syncCamera()
@@ -477,11 +482,15 @@ export function CalculusSurface3D({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onDoubleClick={() => setPresetOrbit(DEFAULT_ORBIT.theta, DEFAULT_ORBIT.phi, DEFAULT_ORBIT.radius)}
-      onWheel={handleWheel}
     >
       {webglUnavailable && (
         <div className="calculus-webgl-fallback" role="status">
           当前环境未启用 WebGL 渲染，右侧数值与驻点判别结论仍可正常查看。
+        </div>
+      )}
+      {!webglUnavailable && emptySurfaceMesh && (
+        <div className="calculus-webgl-fallback" role="status">
+          当前区间内曲面无实数定义点，请调整 x/y 取值范围或检查表达式定义域。
         </div>
       )}
       <div className="calculus-canvas-legend" aria-hidden="true">

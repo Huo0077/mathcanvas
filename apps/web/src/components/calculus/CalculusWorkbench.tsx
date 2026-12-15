@@ -1061,11 +1061,16 @@ export function CalculusWorkbench({
         break
       case "surface3d":
         setSurfaceExpr(action.expression)
+        setSurfaceBounds(action.bounds ?? { xMin: -2.5, xMax: 2.5, yMin: -2.5, yMax: 2.5 })
+        setFocusedSurfaceIndex(0)
+        setShowSurfaceSlice(false)
         if (action.tangentPoint) {
           setSurfaceProbeX(action.tangentPoint[0])
           setSurfaceProbeY(action.tangentPoint[1])
           setUseCustomSurfaceProbe(true)
           setShowTangentPlane(true)
+        } else {
+          setUseCustomSurfaceProbe(false)
         }
         if (action.dirAngleDeg !== undefined) {
           setSurfaceDirDeg(action.dirAngleDeg)
