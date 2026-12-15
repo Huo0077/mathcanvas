@@ -177,7 +177,11 @@ export function calculateMeasurement3(measurement: Measurement3, context: Measur
     return first && second ? measureLength3(measurement.id, measurement.sourceIds, first, second) : invalidMeasurement(measurement.id, measurement.sourceIds, "length", "insufficient-data", "长度需要一个线性对象或两个空间点。")
   }
   if (measurement.metric === "distance") {
-    /** 点那一侧先换到前面：属性栏只要"1 个空间点 + 1 个空间平面/直线"就给出「距离」，与点击顺序无关（`spatialTools. */
+    /**
+     * 点那一侧先换到前面（2026-09-29 修）。 属性栏只要"1 个空间点 + 1 个空间平面/直线"就给出「距离」，与点击顺序无关
+     * （`spatialTools.measurementOptionsFor`）；而这一支原来固定按 `sourceIds[0]` 是点取数， 于是"先点平面、再选点"只会得到一条
+     * `insufficient-data`：按钮可点、面板无数字、画布没标签。
+     */
     const swap = pointFromPrimitive(sources[0], primitives) === null && pointFromPrimitive(sources[1], primitives) !== null
     const firstSource = swap ? sources[1] : sources[0]
     const secondSource = swap ? sources[0] : sources[1]

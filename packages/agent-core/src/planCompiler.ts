@@ -59,7 +59,10 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
     }
     if (!first.result.ok) return first.result
   }
-  /** 折角剪裁：模型坐标已经通过核验时，默认路径不会再走救援。但 `solid. */
+  /**
+   * 折角剪裁（2026-10-17 用户截图）：模型坐标已经通过核验时，默认路径不会再走救援。 但 `solid.fold` 只追加折片、不会把折走的角从宿主面上拿走 —— 画面于是同时有平放的
+   * AEF 和折起来的 PEF。
+   */
   if (first.plan !== null && first.result.diagramVerification?.status === "passed") {
     const cut = cutFoldedCorner(first.plan)
     if (cut !== first.plan) {
@@ -98,7 +101,7 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
   const circumcenter = rescueWithCircumcenterPoint(context, first)
   if (circumcenter !== null) return circumcenter
   /**
- * 结构清洗：先修顺序，再把非法折角按 90° 安全默认回填，
+   * 结构清洗：先修顺序，再把非法折角按 90° 安全默认回填，
    * 然后才编译。旧路径把“顺序”和“折角”分成两次救援，第一处修好后第二处仍会挡住整轮。
    */
   const structural = rescueWithStructuralRepairs(context, first)
@@ -106,7 +109,7 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
   const sortedRings = rescueWithSortedFaceRings(context, first)
   if (sortedRings !== null) return sortedRings
   /**
- * 线段引用了还没建出来的点：模型把 `EF` 排在了
+   * 线段引用了还没建出来的点：模型把 `EF` 排在了
    * `bound E/F` 之前。移动它到末尾重编一次 —— 只动顺序，不改字段。
    */
   const reordered = rescueWithSegmentOrder(context, first)
@@ -114,7 +117,7 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
   const materialised = rescueWithMaterialisedPoints(context, first)
   if (materialised !== null) return materialised
   /**
- * 六条棱都给了的四面体：坐标由解析构造，不再让模型心算。
+   * 六条棱都给了的四面体：坐标由解析构造，不再让模型心算。
    * 排在补折之前：它是纯坐标构造，不依赖折片。
    */
   const tetrahedron = rescueWithTetrahedronEdges(context, first)
@@ -131,11 +134,11 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
   if (prism !== null) return prism
   const dihedral = rescueWithDihedralTriangle(context, first)
   if (dihedral !== null) return dihedral
-  /** 题面说要折、计划里却没有折：按题面补上那一笔：排在折角反求之前是必须的：折角反求要有一笔 `solid. */
+  /** 题面说要折、计划里却没有折：按题面补上那一笔（选项②，2026-10-15）。 排在折角反求之前是必须的：折角反求要有一笔 `solid.fold` 才谈得上反求它的角。 */
   const synthesised = rescueWithSynthesisedFold(context, first)
   if (synthesised !== null) return synthesised
   /**
- * 折角反求排在见证搜索之前：它是解析的、确定的、也不吃候选预算。
+   * 折角反求排在见证搜索之前：它是解析的、确定的、也不吃候选预算。
    * 它同样"只救不抢"：第一遍通过了就一步都不动。
    */
   const solvedFold = rescueWithSolvedFoldAngle(context, first)
@@ -152,7 +155,7 @@ export function compilePlan(input: unknown, context: PlanCompileContext): PlanCo
   const rescue = rescuedByWitnessSearch(context, first)
   if (rescue.status === "rescued") return rescue.result
   /**
- * 规范折片重建放在最后**：前面的补折/折角反求/见证救援
+   * 规范折片重建放在最后**：前面的补折/折角反求/见证救援
    * 都能救时优先用它们；都救不回来时，再按题面比例 + 平面见证坐标从头重建折片。
    * 这样既有测试断言的 `synthesised-fold` / `witness.polyhedron` 路径不会被抢走。
    */

@@ -1,3 +1,6 @@
+/**
+ * 圆锥曲线、圆方程与函数切线正则读取器：抽取标准/一般二次曲线方程、焦点离心率、函数表达式及切点斜率条件。
+ */
 import { canonicalPointName } from "@draw/geometry-kernel"
 import { STATED_VERTEX_ANGLE } from "../relationChains"
 import { type Matcher } from "./obligationTypes"

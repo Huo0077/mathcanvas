@@ -78,7 +78,10 @@ export interface AgentRunner {
 }
 
 /** 阶段 → 给用户看的一句话（与 `RunStatus` 里的表分开：这张用于**轨迹摘要**）。 */
-export /** 被拒原因 → 用户看得懂的一句话：`RunStatus. */
+export /**
+ * 被拒原因 → 用户看得懂的一句话（2026-10-05）。 为什么要在这一层做 `RunStatus.tsx` 把被拒的提交渲染成「提交失败：{detail}」—— 前缀是中文，
+ * 所以那句 `detail` 本来就该是中文。
+ */
 function commitFailureText(outcome: { status: string; detail?: string }): string {
   const reason = (outcome.detail ?? "").split(":")[0]?.trim() || outcome.status
   const known: Record<string, string> = {
@@ -260,8 +263,8 @@ export function planWorkspaceFor(plan: PlanEnvelope): "conics" | "geometry3d" | 
 }
 
 /**
- * 把工作区切到计划需要的那个：三维优先：一条计划里既有平面动作又有立体动作时，目标只能是 `geometry3d` ——`geometry3d`
- * 的文档同样接受平面动作（`packages/dsl/src/schema.
+ * 把工作区切到计划需要的那个。 三维优先：一条计划里既有平面动作又有立体动作时，目标只能是 `geometry3d` —— `geometry3d`
+ * 的文档同样接受平面动作（`packages/dsl/src/schema.ts` 没有"工作区 ↔ 图元类型"的约束， 动作编译器也只对立体那两族设了工作区守卫），反过来不成立。
  */
 function prepareWorkspaceFor(plan: PlanEnvelope): { ok: true; switched?: boolean } | { ok: false; detail: string } {
   /**
@@ -346,9 +349,8 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
   /** 这一轮是谁在规划（`waiting` 那条分支要靠它说人话）。 */
   let lastSelection: PlannerSelection | null = null
   /**
-   * 按 `runId` 索引的运行状态：原先只有模块级单槽 `runtime`/`pendingCommit`：每个新运行都会覆盖它，
-   * 而确认面板是按消息渲染的 —— 于是"在 A 里暂存草稿 → 切到 B 再暂存一份 → 回到 A 点确认"会提交 B 的草稿，并把回执与事实写进
-   * B（规格 §5.
+   * 按 `runId` 索引的运行状态（Fix round 1 / C2）。 原先只有模块级单槽 `runtime`/`pendingCommit`：每个新运行都会覆盖它，而确认面板是
+   * 按消息渲染的 —— 于是"在 A 里暂存草稿 → 切到 B 再暂存一份 → 回到 A 点确认" 会提交 B 的草稿，并把回执与事实写进 B（规格 §5.4 要的正是"确认时检查会话"）。
    */
   const runs = new Map<string, { runtime: AgentRuntime; commit: PendingCommit;
     delivery: { candidateHash: string | null; draftId: string | null; agentWrites: number } }>()
@@ -439,11 +441,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
             planReq.executeTool !== undefined && planReq.model.tools.length > 1,
             useSceneStore.getState().document
           )),
-        /**
- * 模型原话留在本机诊断里：界面上那句失败文案只说得出"形状不对"，
-         * 而"模型到底回了什么"是排查的唯一证据 —— 以前它被整个丢掉，只能靠猜。
-         * 注入的 `onDiagnostic`（测试用）照旧转发。
-         */
+        /** 模型原话留在本机诊断里（2026-09-22，用户现场）：界面上那句失败文案只说得出"形状不对"， 而"模型到底回了什么"是排查的唯一证据 —— 以前它被整个丢掉，只能靠猜。 */
         onDiagnostic: (line) => {
           dependencies.modelPlanner?.onDiagnostic?.(line)
           useAgentStore.getState().recordDiagnostic(line, runId)
@@ -461,7 +459,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
       sequence += 1
       const runId = `run-${sequence}-${Date.now().toString(36)}`
       /**
- * 钉住这一轮的落点：在任何 await 之前做 ——
+       * 钉住这一轮的落点：在任何 await 之前做 ——
        * 下面两行都要等 IPC（选配置、读会话），而用户完全可能在这段时间里切到别的会话。
        * 钉住了，这一轮的事件与回执就只会写回它开始时的那条会话。
        */
@@ -815,7 +813,10 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
         })
       }
 
-      /** 工具痕迹落库：`coordinator. */
+      /**
+       * 工具痕迹落库（Phase 6 / Task 6.1）。 为什么在循环之后写，而不是跟着事件流写 `coordinator.toolTraces()`
+       * 只在运行结束时才完整（痕迹在协调器内部按调用累积）， 所以这里一次性写。
+       */
       for (const trace of active.coordinator.toolTraces()) {
         void appendRunEvent({
           eventId: `${runId}:trace:${trace.toolCallId}`,
@@ -947,8 +948,8 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
          */
         const incomplete = detail.includes("verification is incomplete:") ? (detail.split("verification is incomplete:").at(-1)?.trim() ?? "") : null
         /**
-         * 上一轮"计划没被接受"的那些原话：为什么要把它们取出来：模型走偏往往紧跟在一条正确建议之后 —— 现场第二轮它造了一个不存在的动作名，
-         * 而上一轮引擎刚说过"开放图形要用 `solid.
+         * 上一轮"计划没被接受"的那些原话（Task 2，2026-10-12）。 为什么要把它们取出来：模型走偏往往紧跟在一条正确建议之后 —— 现场第二轮它造了一个 不存在的动作名，
+         * 而上一轮引擎刚说过"开放图形要用 `solid.create_face`"。
          */
         const earlierRejections = active.coordinator.ledger()
           .filter((event) => event.detail.includes("was rejected: ") || event.detail.includes("plan attempt") && event.detail.includes("failed ("))
@@ -1032,11 +1033,7 @@ export function createAgentRunner(dependencies: AgentRunnerDependencies = {}): A
         : outcome.status === "no_change"
           ? { status: "no_change" }
           : { status: "failed", detail: commitFailureText(outcome) }, commit.runId, generation())
-      /**
- * 只有真的提交了才写长期记忆：
-       * 代数与这次创建的对象进事实表，长会话顺带压缩摘要。
- * `no_change` / 被拒 / 用户丢弃都不写 —— 那些情况下"事实"并没有发生。
-       */
+      /** 只有真的提交了才写长期记忆（Task 5；规格 §1.2/§10）： 代数与这次创建的对象进事实表，长会话顺带压缩摘要。 */
       if (outcome.status === "committed") {
         void useAgentStore.getState().recordCommittedRun({
           runId: commit.runId,

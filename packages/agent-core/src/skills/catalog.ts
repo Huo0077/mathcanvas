@@ -2,7 +2,10 @@ import { canonicalContentHash } from "../schemas"
 import { DRAFT_ACTION_IDS } from "../actionIds"
 import { SKILL_CATALOGUE_REVISION, SKILL_MANIFESTS, type SkillManifest } from "./manifest"
 
-/** 技能目录：计划原文：`SkillCatalog. */
+/**
+ * 技能目录（Task 2.2 Step 2）。 计划原文：`SkillCatalog.load(skillId, capabilityRevision): SkillBundle` only
+ * loads packaged, hash-verified declarative content。
+ */
 
 export interface SkillBundle {
   manifest: SkillManifest

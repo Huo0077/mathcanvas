@@ -344,7 +344,11 @@ export interface RepairRequest {
 /** 修复只给**一次**（计划 Global Constraints："Repair is limited to one request"）。 */
 export const MAX_REPAIR_ATTEMPTS = 1
 
-/** 编译阶段那一类给两次：症状（桌面端同一条题的第五次尝试，逐条读数见 `docs/current-status. */
+/**
+ * 编译阶段那一类给两次（2026-10-11 用户现场；用户当场裁决"可以"提起）。 症状（桌面端同一条题的第五次尝试，逐条读数见 `docs/current-status.md`）：
+ * 一轮里模型先犯 一次几何错（花掉编译类那唯一一次修复），修复轮又把计划写成了字符串（花掉信封类 那一次），第三次交上来的计划死在 `action_compile` 的"面塌了" ——
+ * 没有额度了， 整轮什么都没有，用户看到的是又一次"没有完成"。
+ */
 export const MAX_COMPILE_REPAIR_ATTEMPTS = 2
 
 /** Bounded validation-phase repair attempts (`validating -> planning -> re-verify full problem`). */

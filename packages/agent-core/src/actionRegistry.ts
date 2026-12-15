@@ -18,7 +18,10 @@ export interface ActionSpec {
   rawFieldTypes: RawFieldTypes
   /** 是否要求 inputs.alias（新建对象都要，修改既有对象不需要）。 */
   requiresAlias: boolean
-  /** 这个动作的引用字段：从"只有一个 `requireReference`"改成列表，因为有的动作同时有多个引用：`dynamic. */
+  /**
+   * 这个动作的引用字段（Fix round 1 / I12、I16、M4）。 从"只有一个 `requireReference`"改成列表，因为有的动作同时有多个引用：
+   * `dynamic.bind_point` 既有 `target`（要绑的点）又有 `host`（绑到谁身上）。
+   */
   references?: readonly {
     field: string
     /** `scoped` = 带 documentId 的对象引用；`id` = 同文档内的对象 id；`parameter` = 文档参数 id。 */
@@ -347,11 +350,7 @@ export const ACTIONS = {
    * 传输层连这个字段都不接受，模型就没有"把散面拼成 Prism"的入口（规格 §7）。
    */
   "solid.create_prism": {
-    /**
- * `vertexNames` 是可选的：底面 n 个 + 顶面 n 个名字。
- * 省略时顶点叫 `P1…P6`（模板自己的顺序编号）—— 那种棱柱题面点不到它，
-     * 核验器按点名查表，`AB=2` 这类条件一条都拿不到坐标。
-     */
+    /** `vertexNames` 是可选的（Task 13，2026-10-12）：底面 n 个 + 顶面 n 个名字。 */
     inputFields: ["alias", "basePolygon", "vector", "vertexNames", "label"],
     requiresAlias: true,
     rawFieldTypes: {},
@@ -420,8 +419,9 @@ export const ACTIONS = {
    * 形状就是这三个数，替用户挑等于替他改题。两个半径相等时内核会拒（那是圆柱）。
    */
   /**
-   * 平面多边形 / 面片：`geometry3d` 原先只能建闭合多面体，而"平面四边形 + 一个翻折片"这类开放曲面没有入口：模型只能拿
-   * `solid.
+   * 平面多边形 / 面片（2026-10-10 用户现场）。 `geometry3d` 原先只能建闭合多面体，而"平面四边形 + 一个翻折片"这类开放曲面没有入口： 模型只能拿
+   * `solid.create_polyhedron` 去套，于是必然被信封拒（现场原话 `a polyhedron needs at least four faces`，用户看到的是
+   * `budget exhausted: budget_repair`）。
    */
   "solid.create_face": {
     inputFields: ["alias", "vertices", "vertexNames", "label"],
@@ -429,7 +429,10 @@ export const ACTIONS = {
     rawFieldTypes: {},
     required: ["vertices"]
   },
-  /** 立体里"两点连成一条线段"：此前立体几何没有这个动作，而 `planCompiler` 还专门劝模型"别用 `planar. */
+  /**
+   * 立体里"两点连成一条线段"（2026-10-15 用户现场，四棱锥那道题的 `EF`）。 此前立体几何没有这个动作，而 `planCompiler` 还专门劝模型"别用
+   * `planar.create_segment` 去补立体的边"（那条提示是对的：平面线段落在 `z=0` 上）—— 于是模型无处可去。
+   */
   "solid.create_point": {
     inputFields: ["alias", "position", "label"],
     requiresAlias: true,
@@ -634,7 +637,10 @@ export const ACTIONS = {
        */
     }
   },
-  /** 新建函数图像：为什么现在才需要它：`function. */
+  /**
+   * 新建函数图像（计划 V0d）。 为什么现在才需要它：`function.analyze` / `function.create_tangent` 都要求先有一条曲线，
+   * 而动作表里没有任何一笔能创建那条曲线 —— 函数图像这一类题从入口就是断的。
+   */
   "function.create_graph": {
     inputFields: ["alias", "expression", "domain", "label"],
     requiresAlias: true,
@@ -652,7 +658,7 @@ export const ACTIONS = {
     references: [{ field: "sourceId", kind: "id" }],
     required: ["sourceId", "analysis"],
     /**
- * `analysis` 是闭集：不校验的话，编译器的兜底分支会把任何取值
+     * `analysis` 是闭集：不校验的话，编译器的兜底分支会把任何取值
      * 编成一条切线（要"定积分"、文档里多出一条切线），而规格 §7 明令不许这种静默错误。
      */
     enumValues: { analysis: ANALYSIS_KINDS },
@@ -716,7 +722,7 @@ export const ACTIONS = {
     references: [{ field: "id", kind: "parameter" }],
     required: ["id"],
     /**
- * 缺新值就问，不取 0：用户说"把 θ 调大一点"而模型漏了数值时，
+     * 缺新值就问，不取 0：用户说"把 θ 调大一点"而模型漏了数值时，
      * 取 0 会把一个活参数清零 —— 那不是一个"公认默认"，而是一次静默的破坏。
      */
     defaults: { value: { policy: "ask_user", question: "这个参数要改成多少？" } }

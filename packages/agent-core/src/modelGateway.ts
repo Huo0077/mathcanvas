@@ -1,6 +1,6 @@
 import type { ModelChannel } from "./outputParser"
 
-/** 模型网关与通道选择：计划原文：`ModelGateway. */
+/** 模型网关与通道选择（Task 2.3 Step 3）。 */
 
 export type CapabilityEvidence = "verified" | "declared" | "failed" | "unknown"
 

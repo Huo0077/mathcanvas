@@ -1,4 +1,7 @@
-/** 去哪儿找 Lean：本仓的开发机装的是 elan（Lean 的版本管理器），它把 `lean. */
+/**
+ * 去哪儿找 Lean（N5b 的 §三"工程放哪"那条裁决的另一半）。 这一层要解决的问题（简报里点名的那个环境坑） 本仓的开发机装的是 elan（Lean 的版本管理器），它把
+ * `lean.exe` / `lake.exe` 放在 `<ELAN_HOME>/bin/` 下。
+ */
 
 /** 一次解析的结果。 */
 export interface Lean4Toolchain {

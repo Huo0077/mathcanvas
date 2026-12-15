@@ -16,7 +16,7 @@ interface SceneState {
   history: GeometryDocument[]
   future: GeometryDocument[]
   error: string | null
-  /** 这一次文档变化是谁引起的：`"user"`：用户自己换了工作区 / 打开文件 —— Agent 区的会话列表该跟着换（规格 §5. */
+  /** 这一次文档变化是谁引起的（对话切片 Fix round 1 / C1）。 `"user"`：用户自己换了工作区 / 打开文件 —— Agent 区的会话列表该跟着换（规格 §5.1）。 */
   documentChangeReason: DocumentChangeReason
   /** View-only workbench state: never written into `.mgeo`. */
   treeTab: TreeTabPreference
@@ -28,12 +28,12 @@ interface SceneState {
   setFilterQuery: (query: string) => void
   apply: (operation: DomainOperation) => void
   /**
- * 整批提交：整批要么全部生效、要么原样返回，并且只占一步撤销。
+   * 整批提交：整批要么全部生效、要么原样返回，并且只占一步撤销。
    * 手工 UI 的批量删除走这里，而不是循环调用 `apply`。
    */
   applyBatch: (operations: DomainOperation[]) => void
   /**
- * CAS 写入的唯一入口：只有 `DocumentService` 校验通过之后才会调到这里。
+   * CAS 写入的唯一入口：只有 `DocumentService` 校验通过之后才会调到这里。
    * 与 `replace` 的区别：`replace` 是"导入 / 新建文档"（清历史、换工作区文档），
    * 这里是"在现有文档上落一笔已确认的改动"（压一步历史、清 future）。
    */

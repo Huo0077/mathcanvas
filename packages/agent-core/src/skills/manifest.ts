@@ -170,8 +170,8 @@ export const CAPABILITY_FOR_ACTION: Record<DraftActionIdName, string> = {
   "solid.create_intersection": "create-primitive",
   "solid.create_segment": "create-primitive",
   /**
- * 折归哪一类：它造出一只新面片（折后的那一只），所以与 `create_face` 同类，
- * 都是 `create-primitive`。它不改动输入的那只片 —— 动作收的是折前坐标，产出的是折后的 `face3`。
+   * 折归哪一类：它造出一只新面片（折后的那一只），所以与 `create_face` 同类，
+   * 都是 `create-primitive`。它不改动输入的那只片 —— 动作收的是折前坐标，产出的是折后的 `face3`。
    */
   "solid.fold": "create-primitive",
   /** **圆台**（S4.3）：参数化动作 + 内核的多边形近似 ⇒ 物化成 `polyhedron3`，与棱柱 / 正四面体同一条能力。 */

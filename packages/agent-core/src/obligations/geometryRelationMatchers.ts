@@ -1,3 +1,6 @@
+/**
+ * 平面与立体几何基础关系正则读取器：抽取垂直、平行、等长、定长、定角、中点、翻折、棱柱/四面体等结构化义务。
+ */
 import { canonicalPointName } from "@draw/geometry-kernel"
 import { type ObligationDraft, type Matcher } from "./obligationTypes"
 import {
@@ -540,11 +543,7 @@ export const GEOMETRY_RELATION_MATCHERS: readonly Matcher[] = [
     read: (m) => ({ kind: m[2].includes("平行") || m[2] === "∥" ? "parallel" : "perpendicular", targets: [...names(m[1]), ...names(m[3])] })
   },
   {
-    /**
- * `AC 与 BC 垂直` / `AB 与 CD 平行`：
- * 文字写法把"与"放在两个线段之间、判断词放在最后。与 `AC⊥BC` 是同一条判据，
-     * 只是词序不同 —— 不另造判据，只补读取器。
-     */
+    /** `AC 与 BC 垂直` / `AB 与 CD 平行`（2026-10-20 探针，联考 `joint-19` 那一类）： 文字写法把"与"放在两个线段之间、判断词放在最后。 */
     pattern: new RegExp(`(${SEGMENT_NAME})\\s*(?:与|和)\\s*(${SEGMENT_NAME})\\s*(?:互相)?(垂直|平行)`, "g"),
     read: (m) => ({ kind: m[3] === "平行" ? "parallel" : "perpendicular", targets: [...names(m[1]), ...names(m[2])] })
   }

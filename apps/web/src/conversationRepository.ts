@@ -28,7 +28,8 @@ import type { ConversationFactView } from "@draw/agent-core"
 import type { AgentConversation, AgentMessage } from "./agentStore"
 
 /**
- * 会话仓储：计划把这一层叫 `ConversationRepository`：`loadList(binding)`、`append(message)`、`saveSummary(.
+ * 会话仓储（Task 3）。 计划把这一层叫 `ConversationRepository`：`loadList(binding)`、`append(message)`、
+ * `saveSummary(...)`、`saveFact(...)`。
  */
 
 /** 会话记录的存储键。**与加这一层之前同一个键**：旧数据不算"没有了"，只是不再是真相。 */
@@ -356,7 +357,10 @@ function appendLocalConversation(conversation: AgentConversation, binding: Conve
   writeLocalRecords(index >= 0 ? records.map((record, at) => (at === index ? next : record)) : [...records, next])
 }
 
-/** 浏览器兜底也要守的那条边界：Rust 侧在 `repository/conversations. */
+/**
+ * 浏览器兜底也要守的那条边界（Fix round 1 / I2）。 Rust 侧在 `repository/conversations.rs` 里逐条判：内容里有 `sk-`/`sk_`
+ * 前缀的拒绝， 消息内容 32K、摘要 16K、事实值 8K 各有一个上限。
+ */
 export const MAX_MESSAGE_CHARS = 32 * 1024
 /** 摘要上限**从 `conversationSummary` 取**（外部审查 M7）：那个量只能有一个数。 */
 export const MAX_SUMMARY_CHARS = MAX_SUMMARY_BOOK_CHARS
@@ -579,7 +583,10 @@ function agentMessageOfLocal(record: LocalMessageRecord): AgentMessage {
   }
 }
 
-/** 会话能带进界面的最多这么多条消息（保留最新的）：与 Rust 侧的读上限逐字一致（`conversations. */
+/**
+ * 会话能带进界面的最多这么多条消息（保留最新的）。 与 Rust 侧的读上限逐字一致（`conversations.rs` 的 `MAX_MESSAGES = 512`，它同样保留最新的
+ * 一批）：两个后端对"同一条会话"给出不同的历史长度，会让"桌面版少了几条"看起来像数据丢了 （Fix round 1 / Minor 10）。
+ */
 export const MAX_CONVERSATION_MESSAGES = 512
 
 function agentConversationOfLocal(record: LocalConversationRecord): AgentConversation {

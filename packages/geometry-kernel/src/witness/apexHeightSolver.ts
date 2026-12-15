@@ -1,3 +1,6 @@
+/**
+ * 空间顶点与高度求解器：根据侧棱长、垂直底面、线面角与二面角条件精确反解棱锥/棱柱顶点坐标。
+ */
 import {
   distanceVector3,
   dotVector3,
@@ -86,9 +89,8 @@ export function deriveApexHeight(input: {
         )
       }
       /**
- * 异侧的那个端点必须是本题点名的顶点：早先只断言
-       * "恰有一个端点在底面上"，于是 `edge: ["Q","B"]` 配 `apex: "P"` 会拿一条题面里
-       * 并不存在的 `QB` 去算 `P` 的高 —— 文案提了顶点名，却没有一处检查它。
+       * 异侧的那个端点必须是本题点名的顶点（复核 round 1 Minor 10）：早先只断言 "恰有一个端点在底面上"，于是 `edge: ["Q","B"]` 配 `apex: "P"`
+       * 会拿一条题面里 并不存在的 `QB` 去算 `P` 的高 —— 文案提了顶点名，却没有一处检查它。
        */
       const apexEndpoint = firstOnBase ? second : first
       if (apexEndpoint !== apexName) {

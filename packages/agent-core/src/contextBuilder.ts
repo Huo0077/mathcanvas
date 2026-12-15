@@ -411,7 +411,10 @@ export function buildConversationContext(input: ConversationContextInput): Conve
   return context
 }
 
-/** 把摘要压进它的额度里 —— 结果始终是合法 JSON：一份满尺寸的结构化摘要（`conversationSummary. */
+/**
+ * 把摘要压进它的额度里 —— 结果始终是合法 JSON（Fix round 1 / I4）。 一份满尺寸的结构化摘要（`conversationSummary.ts` 的构造上限约 3.7K
+ * 字符）比摘要的额度大， 而原先的实现是 `summary.slice(0, budget)`：模型拿到的 `summary` 是一段坏 JSON （截在半个 token 上）。
+ */
 function fitSummary(summary: string, limit: number): { text: string; reduced: boolean } {
   if (summary.length <= limit) return { text: summary, reduced: false }
 

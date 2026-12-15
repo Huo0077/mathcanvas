@@ -1,3 +1,6 @@
+/**
+ * 场景图动作编译总分派入口：将 DraftAction 路由至对应家族子模块，并将编译后的领域操作原子提交到候选文档。
+ */
 import { type GeometryDocument } from "@draw/dsl"
 import { type DomainOperation } from "../operations"
 import { type ActionContext, type ActionDiagnostic, type CompileResult, type DraftAction } from "./types"

@@ -1,7 +1,4 @@
-/**
- * N3 的第一个产品入口：那个布尔的"值从哪来"：`agentNextPhaseFlags` 从 N1 起就是"开关从哪来"的唯一答案，
- * 但它一直返回全关的一份；于是"约束拖动"这个能力代码在、却没有入口 —— 浏览器验收根本写不出来（见 `docs/current-status.
- */
+/** N3 的第一个产品入口：那个布尔的"值从哪来"（2026-10-05，用户批准）。 */
 export const NEXT_PHASE_PREFERENCES_KEY = "mathcanvas:next-phase-preferences"
 
 interface NextPhasePreferences {

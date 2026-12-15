@@ -17,8 +17,8 @@ export interface DraftProofAttempt {
   /** 系统替用户做的选择（读了哪条目标、平面内取了哪两条相交线…）。 */
   choices: string[]
   /**
- * 这一次证的是哪一档：受限引理 / 整题 / 不支持，外加目标句的出处与
- * 没进命题的那些条件。面板据此分开显示"受限引理已证"与"原题完整证明"。
+   * 这一次证的是哪一档：受限引理 / 整题 / 不支持，外加目标句的出处与
+   * 没进命题的那些条件。面板据此分开显示"受限引理已证"与"原题完整证明"。
    */
   scope: { outcome: ProofScopeOutcome; goalSourceId: string | null; detail: string; outside: string[] } | null
   /** 过期时的结论（非空 ⇒ `outcome` 一定是 `stale`）。 */

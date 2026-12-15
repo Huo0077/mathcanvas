@@ -233,7 +233,10 @@ function radiusAt(frame: SurfaceFrame, level: number): number | null {
   return ratio >= 0 ? frame.radius * ratio : null
 }
 
-/** 顶点是否落在这张二次曲面上：判据用的是二次曲面的几何定义（与 spec §3. */
+/**
+ * 顶点是否落在这张二次曲面上。 判据用的是二次曲面的几何定义（与 spec §3.1 规则 2 的写法一致）：圆柱 `|径向 − R| ≤ 容差`、 圆锥 `|径向 − R(1 −
+ * 轴向/h)| ≤ 容差`；有 `bounds` 的有限实体还要求轴向落在 `[0, h]` 内。
+ */
 function onSurfaceAt(frame: SurfaceFrame, point: Vector3): boolean {
   const axial = axialOf(frame, point)
   if (frame.height !== null && (axial < -RELATIVE_TOLERANCE * frame.scale || axial > frame.height + RELATIVE_TOLERANCE * frame.scale)) return false

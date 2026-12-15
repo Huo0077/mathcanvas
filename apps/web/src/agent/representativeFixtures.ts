@@ -326,9 +326,8 @@ export function userFoldPlan(): PlanEnvelope {
         }
       },
       /**
- * `E`、`F` 的坐标一个字都不给：只报"哪条边上的几分点"。
- * 坐标由系统按宿主棱算出来 —— 与 Task 10 在实体上补点的口径同一个判断
-       *（朝向归一收在写绑定那一处）。
+       * `E`、`F` 的坐标一个字都不给（2026-10-12 起）：只报"哪条边上的几分点"。 坐标由系统按宿主棱算出来 —— 与 Task 10 在实体上补点的口径同一个判断
+       * （朝向归一收在写绑定那一处）。
        */
       { actionId: "dynamic.create_bound_point", actionKey: "E", factIds: [], inputs: { alias: "E", host: { scope: "draft", alias: "quad" }, hostEdge: { from: "A", to: "D" }, parameter: 2 / 5, label: "E" } },
       { actionId: "dynamic.create_bound_point", actionKey: "F", factIds: [], inputs: { alias: "F", host: { scope: "draft", alias: "quad" }, hostEdge: { from: "A", to: "B" }, parameter: 1 / 2, label: "F" } },
@@ -337,9 +336,8 @@ export function userFoldPlan(): PlanEnvelope {
         actionKey: "flap",
         factIds: [],
         /**
- * 连折片的坐标也不给：只有点名、折痕、顶点与错的折角（30°）。
-         * 坐标按 `vertexNames` 从文档取（`E`、`F` 是上面两笔刚建的）；
- * 折角由 Task 12 的反求按 `PC=4√3` 算出来。
+         * 连折片的坐标也不给：只有点名、折痕、顶点与错的折角（30°）。 坐标按 `vertexNames` 从文档取（`E`、`F` 是上面两笔刚建的）； 折角由 Task 12 的反求按
+         * `PC=4√3` 算出来。
          */
         inputs: {
           alias: "flap",

@@ -309,11 +309,7 @@ export function candidateResiduals(candidate: {
     return { acceptable: false, diagnostics, metrics: emptyMetrics(points.length), kind: "faces", source }
   }
   const metrics = metricsFor(points, edges, false)
-  /**
-   * 量级守卫与 `pointSetResiduals` 对齐：`max` 与 `min` 都要看（复核 round 1 Minor 4）。
- * 早先只看 `metrics.max`，于是 `x ∈ {−1e140, 0}` 这种候选在面路径（构造器实际走的那条）
-   * 能溜过 `magnitude-unrepresentable`。
-   */
+  /** 量级守卫与 `pointSetResiduals` 对齐：`max` 与 `min` 都要看（复核 round 1 Minor 4）。 */
   const largest = Math.max(
     Math.abs(metrics.max.x), Math.abs(metrics.max.y), Math.abs(metrics.max.z),
     Math.abs(metrics.min.x), Math.abs(metrics.min.y), Math.abs(metrics.min.z)

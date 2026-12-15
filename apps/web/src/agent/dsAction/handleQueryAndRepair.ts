@@ -1,3 +1,6 @@
+/**
+ * 几何约束状态查询（共面/定长/共线/垂直/平行）与按目标回滚修复（repair_entity / repair_constraint）处理器。
+ */
 import { type Vector3 } from "@draw/dsl"
 import { solveConstraint2d, solveConstraint3d } from "@draw/agent-core"
 import { distanceVector3, planeFromPoints } from "@draw/geometry-kernel"

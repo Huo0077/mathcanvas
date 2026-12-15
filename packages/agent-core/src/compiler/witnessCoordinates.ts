@@ -1,3 +1,6 @@
+/**
+ * 见证求解坐标回填与立体拓扑辅助：将几何内核解出的精确顶点坐标注入多面体、面片与翻折动作。
+ */
 import { type GeometryDocument, type PrimitiveSpec } from "@draw/dsl"
 import { type DraftAction } from "@draw/scene-graph"
 import { ratioParameterFor } from "@draw/geometry-kernel"
@@ -104,7 +107,7 @@ export function withWitnessCoordinates(plan: Extract<PlanEnvelope, { kind: "plan
   return { ...plan, actions }
 }
 
-/** 折一个角时，把那个角从宿主面上剪掉：现场：四边形 ABCD 是一整张面，`solid. */
+/** 折一个角时，把那个角从宿主面上剪掉（2026-10-17 用户截图）。 现场：四边形 ABCD 是一整张面，`solid.fold` 只追加了折片 PEF，没有把 AEF 从底面上拿走。 */
 export function cutFoldedCorner(plan: Extract<PlanEnvelope, { kind: "plan" }>): Extract<PlanEnvelope, { kind: "plan" }> {
   const fold = plan.actions.find((action) => action.actionId === "solid.fold")
   if (!fold) return plan
@@ -194,7 +197,7 @@ export function cutFoldedCorner(plan: Extract<PlanEnvelope, { kind: "plan" }>): 
   return { ...plan, actions }
 }
 
-/** 把引用折后点（P）的动作移到折之后：计划里已经有 `solid. */
+/** 把引用折后点（P）的动作移到折之后（2026-10-17 用户现场）。 计划里已经有 `solid.fold`，但线段（如 `PC`）排在它前面 ⇒ 编译按顺序执行， 找不到 `P`。 */
 export function moveFoldedPointReferencesAfterFold(plan: Extract<PlanEnvelope, { kind: "plan" }>): Extract<PlanEnvelope, { kind: "plan" }> {
   const foldIndex = plan.actions.findIndex((action) => action.actionId === "solid.fold")
   if (foldIndex < 0) return plan
@@ -220,7 +223,10 @@ export function moveFoldedPointReferencesAfterFold(plan: Extract<PlanEnvelope, {
   return { ...plan, actions }
 }
 
-/** 把见证搜索给的坐标接进折片动作：见证救援只替换宿主动作（平面片 / 多面体）的 `vertices`，而 `solid. */
+/**
+ * 把见证搜索给的坐标接进折片动作（2026-10-17 用户现场，最后一块拼图）。 见证救援只替换宿主动作（平面片 / 多面体）的 `vertices`，而 `solid.fold` 里
+ * 模型往往还手写了一份 A/E/F 的坐标、以及一个自己猜的折角。
+ */
 export function adoptWitnessCoordinatesInFold(
   plan: Extract<PlanEnvelope, { kind: "plan" }>,
   candidate: PolyhedronWitness,
@@ -360,7 +366,10 @@ export function materialisedPointActions(
   document: GeometryDocument,
   aliases: Record<string, string>
 ): { actions: readonly Record<string, unknown>[]; points: MaterialisedPoint[] } | null {
-  /** 宿主可以是多面体，也可以是平面片：原先这里只要 `solid. */
+  /**
+   * 宿主可以是多面体，也可以是平面片（Task 13，2026-10-12）。 原先这里只要 `solid.create_polyhedron` —— 而用户那道题的宿主是一只平面四边形
+   * （`solid.create_face`），于是"点在边上且 `AE:AD=2:5`"这条永远补不出来 （实测：五条四边形条件 `passed`，两条定比分点停在 `unverified`）。
+   */
   /** 能补点的宿主：判据是"它有没有点名"，不是"它是哪一种形状"。 */
   const hosts = plan.actions.filter((action) => {
     const inputs = action.inputs as { vertexNames?: unknown } | null | undefined
@@ -381,7 +390,10 @@ export function materialisedPointActions(
    * 棱的方向决定了参数往哪边量：`hostEdge` 的解析是顺序无关的（`{from,to}` 与 `{to,from}` 是同一条棱），但
    * `parameter` 是沿那条棱自己的 `pointIds` 顺序量的。
    */
-  /** 找棱只看端点点名，不看 id 前缀：原先这里是 ``primitive. */
+  /**
+   * 找棱只看端点点名，不看 id 前缀（2026-10-14 用户现场，与上面那条同一个教训）。 原先这里是 ``primitive.id.startsWith(`${hostId}:e`)``
+   * —— 那是某一种体自己的命名习惯， 棱柱就不是这么命名的，于是 `orientation` 一条棱都找不到 ⇒ 整批不补 ⇒ 又回到 "点名缺失：E / F"。
+   */
   const edges = document.primitives.filter((primitive): primitive is Extract<PrimitiveSpec, { type: "edge3" }> => primitive.type === "edge3" && primitive.pointIds.length === 2)
   const labelOf = (id: string): string | undefined => {
     const primitive = document.primitives.find((candidate) => candidate.id === id)

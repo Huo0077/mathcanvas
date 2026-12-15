@@ -1,3 +1,6 @@
+/**
+ * 几何与高等数学精确度量查询处理器（query_measurement）：向模型返回内核实测距离、角度、二面角、面积、体积与微积分/线代/概率精确结果。
+ */
 import { type Vector3 } from "@draw/dsl"
 import {
   analyzeDefiniteIntegral1D,

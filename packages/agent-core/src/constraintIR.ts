@@ -92,8 +92,8 @@ function planarPointDof(primitive: Extract<PrimitiveSpec, { type: "point" }>): n
 }
 
 /**
- * 可扰动的标量参数。只列显式参数化的量，而且只列绑定真正留下的那些量：自由点 3 个坐标轴、线上/宿主上的点 1 个、面上/曲面上的点 2
- * 个（派生点 0 个）；圆的 `center/normal/radius`；平面点法式的 `normal.
+ * 可扰动的标量参数。只列显式参数化的量，而且只列绑定真正留下的那些量： 自由点 3 个坐标轴、线上/宿主上的点 1 个、面上/曲面上的点 2 个（派生点 0 个）； 圆的
+ * `center/normal/radius`；平面点法式的 `normal.*`。
  */
 function parametersOf(primitive: PrimitiveSpec, ownerIndex: number): ScalarParameter[] {
   const at = (key: string): ScalarParameter => ({

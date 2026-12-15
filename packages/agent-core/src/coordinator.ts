@@ -13,10 +13,7 @@ import type { AcceptanceCheck } from "./verification/taskAcceptance"
 import { classifyPlanDiagnostics, createRepairStagnationTracker } from "./reliabilityDiagnostics"
 import { createTargetedRepairTracker } from "./repairProgress"
 
-/**
- * 协调器：它是"谁在什么时候能做什么"的唯一裁决者，而它自己不做任何 IO ——模型、场景、编译提交、只读工具全部是注入的端口（见
- * `coordinatorPorts.
- */
+/** 协调器：它是"谁在什么时候能做什么"的唯一裁决者，而它自己不做任何 IO ——模型、场景、编译提交、只读工具全部是注入的端口。 */
 
 export interface CoordinatorDependencies {
   planner: PlannerPort
@@ -95,7 +92,7 @@ export interface StartRequest {
   run: RunContext
   userMessage: string
   /**
- * 这一轮用的 feature flag 状态。由 app 侧给 —— 开关是应用层持有的，
+   * 这一轮用的 feature flag 状态。由 app 侧给 —— 开关是应用层持有的，
    * agent-core 不去读它。缺省 = 没接线：trace 里如实留空，不编一个"全关"。
    */
   nextPhaseFlags?: RunNextPhaseFlags
@@ -108,7 +105,8 @@ export interface StartRequest {
    */
   acceptance?: readonly AcceptanceCheck[]
   /**
-   * 这一轮用的系统提示词版本：由调用方给，而不是协调器自己编：提示词由 app 侧组装（`apps/web/src/agent/systemPrompt.
+   * 这一轮用的系统提示词版本（Phase 6 / Task 6.1）。 由调用方给，而不是协调器自己编：提示词由 app 侧组装
+   * （`apps/web/src/agent/systemPrompt.ts`），只有它知道用的是哪一版。
    */
   promptVersion?: string
   /** 用户在预览里点了确认；没有它协调器不会尝试提交。 */
@@ -271,9 +269,9 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
           readToolsAvailable: dependencies.tools !== undefined,
           toolRegistry: registry,
           /**
-           * 上下文预算真的计费（外部审查 M2）：`buildContext` 一直收着 `budget` 却从不使用它，
-           * `estimatedCharacters` 也算了出来（它的注释就写着"供调用方核对预算"）却没人核对 —— 于是 `context` /
-           * `time` / `geometry`三类永远扣不了费，`budget.
+           * 上下文预算真的计费（外部审查 M2）。 `buildContext` 一直收着 `budget` 却从不使用它，`estimatedCharacters` 也算了出来
+           * （它的注释就写着"供调用方核对预算"）却没人核对 —— 于是 `context` / `time` / `geometry` 三类永远扣不了费，`budget.exhausted()`
+           * 的那三段判断永远不可能为真， 而比上限还长的场景摘要照样发出去。
            */
           reportContextSpend: (estimatedTokens) => {
             if (estimatedTokens > 0 && !spend(budget, "context", estimatedTokens)) throw new BudgetStop("budget_context")
@@ -313,11 +311,7 @@ export function createCoordinator(dependencies: CoordinatorDependencies): AgentC
        */
       let stagedVerification: VerificationReport | null = null
       let lastDetail = ""
-      /**
- * `requestId` / `attemptId` 在第一次往返之后才知道，而 `planning` 事件在往返之前就发出来了。
-       * 所以这里把它们挂到"计划已到手"的那条事件上（`ledger.record` 的 patch 会累积到后续事件），
-       * 这样"哪个请求、哪次尝试产生了这份计划"始终可查 —— 计划 Step 4 要的正是这个。
-       */
+      /** `requestId` / `attemptId` 在第一次往返之后才知道，而 `planning` 事件在往返之前就发出来了。 */
       let lastAttemptIds: { requestId: string; attemptId: string } | null = null
       /** 上一次尝试的失败，供第二次尝试带上：没有它，"一次性修复"只是把同一份请求再发一遍 —— 模型没有任何理由换个答案。 */
       let repair: PlanRequest["repair"]

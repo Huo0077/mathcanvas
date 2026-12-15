@@ -1,3 +1,6 @@
+/**
+ * 微积分工作台一元极值、拐点、定积分与曲线性质结果面板组件（从 CalculusWorkbench 拆分）。
+ */
 import type { Dispatch, SetStateAction } from "react"
 import {
   EXTREMA_1D_PRESETS,

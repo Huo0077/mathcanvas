@@ -43,8 +43,8 @@ export function createAgentNextPhaseFlags(overrides: Partial<AgentNextPhaseFlags
 }
 
 /**
- * 应用层持有的那一份开关：这是"开关从哪来"的唯一答案：`agent-core`
- * 是纯函数库、不读它（读了就无法用测试钉住"同一份输入给同一份结果"），所以应用侧必须有这么一处把开关交出去 ——而不是由 `draftStore.
+ * 应用层持有的那一份开关（控制器裁决 R6："由应用层持有并显式传入 flag"）。 这是"开关从哪来"的唯一答案：`agent-core` 是纯函数库、不读它（读了就无法用测试钉住
+ * "同一份输入给同一份结果"），所以应用侧必须有这么一处把开关交出去 —— 而不是由 `draftStore.stage` 或 `compilePlan` 各自去猜。
  */
 export function agentNextPhaseFlags(): AgentNextPhaseFlags {
   /**

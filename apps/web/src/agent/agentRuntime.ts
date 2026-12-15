@@ -137,8 +137,8 @@ export interface AgentRuntime {
   /** 观察工具，基于注入的场景快照。 */
   scene: ReturnType<typeof createSceneTools>
   /**
-   * 只读工具的唯一入口：为什么是方法而不是把 `scene` 直接递出去：调用方（将来的 provider 适配器 /
-   * worker）只应该按"工具名 + 参数"用工具，因为那正是登记过、可校验、可记录的那一层 ——`toolDispatch.
+   * 只读工具的唯一入口（Task 2.4 接线）。 为什么是方法而不是把 `scene` 直接递出去：调用方（将来的 provider 适配器 / worker） 只应该按"工具名 +
+   * 参数"用工具，因为那正是登记过、可校验、可记录的那一层 —— `toolDispatch.ts` 拒绝未登记的名字、拒绝畸形参数，并且不认任何写文档的工具。
    */
   callTool(toolId: string, input: Record<string, unknown>): ToolResult<unknown>
   /** 这次运行正在用的草稿 id（没有则为 null）。界面靠它去取预览。 */
@@ -301,7 +301,10 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
         if (truncated) summary = `${summary} (derived readings truncated to ${derived.length})`
         dependencies.diagnostics?.(`[observation] ${summary} · derived: ${derived.length === 0 ? "(none)" : derived.map((entry) => `${entry.entityId} ${entry.code}=${entry.status}`).join(", ")}${truncated ? " (truncated)" : ""}`)
       }
-      /** `facts` 必须一起交出去：上面那个数组从第一版起就在算，但没有进返回值 —— 于是协调器组装上下文时`observation. */
+      /**
+       * `facts` 必须一起交出去（2026-09-21 补）。 上面那个数组从第一版起就在算，但没有进返回值 —— 于是协调器组装上下文时 `observation.facts` 是
+       * `undefined`，模型看到的事实只剩一串实体 id （"有一个事实 point-1"），看不到它的文本（"点 A"）。
+       */
       return { factIds: facts.map((fact) => fact.id), summary, facts, derived: [...derived] }
     }
   }
@@ -310,7 +313,7 @@ export function createAgentRuntime(dependencies: AgentRuntimeDependencies): Agen
     drafts,
     host,
     live,
-    /** 协调器那条路也必须带上编译期开关：这条链才是生产的主路：协调器把计划交给 `CommitterPort. */
+    /** 协调器那条路也必须带上编译期开关（N2 / 裁决 R11）。 这条链才是生产的主路：协调器把计划交给 `CommitterPort.stage` → 适配器 → `DraftStore.stage`。 */
     nextPhaseFlags: { obligationIR: nextPhase.obligationIR, witnessSearch: nextPhase.witnessSearch, proofExport: nextPhase.proofExport },
     ...(dependencies.enableCompleteCertificate === undefined ? {} : { enableCompleteCertificate: dependencies.enableCompleteCertificate }),
     runId: dependencies.runId,

@@ -3,7 +3,7 @@ import { commitTransaction, validatePatch } from "@draw/scene-graph"
 
 import { WORKER_SCHEMA_VERSION, type GeometryWorkerRequest, type GeometryWorkerResponse, type WorkerSuccess } from "./workerContracts"
 
-/** 几何 worker 的处理逻辑：刻意做成纯函数并与 `geometry. */
+/** 几何 worker 的处理逻辑（Task 0.8；产物信封见 Task 2.4 Step 4）。 */
 export function handleGeometryRequest(request: GeometryWorkerRequest): GeometryWorkerResponse {
   const base = { kind: "geometry.error" as const, schemaVersion: WORKER_SCHEMA_VERSION, requestId: request.requestId, code: "unknown", detail: "" }
 

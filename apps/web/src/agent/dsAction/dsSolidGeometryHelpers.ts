@@ -1,3 +1,6 @@
+/**
+ * 三维实体构图几何辅助：负责多面体底面多边形推导、外接球与内切球半径求解及空间坐标读取。
+ */
 import { type Vector3 } from "@draw/dsl"
 import { type ConstraintSolve3dRequest, type NamedVertex3 } from "@draw/agent-core"
 import { planeFromPoints, type SolidBoundary } from "@draw/geometry-kernel"

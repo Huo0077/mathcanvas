@@ -91,7 +91,7 @@ function isTangentAnchorPatch(document: GeometryDocument, value: unknown): boole
       && document.primitives.some((primitive) => primitive.id === anchor.pointId && primitive.type === "point")
   }
   /**
- * 过外点那条锚法：要过的点必须真实存在（与 `point` 同一条判据），
+   * 过外点那条锚法：要过的点必须真实存在（与 `point` 同一条判据），
    * `branch` 只能是 0 或 1（一个点向一条曲线最多两条切线，与 `parameter` 那条同一把尺子）。
    */
   if (anchor.kind === "through") {
@@ -187,8 +187,8 @@ export function validateDeletion(document: GeometryDocument, ids: string[]): Pat
 
 export function validatePatch(document: GeometryDocument, operation: DomainOperation): PatchValidationResult {
   /**
- * 未知操作先拒。下面全是逐条 `if (operation.op === "...")` 的检查，没有任何分支覆盖的 op
- * 会静默通过并返回 valid —— 这正是 Task 0.3 要堵的洞（TypeScript 被绕过时唯一还站得住的防线）。
+   * 未知操作先拒。下面全是逐条 `if (operation.op === "...")` 的检查，没有任何分支覆盖的 op 会静默通过并返回 valid —— 这正是 Task 0.3
+   * 要堵的洞（TypeScript 被绕过时唯一还站得住的防线）。
    */
   if (!isDomainOperation(operation)) {
     const op = (operation as { op?: unknown } | null | undefined)?.op

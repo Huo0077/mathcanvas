@@ -47,8 +47,8 @@ export function normalizeVector3(vector: Vector3): Vector3 {
 }
 
 /**
- * 判据的尺度：模型自身有多大（各分量绝对值的最大值）：固定小数位在 1e6 量级的坐标上会把合法的形状判成退化（浮点残差随尺度增长），
- * 而绝对容差在1e-3 量级的模型上又会放过真正退化的输入 —— 所以容差一律按尺度取（与 `sections3d.
+ * 判据的尺度：模型自身有多大（各分量绝对值的最大值）。 固定小数位在 1e6 量级的坐标上会把合法的形状判成退化（浮点残差随尺度增长），而绝对容差在 1e-3
+ * 量级的模型上又会放过真正退化的输入 —— 所以容差一律按尺度取（与 `sections3d.ts` 的 `quantumFor` 同一套思路）。
  */
 export function extentOf(points: readonly Vector3[]): number {
   return points.reduce((largest, point) => Math.max(largest, Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)), 0)

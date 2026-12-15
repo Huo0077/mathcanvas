@@ -80,7 +80,7 @@ export function encodeMgeo(document: GeometryDocument): string {
   return JSON.stringify({ format: "mgeo", formatVersion: "0.1", document }, null, 2)
 }
 
-/** 规格 §3.2 的棱柱输入形式 → 世界顶点：规格给的是 `base. */
+/** 规格 §3.2 的棱柱输入形式 → 世界顶点（Fix round 2 / I6 + Deviation 5）。 */
 function withPrismBasePolygon(primitives: unknown): unknown {
   if (!Array.isArray(primitives)) return primitives
   return primitives.map((primitive) => {

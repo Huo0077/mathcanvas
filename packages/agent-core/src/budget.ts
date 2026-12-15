@@ -1,4 +1,7 @@
-/** 运行预算：计划原文："`Budget. */
+/**
+ * 运行预算（Task 2.1，设计规格 §9 的"预算"一节）。 计划原文："`Budget.consume(kind, amount)` rejects before the limit;
+ * retry/fallback/repair share one budget." 三条纪律，逐条都有测试： 1. 先判后扣：`consume` 在超过限制时拒绝，并且一个单位都不扣。
+ */
 
 export type BudgetKind =
   /** 逻辑生成次数（一次模型往返算一次；修复用掉的是同一次往返的名额）。 */

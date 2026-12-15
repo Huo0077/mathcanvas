@@ -533,8 +533,8 @@ function buildPyramid(input: PyramidInput, context: BuilderContext): SolidBuildR
 }
 
 /**
- * 正四面体的输入：底面（等边三角形）中心 + 棱长：为什么它是内核的一等构造器，而不是"棱锥换个三角形底"：`buildPyramid`
- * 的底面是矩形（`baseSize.
+ * 正四面体的输入：底面（等边三角形）中心 + 棱长。 为什么它是内核的一等构造器，而不是"棱锥换个三角形底"：`buildPyramid` 的底面是矩形 （`baseSize.x/y`），
+ * `buildPrism` 的顶面是底面的平移副本 —— 两者都表达不出"四个顶点、 六条等长棱、四个三角面"这个形状。
  */
 /**
  * **正 N 棱锥**的输入：底面（正 N 边形）中心 + 边数 + 底面**外接圆半径** + 高。
@@ -781,7 +781,8 @@ export function templateEdgeLabel(index: number): string {
 }
 
 /**
- * 棱柱子对象的自动标签：为什么与模板分开：`templatePointLabel` 的 `A…Z` 是模板迁移的判据（`solidTemplates.
+ * 棱柱子对象的自动标签（Fix round 2 / M5）。 为什么与模板分开：`templatePointLabel` 的 `A…Z` 是模板迁移的判据
+ * （`solidTemplates.ts` 的 `realignTemplateChildren` 按它决定"这个名字是不是自动生成的， 可以跟着新拓扑重编"）。
  */
 export function prismPointLabel(index: number): string {
   return `P${index + 1}`

@@ -236,10 +236,7 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
     return unchanged("flag_off", "证明导出开关没开（`proofExport` 默认关）—— 默认路径不调用形式证明后端。")
   }
 
-  /**
- * 先问"这一类能不能试"：表外目标类连正文都不该有 ——
- * 先判正文会让"这一类我们不支持"被报成"没有正文"，那是误导。
-   */
+  /** 先问"这一类能不能试"（2026-10-10 把顺序调过来的）：表外目标类连正文都不该有 —— 先判正文会让"这一类我们不支持"被报成"没有正文"，那是误导。 */
   if (!LEAN4_SUPPORTED_GOAL_KINDS.includes(request.goal.goalKind)) {
     // 类型上今天进不来（`PremiseBridgeGoal` 只有那几类），但**先判一次**：桥对表外类是抛，
     // 而"我们不支持这一类"是**结局**，不是"这一层出岔子"（那会被报成 internal_error）。
@@ -287,10 +284,7 @@ export async function attemptAutomaticProof(request: AutomaticProofRequest): Pro
 
     const verifiedArtifact = outcome.verification.status === "verified" ? outcome.verification.artifact : null
     if (verifiedArtifact !== null) {
-      /**
- * 升到 `formally_proved` 的同时把"证的是哪一档"一起写出来：
- * `verified: true` 说的是"模板定理成立且产物过了校验器"，不是"这道题证完了"。
-       */
+      /** 升到 `formally_proved` 的同时把"证的是哪一档"一起写出来（Task 17）： `verified: true` 说的是"模板定理成立且产物过了校验器"，不是"这道题证完了"。 */
       const scope = scopeFor(bridge, true)
       return {
         outcome: "verified",

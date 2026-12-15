@@ -1,3 +1,6 @@
+/**
+ * 二维圆、圆锥曲线与切线构造动作处理器（construct_circle / construct_conic / construct_tangent），含 3D 场景防误用守卫。
+ */
 import { type Coordinate } from "@draw/dsl"
 import {
   evaluateFunctionWithDomain,

@@ -4,7 +4,10 @@ import type { ClaimEvidence } from "../claimEvidence"
 import type { ObligationIR } from "../obligationIR"
 import type { Relation } from "../relations"
 
-/** 见证搜索的契约：这里只放形状，不放任何判定：搜索怎么排候选、怎么验、怎么分类都在`solver/witnessSearch. */
+/**
+ * 见证搜索的契约（N2 子任务 2b；计划 N2 的 `Interfaces`）。 这里只放形状，不放任何判定：搜索怎么排候选、怎么验、怎么分类都在
+ * `solver/witnessSearch.ts`；纯几何构造与残差在内核 `witness/`；证据词表在 N1 的 `claimEvidence.ts`。
+ */
 export interface PolyhedronWitness {
   vertices: Vector3[]
   /** 顶点名，与题面一致；关系表按下标约定引用（`v0`、`v1`…）。 */
@@ -107,10 +110,7 @@ export const WITNESS_SEARCH_CODES = {
 
 export type WitnessSearchCode = (typeof WITNESS_SEARCH_CODES)[keyof typeof WITNESS_SEARCH_CODES]
 
-/**
- * 既有 polyhedron 候选的筛选与排序：`selectWitness` 只把它包成自己的老形状（`considered` /
- * `assumption` / 诊断），不再自己抄一份筛选 —— 生产调用方 `parameterAudit.
- */
+/** 既有 polyhedron 候选的筛选与排序（R13：这段逻辑的唯一实现）。 */
 export interface PolyhedronWitnessSelectionInput {
   candidates: readonly PolyhedronWitness[]
   relations: readonly Relation[]

@@ -1,3 +1,6 @@
+/**
+ * 任务级验收检查器：核对候选图是否包含题干要求的必需图元类型与关键结论。
+ */
 import type { VerificationCheck, VerificationReport } from "../contracts"
 import { parseVerificationReport } from "../toolContracts"
 

@@ -1,4 +1,4 @@
-/** 六条棱长 → 四面体坐标：模型在坐标心算上反复出错（PB=2. */
+/** 六条棱长 → 四面体坐标（2026-10-19，P1-1）。 模型在坐标心算上反复出错（PB=2.08、PC=2.08 这类）。 */
 
 import { buildFromPoints, createBuilderContext } from "@draw/geometry-kernel"
 

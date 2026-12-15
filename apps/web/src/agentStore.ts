@@ -31,7 +31,10 @@ import {
   type RepositoryStep
 } from "./conversationRepository"
 
-/** Agent 区的对话状态：单独一个 store（而不是塞进 `store. */
+/**
+ * Agent 区的对话状态。 单独一个 store（而不是塞进 `store.ts`）：排版上看，这里存的是"聊天记录 + 草稿视图"， 与 `useSceneStore`
+ * 里的几何文档是互不相干的两层状态；分开之后，Agent 区的重渲染 不会牵动画布的订阅者，反之亦然。
+ */
 
 export type AgentMessageRole = "user" | "assistant"
 
@@ -87,7 +90,10 @@ export interface AgentDraftView {
   diagramVerification?: import("@draw/agent-core").DiagramVerificationReport
   drawingCertificate?: import("@draw/agent-core").DrawingCertificateResult
   certificateBinding?: import("@draw/agent-core").CertificateBinding
-  /** 题面改写（原件 → 我这样读）：模型只换说法、不许改条件（判据在 `promptNormalization. */
+  /**
+   * 题面改写（原件 → 我这样读）（2026-10-10 第二件）。 模型只换说法、不许改条件（判据在 `promptNormalization.ts` 的四道阀），但用户有权知道
+   * "系统把他那句话读成了什么"。
+   */
   promptNormalisation?: import("@draw/agent-core").NormalisationReport
   /**
    * 形式证明那一次尝试的结果：与 `diagramVerification` 同一层：它只有与这份草稿一起看才有意义（"这一条目标证了没有"），

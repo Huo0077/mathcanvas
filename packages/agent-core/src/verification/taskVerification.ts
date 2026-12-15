@@ -1,3 +1,6 @@
+/**
+ * 任务级综合核验入口：串联草稿编译产物、数学证书与验收条款输出统一结论。
+ */
 import type { VerificationCheck, VerificationReport } from "../contracts"
 import { parseVerificationReport } from "../toolContracts"
 

@@ -1,4 +1,4 @@
-/** Provider 配置客户端：与 `secretClient. */
+/** Provider 配置客户端（Task 1.3 Step 3/4 的前端那一半）。 */
 
 import { invokeDesktop, NoDesktopShellError } from "./desktopRuntime"
 import { isCapabilityVerified } from "@draw/agent-core"

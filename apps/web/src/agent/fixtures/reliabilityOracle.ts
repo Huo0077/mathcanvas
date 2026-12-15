@@ -18,9 +18,9 @@ export type OracleFact =
   /** 候选文档里某类图元至少有几个（`type` 省略时数全部）。 */
   | { kind: "primitive-count"; type?: string; minimum: number }
   /**
- * 两段长度之比 `|ab| / |cd|`：题面里"两条边的长度比"那一族（`AB=2BC`、
+   * 两段长度之比 `|ab| / |cd|`：题面里"两条边的长度比"那一族（`AB=2BC`、
    * `AB=2BC=4`）与"定比分点"在形状上分不开，产品侧改成读读取器写下的来源；
- * oracle 侧就只量比值 —— 两边各量各的，谁都不看对方的解析结果。
+   * oracle 侧就只量比值 —— 两边各量各的，谁都不看对方的解析结果。
    */
   | { kind: "segment-ratio"; a: string; b: string; c: string; d: string; value: number }
   /**

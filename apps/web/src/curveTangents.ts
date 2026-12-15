@@ -49,8 +49,8 @@ export function tangentAnchorLabel(anchor: TangentAnchor | undefined, pointLabel
     return label ? `跟随动点 ${label}` : "定位点已不存在"
   }
   /**
- * 过外点与"跟随动点"必须分开说：前者切点在那个点自己身上，
- * 后者的切点是解出来的（那个点只是切线要经过的地方）—— 写成同一句会让用户
+   * 过外点与"跟随动点"必须分开说：前者切点在那个点自己身上，
+   * 后者的切点是解出来的（那个点只是切线要经过的地方）—— 写成同一句会让用户
    * 以为切点就是它，而图上那条切线的切点明明在别处。
    */
   if (anchor.kind === "through") {

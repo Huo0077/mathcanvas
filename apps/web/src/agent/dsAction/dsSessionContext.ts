@@ -1,3 +1,6 @@
+/**
+ * DS 动作会话共享上下文类型定义：统一封装探索画布快照、分支状态桶、坐标表与统一失败回执工厂接口。
+ */
 import type { Coordinate, GeometryDocument, Vector3 } from "@draw/dsl"
 import type { DsActionName } from "@draw/agent-core"
 import type { PlanarConic } from "@draw/geometry-kernel"

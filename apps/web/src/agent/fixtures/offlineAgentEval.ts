@@ -15,10 +15,7 @@ export interface OfflineEvalResult {
   scorecard: AgentEvalScorecard
 }
 
-/**
- * 本通道请求哪些技能 —— 这是输入，不是形状（N4d）：请求的形状只有一处（`@draw/agent-core` 的
- * `buildPlanRequest`）；"这一轮请求了哪些技能"是每个调用方自己的决定，与 `agentRunner.
- */
+/** 本通道请求哪些技能 —— 这是输入，不是形状（N4d）。 */
 export type RequestedSkillIds = (prompt: string) => readonly string[]
 
 export const MODEL_PATH_SKILL_IDS: RequestedSkillIds = () => MODEL_PLANNER_SKILL_IDS
@@ -29,7 +26,10 @@ export function availableActionsFor(requestedSkillIds: readonly string[]): reado
   return [...new Set(SKILL_MANIFESTS.filter((manifest) => requestedSkillIds.includes(manifest.id)).flatMap((manifest) => manifest.actionIds))]
 }
 
-/** 这一条尝试的 `PlanRequest`（N4d）：这里原来写的是 `plan({ userMessage: fixture. */
+/**
+ * 这一条尝试的 `PlanRequest`（N4d）。 为什么它必须完整（本批修的那个洞） 这里原来写的是 `plan({ userMessage: fixture.prompt }
+ * as never)`。
+ */
 export function agentEvalPlanRequest(
   prompt: string,
   workspace: "geometry3d" | "cad",

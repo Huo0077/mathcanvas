@@ -1,3 +1,6 @@
+/**
+ * 几何见证构造总入口：按图形家族分派至平面、底面、棱柱、棱锥与翻折见证构造子模块。
+ */
 import { dotVector3, lengthVector3, subtractVector3, type Vector3 } from "../geometry3d"
 import { canonicalPointName } from "../pointNames"
 import { resolveDerivedBasePoints } from "./derivedBasePoints"
@@ -146,9 +149,9 @@ export function constructShapeFromSpec(spec: SolidShapeSpec, choices: readonly S
   const heightScalar = spec.freeScalars.find((scalar) => scalar.kind === "height")
   const heightValue = heightScalar === undefined ? null : (chosen.get(heightScalar.id) ?? null)
   /**
- * 平面图形：这一族的坐标不在"底面 + 顶点 / 拉伸"那套词汇里，
+   * 平面图形：这一族的坐标不在"底面 + 顶点 / 拉伸"那套词汇里，
    * 所以按 `family` 分派到自己的构造器。此前它落到下面那条棱锥支，
- * 被 `missing-apex` 拒掉。
+   * 被 `missing-apex` 拒掉。
    */
   if (spec.family === "planar-figure") {
     return constructWitnessShape({ shape: "planar-figure", base: [...spec.base], relations })

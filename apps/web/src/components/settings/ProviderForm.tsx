@@ -1,4 +1,4 @@
-/** 新增 / 编辑一份模型服务：它与「列表」分开住（`ProviderSettings. */
+/** 新增 / 编辑一份模型服务（Task 1.3 Step 5，CC Switch 风格的添加表单）。 */
 
 import { useState } from "react"
 

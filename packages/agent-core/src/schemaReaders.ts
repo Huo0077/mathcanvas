@@ -221,10 +221,7 @@ export function readScopedReference(value: unknown, path: string, errors: ParseE
  */
 export const DRAFT_ID_PREFIX = "draft:"
 
-/**
- * `kind:"id"` 引用字段：草稿作用域那种写法也收：用户的桌面版报错原文：`the plan never matched the
- * schema:invalid_type@envelope.
- */
+/** `kind:"id"` 引用字段：草稿作用域那种写法也收（2026-10-10 真实 provider 现场）。 */
 export function readIdReference(value: unknown, path: string, errors: ParseError[]): string | null {
   if (isPlainObject(value)) {
     if (value.scope === "draft") {

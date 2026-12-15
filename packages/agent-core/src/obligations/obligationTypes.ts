@@ -1,3 +1,6 @@
+/**
+ * 题设几何义务（DiagramObligation）核心类型契约：定义义务种类、原文 span、解析选项与输出集合结构。
+ */
 import { type ProblemPart } from "../numberedProblem"
 
 /** 题设来自用户原话而不是模型的 relations 声明。只读有确定点名的窄句型。 */
@@ -28,8 +31,8 @@ export type DiagramObligationKind =
    */
   | "midline"
   /**
- * 平面上的数值角：`∠ABC=60°` ⇒ `targets: ["A","B","C"]`（中间是顶点）、
- * `value` 是度数。它与 `dihedral`（二面角）是两件事：这一档说的是同一个平面内两条边的内部角。
+   * 平面上的数值角：`∠ABC=60°` ⇒ `targets: ["A","B","C"]`（中间是顶点）、
+   * `value` 是度数。它与 `dihedral`（二面角）是两件事：这一档说的是同一个平面内两条边的内部角。
    */
   | "planarAngle"
   | "equalAngle"

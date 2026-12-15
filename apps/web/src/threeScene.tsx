@@ -374,11 +374,7 @@ export function ThreeSceneView({ document, selectedIds, onSelect, onCanvasContex
     runtimeRef.current?.syncCreationPreview()
   }, [creationSession])
 
-  /**
- * 真实画布证据（3D 那一份）。
-   * 对象盒子来自同一帧的 Three.js 投影，点标签来自实际 DOM 覆盖层；
-   * 相机或文档变化后只在新的绘制帧到达时更新证据。
-   */
+  /** 真实画布证据（3D 那一份）（Task 16）。 对象盒子来自同一帧的 Three.js 投影，点标签来自实际 DOM 覆盖层； 相机或文档变化后只在新的绘制帧到达时更新证据。 */
   const [canvasEvidence, setCanvasEvidence] = useState<CanvasEvidence | null>(null)
   // Subscribe to actual renderer frames, not only React updates. Rebinding after
   // a document change captures the new document; same-evidence writes bail out.
@@ -421,11 +417,7 @@ export function ThreeSceneView({ document, selectedIds, onSelect, onCanvasContex
   const workPlane: WorkPlane = workPlaneName === "selected-face" ? selectedPlane ?? "xy" : workPlaneName
   const isCreationCanvasTarget = (target: EventTarget) => target instanceof HTMLCanvasElement && renderTargetRef.current?.contains(target)
 
-  /**
- * 画布上"有没有东西"。球必须算数 —— 少了它，一份只含球的文档会被当成空图纸：
-   * 场景里明明画着一个球，中间却压着那句"添加点、线或面开始探索三维空间"。
- *
-   */
+  /** 画布上"有没有东西"。球必须算数 —— 少了它，一份只含球的文档会被当成空图纸： 场景里明明画着一个球，中间却压着那句"添加点、线或面开始探索三维空间"。 */
   const hasGeometry = document.primitives.some((primitive) => ["point3", "line3", "segment3", "ray3", "edge3", "face3", "polyhedron3", "cube", "pyramid", "cylinder", "cone", "sphere"].includes(primitive.type) && primitive.visible !== false)
   /** 「以面为剖切面」需要有选中的截面作为目标。 */
   const hasSelectedSection = selectedIds.some((id) => document.primitives.some((primitive) => primitive.id === id && primitive.type === "section"))

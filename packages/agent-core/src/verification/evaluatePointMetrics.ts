@@ -1,3 +1,6 @@
+/**
+ * 点坐标、点距、线段定长、等长、分点比、中点、弦心距与弧长等点度量类义务的数值核验实现。
+ */
 import {
   crossVector3,
   dihedralAngleDetail3,
@@ -286,7 +289,7 @@ export function evaluatePointMetricObligation(
    * 三点里有重合（方向向量退化为 0）时返回 `null`（如实"未核验"，而不是把一个 0/0 说成一个角）。
    */
   if (item.kind === "chordCenterDistance") {
-    /** 弦心距：圆心到弦 `AB` 那条直线的距离：用的是图上那个圆的圆心（`figures. */
+    /** 弦心距：圆心到弦 `AB` 那条直线的距离：用的是图上那个圆的圆心。 */
     const circle = figures.circle
     if (circle === null || numeric === undefined || item.targets.length !== 2) return null
     const [first, second] = [at(0), at(1)]
@@ -304,7 +307,7 @@ export function evaluatePointMetricObligation(
     }
   }
   if (item.kind === "arcLength") {
-    /** 弧长：`r · θ`，`θ` 是两条半径之间的夹角：取劣弧（`θ ∈ [0, π]`）：题面写「优弧」时读取器就不收（`(?<! */
+    /** 弧长：`r · θ`，`θ` 是两条半径之间的夹角：取劣弧（`θ ∈ [0, π]`）：题面写「优弧」时读取器就不收。 */
     const circle = figures.circle
     if (circle === null || numeric === undefined || item.targets.length !== 2) return null
     const [first, second] = [at(0), at(1)]

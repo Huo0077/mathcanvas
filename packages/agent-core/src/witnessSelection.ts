@@ -303,7 +303,7 @@ export function selectWitnessWithoutSearch(request: WitnessRequestWithoutSearch)
     assumption: {
       id: "witness:moving_point",
       /**
- * 文案按实际取值写：写死 0.4 时，`constraints.parameter` 给了别的值
+       * 文案按实际取值写：写死 0.4 时，`constraints.parameter` 给了别的值
        * 会让假设列表里的话与文档里的数字对不上。
        */
       text: request.constraints?.parameter === undefined

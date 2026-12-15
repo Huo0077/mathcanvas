@@ -1,3 +1,6 @@
+/**
+ * 底面多边形坐标推导器：根据边长、内角、平行/垂直条件解析三角形、矩形、梯形与一般四边形底面顶点。
+ */
 import { type Vector3 } from "../geometry3d"
 import { canonicalPointName } from "../pointNames"
 import { rhombusPolygon, rightTrapezoidPolygon, snapToZero } from "./basePolygons"

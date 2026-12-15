@@ -1,3 +1,6 @@
+/**
+ * 候选图收尾与同会话预认证处理器（finish_candidate）：执行边点绑定重写、实体归并、题面补全与数学证书自检。
+ */
 import { createEmptyDocument, type Coordinate, type GeometryDocument, type Vector3 } from "@draw/dsl"
 import {
   PLAN_SCHEMA_VERSION,

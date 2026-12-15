@@ -1,3 +1,6 @@
+/**
+ * 二维/三维定点、分点与宿主绑定点构造动作处理器（construct_point），自动维护分支坐标表与边绑定待定记录。
+ */
 import { type Coordinate, type Vector3 } from "@draw/dsl"
 import { solveConstraint2d, solveConstraint3d } from "@draw/agent-core"
 import { distanceVector3, faceHost3, host3FromPrimitive, planeFromPoints } from "@draw/geometry-kernel"

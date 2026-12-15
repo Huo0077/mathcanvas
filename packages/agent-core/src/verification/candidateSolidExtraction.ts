@@ -1,3 +1,6 @@
+/**
+ * 候选图三维实体（棱柱、长方体、圆柱、圆锥、球与一般多面体）几何不变量提取器。
+ */
 import { type GeometryDocument } from "@draw/dsl"
 import { crossVector3, subtractVector3, type Vector3 } from "@draw/geometry-kernel"
 import { type PlanEnvelope } from "../contracts"
@@ -114,7 +117,7 @@ export function candidateSolid(plan: PlanEnvelope, candidate: GeometryDocument, 
   if (!isNeutral && !plan.actions.some((action) => action.actionId === "solid.create_template")) return null
   const priorIds = new Set(base?.primitives.map((primitive) => primitive.id) ?? [])
   /**
- * 长方体先认：`cube` 图元带 `size`（三条棱），而外接球 / 内切球半径就是
+   * 长方体先认：`cube` 图元带 `size`（三条棱），而外接球 / 内切球半径就是
    * 它的函数。与圆锥 / 圆柱同一个"恰好一条新画的"纪律。
    */
   const cubes = candidate.primitives.filter((primitive) => primitive.type === "cube" && !priorIds.has(primitive.id))

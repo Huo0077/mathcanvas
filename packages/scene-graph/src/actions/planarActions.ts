@@ -1,3 +1,6 @@
+/**
+ * 二维平面几何动作编译器（点、线、段、圆、圆锥曲线、交点、对称与切线），支持在 3D 工作区自动落到 z=0 平面。
+ */
 import { type PrimitiveSpec } from "@draw/dsl"
 import { type ActionContext, type CompileResult, type DraftAction } from "./types"
 import { diagnostic, isFinitePoint } from "./actionHelpers"
@@ -12,13 +15,16 @@ type PlanarCreateActionId =
   | "planar.create_arc"
 
 export function compilePlanar(action: Extract<DraftAction, { actionId: PlanarCreateActionId }>, context: ActionContext): CompileResult {
-  /** 三维工作区里的平面动作 → z = 0 的三维图元：模型在 `geometry3d` 草稿里用 `planar. */
+  /**
+   * 三维工作区里的平面动作 → z = 0 的三维图元（2026-10-17 用户现场）。 模型在 `geometry3d` 草稿里用 `planar.create_point` 画平面四边形的
+   * A–D，再用 `solid.fold` 折出 P/E/F。
+   */
   if (context.targetWorkspace === "geometry3d") return compilePlanarInSolidWorkspace(action, context)
   const { actionKey, actionId } = action
   const inputs = action.inputs
   const pointKind = actionId === "planar.create_point" ? "point" : undefined
   /**
- * 标签要带进图元：白名单收了 `label`，而这里以前把它丢掉 ——
+   * 标签要带进图元：白名单收了 `label`，而这里以前把它丢掉 ——
    * 模型以为给对象起了名字，上线之后名字静默消失。立体与圆锥曲线分支一直是带的，平面族漏了。
    */
   const label = inputs.label === undefined ? {} : { label: inputs.label }

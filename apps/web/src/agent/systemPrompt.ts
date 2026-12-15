@@ -1,6 +1,9 @@
 import { DS_CONSTRUCTION_STRATEGIES, DS_INTENT_SCHEMA_VERSION, MAX_CONVERSATION_FACTS, MAX_PLAN_ANSWER_LENGTH, PLAN_SCHEMA_VERSION, describeActions, describeDefaultPolicies, type ConversationContext, type ModelChannel, type ModelContext, type PlanRequest } from "@draw/agent-core"
 
-/** 生产系统提示词：提示词是模型看到的行为契约，而它此前散在 `modelPlanner. */
+/**
+ * 生产系统提示词（Agent DSL 切片 Task 5；规格 §6/§7）。 为什么它必须是一份有版本号的独立文件 提示词是模型看到的行为契约，而它此前散在
+ * `modelPlanner.ts` 的一个函数里： 改一句话就改了模型的行为，事后却没有任何东西能回答"那次运行用的是哪一版提示词"。
+ */
 
 /** 提示词版本。**改内容就要改它** —— 这是"模型当时看到的是哪一版"的唯一依据。 */
 export const SYSTEM_PROMPT_VERSION = "mathcanvas.agent.prompt.v14"
@@ -68,11 +71,7 @@ function channelAdvice(channel: ModelChannel): string {
 /** 输出形状：三个分支各自**逐字**给出，因为多一个字段就会被拒。 */
 function outputShapes(canPlan: boolean): string[] {
   const shapes: string[] = []
-  /**
- * 先把"哪几个键是必填"说成一个短句，再给例子：用户现场的模型两次都没给出合法信封：一次连 `kind` 都没有，
-   * 一次把`schemaVersion`/`kind`/`goal`/`factIds`/`assumptions` 全写了、却漏了
-   * `actions`，引擎只回 `invalid_type@envelope.
-   */
+  /** 先把"哪几个键是必填"说成一个短句，再给例子（2026-10-04，来自真实运行）。 */
   shapes.push("先给出 `kind`。作图用 `plan` 并提供非空 `actions`。澄清用 `clarification` 并提供非空 `questions`。只读回答用 `answer` 并提供 `answer` 和 `toolResultRefs`。不要混用不同分支的字段。")
   if (canPlan) {
     // 例子里**不放 `relations`**：它是可选的，而且"perpendicular 只给 2 个顶点"与判据要求的
@@ -250,7 +249,10 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
      */
     "题目要求证明任意情形、恒定或定值时：**必须保留符号参数**（例如参数 θ），不能用一个特值冒充普遍证明；若用户只要求画一张静态示意图，则可选一组满足所有题设的坐标，明确标出示例取值，不要求图形唯一。",
     "这类结论只能给**数值采样**验证（在若干采样点上核对），**不是形式证明** —— 采样不是证明。",
-    /** 坐标由内核算，不由模型手算：四道联考题的失败路径里有一条是实实在在的：模型在 `solid.*/
+    /**
+     * 坐标由内核算，不由模型手算（T7，2026-11-05）。 四道联考题的失败路径里有一条是实实在在的：模型在 `solid.create_polyhedron` 里 自己手算三棱锥 /
+     * 直棱柱的四个、六个顶点浮点坐标，再被共面 / 边长判据一次次拒掉。
+     */
     "**立体的顶点坐标由内核解析算出，不要手算**：题面里点名了形状（`在四棱锥 P-ABCD 中…`、`在正三棱柱 ABC-A₁B₁C₁ 中…`）时，只报**结构**——族、点名、关系与参数（棱上分点报 `hostEdge` + `parameter`），不要给一串自己算出来的顶点坐标。手算的浮点坐标会在共面 / 边长 / 角度判据上一次次被拒。",
     "目标结论与题设核验**分开说**：题设成立不代表待证结论成立；待证结论不成立时，要给出量值与残差，并明说「题设仍然成立、图形可以保留」。",
     "**欠定题**（题面没有给足尺寸、角度或位置）：不要默认等边、等腰、直角或整数这些特殊值；优先选**一般位置**，并把所选取值写进 `assumptions`，让用户看见并可以改。",
@@ -273,13 +275,13 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
     sections.push(
       "",
       /**
-       * 工作区不是限制：绑定里的 `workspace` 只是这份文档现在在哪个工作区，而宿主会按你的计划自动切过去（`agentRunner` 的
-       * `prepareWorkspaceFor`：计划里有 `solid.
+       * 工作区不是限制（2026-09-22，用户现场）。 绑定里的 `workspace` 只是这份文档现在在哪个工作区，而宿主会按你的计划自动切过去 （`agentRunner` 的
+       * `prepareWorkspaceFor`：计划里有 `solid.*` / `section.*` 就切立体几何， 而 `geometry3d` 的文档同样接受平面动作）。
        */
       "**工作区不是限制**：绑定里的 `workspace` 只是这份文档现在在哪个工作区，宿主会按你的计划自动切过去。要画立体图形就直接用 `solid.*` 动作，**不要用 `planar.*` 的点去拼立体的顶点** —— 那样得到的是一组平面对象。",
       /** 平面动作收不下 `z`，会被直接拒：上面那条只说了"会得到一组平面对象"，没说后果是整份计划被拒。 */
       "**平面的坐标只能是二维**：`planar.*` 动作的坐标一律只写 `{ \"x\": 数, \"y\": 数 }`，**不接受 `z`** —— 带上 `z` 会被传输层直接拒掉（整份计划作废）。立体图形的顶点 / 棱 / 面都由 `solid.*` 一次建出，**不要再补 `planar.*` 的动作去画它的边**。",
-      /** 能造的立体要列清、能造就别冒充：用户要"正四面体 ABCD 棱长 3"，模型当时拿 `solid. */
+      /** 能造的立体要列清、能造就别冒充（2026-09-22 用户现场；2026-09-23 第 1 / 2 层补齐）。 */
       "**能造的立体就是这些**：立方体、**四棱锥（底面是矩形）**、**正四面体（`solid.create_tetrahedron`）**、**正 N 棱锥（`solid.create_regular_pyramid`）**、圆柱、圆锥、**棱柱（`solid.create_prism`：底面多边形 + 拉伸）**，以及**任意多面体（`solid.create_polyhedron`：顶点 + 面环）**。要造别的形状（正八面体、棱台、题面直接给了坐标的那种）**就用最后这一条**，自己给出顶点与面环 —— 几何合法性由内核逐条校验（共面 / 自交 / 非零体积 / 绕向一致），算错会被拒并给你**逐条诊断**，照诊断改一次即可。**不要拿别的形状冒充**（例如拿三棱柱当正四面体）。",
       /**
        * **立体必须由 `solid.*` 动作造**：有一次真实运行里，模型用约 10 个动作把 4 个顶点 / 6 条棱 / 4
@@ -287,10 +289,13 @@ export function buildPolicyText(input: SystemPromptPolicyInput): string {
        * ——删除、派生读数、截面全都失去依据（那次用户点任意一片都删不掉）。
        */
       "**立体图形必须由 `solid.*` 动作创建**：立方体 / 四棱锥 / 圆柱 / 圆锥用 `solid.create_template`、棱柱用 `solid.create_prism`、正四面体用 `solid.create_tetrahedron`、正 N 棱锥用 `solid.create_regular_pyramid`、**任意多面体用 `solid.create_polyhedron`** —— 它们一次物化出实体与它的顶点 / 棱 / 面。**不要**用散落的 `planar.*` / `dynamic.*` 点、棱、面去拼一只实体：那样文档里没有实体本身，删除与读数都会失去依据。",
-      /** 面分三种，别混：现场：模型拿 `solid. */
       /**
-       * 只在这一轮真的给了立体动作时才说这一段：与"按场景只发布相关动作"同一条口径：一道纯平面题不该被提示词推向 3D 动作 ——那段规则本身会点名
-       * `solid.
+       * 面分三种，别混（Task 3，2026-10-12）。 现场：模型拿 `solid.create_polyhedron` 去表达开放的平面图形（四边形 + 翻折片）， 连撞三次"至少四个面"
+       * —— 而正确入口 `solid.create_face` 当时就在能力表里。
+       */
+      /**
+       * 只在这一轮真的给了立体动作时才说这一段（Task 3）。 与"按场景只发布相关动作"同一条口径：一道纯平面题不该被提示词推向 3D 动作 —— 那段规则本身会点名
+       * `solid.create_face`，而它并不在本轮菜单里。
        */
       ...(input.actionIds.some((actionId) => actionId.startsWith("solid."))
         ? ["**面分三种，别混**：**开放的面**（四边形、三角形片、翻折片这类不围出体积的平面图形）用 `solid.create_face`（每张给 `vertices` 与 `vertexNames`，它**自带面、也自带边**）；**只给一个面环的 `solid.create_polyhedron` 也等同于一张平面多边形**（兼容写法，物化结果相同，环必须用上每一个顶点）；**闭合实体**（要围出体积的多面体）用 `solid.create_polyhedron`（至少四个面）；沿折痕**折**用 `solid.fold`（折后坐标由内核算，不要手写）。**立体里两点连成一条线段**用 `solid.create_segment`：**只给两个点名**（`vertexNames`）—— 两端必须是图上**已经建出来**的点（题面点名的顶点、棱上的分点、折出来的点），坐标由前面几笔决定，**不要再写一遍坐标**；点名对不上会被当场拒。**平面的**线段才叫 `planar.create_segment`（它落在 `z=0` 上；在三维工作区里，`planar.*` 会物化成 z = 0 的**可见三维图元**，所以用它们画 z = 0 上的平面图形是允许的）。**题面说「画立体图形」不等于必须闭合**：如果图形本身是平面片 + 翻折片（例如平面四边形沿 EF 折起），按开放曲面画（`solid.create_face` + `solid.fold`）就是三维显示，**不要为了“立体”把它封成闭合多面体**（内核会因共面 / 棱不成对 / 零体积拒绝）。**不要自己造动作名**。"]
@@ -386,7 +391,7 @@ function contextJson(context: ModelContext, conversation?: ConversationContext):
     scene: {
       summary: conversation?.observation.summary ?? "",
       /**
- * 我们读不懂的题面从句：只在存在时出现。
+       * 我们读不懂的题面从句：只在存在时出现。
        * 模型据此给 `normalisations`；判据在 `promptNormalization.ts` 的四道阀里。
        */
       ...(context.unreadClauses === undefined ? {} : { unreadClauses: context.unreadClauses }),

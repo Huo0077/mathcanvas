@@ -1,6 +1,6 @@
 import type { SafeRetry } from "./contracts"
 
-/** 有界恢复：计划原文：`RecoveryController. */
+/** 有界恢复（Task 2.3 Step 4/5）。 */
 
 export type RecoveryErrorClass =
   | "transport"

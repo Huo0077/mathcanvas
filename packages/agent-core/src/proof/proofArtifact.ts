@@ -8,7 +8,10 @@ import { isReviewPassed, PROOF_BACKEND_REVIEWS } from "./proofBackendReview"
  * `formally_proved`；伪造、缺字段、版本不匹配的产物一律拒绝。
  */
 
-/** 这个构建里真正接上的证明后端（今天是空）：上一版只校验产物的形状、版本与绑定 —— 而一份手工编的产物可以把这些都满足：`backend. */
+/**
+ * 这个构建里真正接上的证明后端（今天是空）。 为什么必须有这张名单（上一版漏掉的那一环） 上一版只校验产物的形状、版本与绑定 —— 而一份手工编的产物可以把这些都满足：
+ * `backend.name` 写 `lean4`、`proof` 里放一段字符串、`result.status` 写 `verified`。
+ */
 export const WIRED_PROOF_BACKENDS: readonly string[] = PROOF_BACKEND_REVIEWS
   .filter((review) => isReviewPassed(review))
   .map((review) => review.name)

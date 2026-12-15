@@ -231,9 +231,9 @@ export function kernelRelationsFromObligations(givens: readonly GeometryObligati
       })
     }
     /**
- * 面积：三个点名 + 一个面积，原样交给内核。
- * 内核用它把"角已知、另一条臂的长度自由"那个点定下来
-     *（`面积 = ½·底·臂·sin(夹角)` ⇒ 臂长唯一）。
+     * 面积：三个点名 + 一个面积，原样交给内核。
+     * 内核用它把"角已知、另一条臂的长度自由"那个点定下来
+     * （`面积 = ½·底·臂·sin(夹角)` ⇒ 臂长唯一）。
      */
     if (obligation.kind === "area" && targets.length === 3 && typeof obligation.expected === "number") {
       relations.push({ kind: "area", targets: [targets[0], targets[1], targets[2]], value: obligation.expected })
@@ -538,8 +538,8 @@ function specForPlanarFigure(recognised: RecognisedShape, relations: readonly Wi
 const FREE_TOP_SCALE_VALUES: readonly number[] = [0.5, 0.6, 0.75]
 
 /**
- * 正 / 直棱柱：两个环都由入口语法给出：与台体同一条理由：几何不是从"侧棱 ⊥ 底面"那一句读出来的 ——
- * 联考卷里的`在正三棱柱ABC-A₁B₁C₁中` 把两个环都写清楚了，`正` 这个修饰词已经在入口层被读出来（`RecognisedShape.
+ * 正 / 直棱柱：两个环都由入口语法给出（T2，2026-11-05 四题修复）。 与台体同一条理由：几何不是从"侧棱 ⊥ 底面"那一句读出来的 —— 联考卷里的
+ * `在正三棱柱ABC-A₁B₁C₁中` 把两个环都写清楚了，`正` 这个修饰词已经在入口层被读出来 （`RecognisedShape.modifier`），它就是"侧棱垂直于底面"的同义说法。
  */
 function specForRightPrism(rings: RecognisedShape, relations: readonly WitnessRelation[]): SolidShapeSpec {
   /**
@@ -821,7 +821,7 @@ type CandidateJudgement =
     lines: string[]
   }
 
-/** 候选 → 一封单动作信封：立体那几族用 `solid. */
+/** 候选 → 一封单动作信封（乙案 Task 3A 起按 `family` 分派）。 */
 /**
  * **辅助点的动作链**（T4）：把 `O = AC ∩ BD` 这类点落成**绑定点**。
  *
@@ -1118,11 +1118,7 @@ function evidenceFor(
 function normaliseObligationIR(ir: ObligationIR | undefined | null): ObligationIR {
   const rawObligations = Array.isArray(ir?.obligations) ? ir.obligations : []
   const rawUnverified = Array.isArray(ir?.unverified) ? ir.unverified : []
-  /**
- * Task 5：逐条查形状，坏条目丢掉 —— 绝不读它的字段：上面那段注释写着"坏形状退化成'没有题设 / 没有残留'，绝不抛异常跨边界"，
-   * 而原先的实现只查了容器是不是数组、没查元素：`unverified: [null]` 直接 `TypeError: Cannot read
-   * properties of null (reading 'sourceText')`，`obligations: [null]` 也活过 `[.
-   */
+  /** Task 5（2026-10-12）：逐条查形状，坏条目丢掉 —— 绝不读它的字段。 */
   const obligations = rawObligations.filter((entry): entry is (typeof rawObligations)[number] => typeof entry === "object" && entry !== null)
   const unverified = rawUnverified
     .filter((entry): entry is { sourceText: string; reason: string } => {

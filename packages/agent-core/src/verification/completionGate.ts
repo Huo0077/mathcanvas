@@ -1,3 +1,6 @@
+/**
+ * 任务完成准出闸门：综合图形核验、证书状态与必需实体覆盖率判定草稿是否允许交付确认。
+ */
 import type { VerificationReport } from "../contracts"
 
 /**

@@ -1,3 +1,6 @@
+/**
+ * 2D/3D 投影标签与图元布局可读性检测模型：评估点标签重叠、越界与遮挡风险。
+ */
 import type { EllipsePrimitive, HyperbolaPrimitive, ParabolaPrimitive } from "@draw/dsl"
 import { adaptiveSampleFunctionSegments, evaluateParameterExpression, sampleEllipse, sampleHyperbolaBranches, sampleParabola } from "@draw/geometry-kernel"
 

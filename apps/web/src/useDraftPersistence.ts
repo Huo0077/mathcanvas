@@ -262,7 +262,10 @@ export function useDraftPersistence({ document, replace, switchWorkspace, setFil
   }, [document.workspace, startupReady, workspaceRestoreTick, readLive, replace, setFileError, registerProtectedDraft])
 
   useEffect(() => {
-    /** "跳过一次"必须排在"恢复还没结束"之前消费：恢复那一侧先 `skipNextDraftSaveRef = true` 再 `replace(. */
+    /**
+     * "跳过一次"必须排在"恢复还没结束"之前消费（2026-09-29 修，缺陷现场见下）。 恢复那一侧先 `skipNextDraftSaveRef = true` 再
+     * `replace(...)`，而 `restoreSettledRef` 是在 restore 那个 promise 的 `.finally()` 里才置位的 —— 两者是赛跑。
+     */
     if (skipNextDraftSaveRef.current) { skipNextDraftSaveRef.current = false; return }
     if (!restoreSettledRef.current) return
     if (!hydratedWorkspacesRef.current.has(document.workspace)) {

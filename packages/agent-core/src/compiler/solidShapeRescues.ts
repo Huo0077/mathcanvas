@@ -1,3 +1,6 @@
+/**
+ * 标准立体形状（棱锥、棱柱、正多面体）坐标与拓扑自动救援策略。
+ */
 import { PLAN_SCHEMA_VERSION, type PlanEnvelope } from "../contracts"
 import { constructTetrahedron } from "../solver/tetrahedron"
 import { constructSquarePyramid } from "../solver/pyramid"
@@ -848,9 +851,9 @@ export function rescueWithMaterialisedPoints(context: PlanCompileContext, first:
   const entries = missingNamedPoints(first.obligations.legacy, first.plan, first.result.draftDocument, context.document)
   if (entries.length === 0) return null
   /**
- * 动手之前先查不相容：两条题设把同一个点算到不同位置时，
- * 这一轮拒绝并把两条来源都摆出来 —— 而不是"挑一个"或"造两个都叫这个名字的点"。
- * 放在 `materialisedPointActions` 之前：那一步只负责造，判据不归它。
+   * 动手之前先查不相容：两条题设把同一个点算到不同位置时，
+   * 这一轮拒绝并把两条来源都摆出来 —— 而不是"挑一个"或"造两个都叫这个名字的点"。
+   * 放在 `materialisedPointActions` 之前：那一步只负责造，判据不归它。
    */
   const conflict = conflictingMaterialisedPoints(entries, vertexNamesOf(first.plan) ?? [], first.plan.actions.length)
   if (conflict !== null) {

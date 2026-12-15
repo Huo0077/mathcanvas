@@ -69,10 +69,7 @@ export function workspaceFor(entry: BenchmarkCase): "geometry3d" | "cad" {
 
 /** 这一轮的 `PlanRequest` —— 真实模型规划器要的那一份。 */
 export function planRequestFor(prompt: string, workspace: WorkspaceId, runId: string, document: ReturnType<typeof createEmptyDocument>): PlanRequest {
-  /**
-   * 文档由调用方传进来，不在这里再建一份：原来这里自己 `createEmptyDocument`，而 `runOneCase` 另建一份给
-   * `compilePlan` ——两份的 `metadata.
-   */
+  /** 文档由调用方传进来，不在这里再建一份（2026-10-05 复核 M-1）。 */
   const handle: DocumentHandle = {
     projectId: "local",
     documentId: document.metadata.id,

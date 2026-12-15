@@ -34,7 +34,7 @@ export type DomainOperation =
   | { op: "deleteMeasurement"; id: string }
   | { op: "deleteObject"; id: string }
   /**
- * 批量删除：整批当作并集校验与级联，因此与选择顺序无关。
+   * 批量删除：整批当作并集校验与级联，因此与选择顺序无关。
    * 逐项 `deleteObject` 的循环做不到这一点 —— "点 A 与依赖它的直线 AB"一起选中时，
    * 先删点会被"仍被引用"拒绝、先删线又会把点留下，谁先谁后都不对。
    */

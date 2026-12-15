@@ -263,7 +263,7 @@ export function useThreeSceneEffect(deps: ThreeSceneEffectDeps) {
       const picked = pickRaycastHit3(scene, camera, point, { tolerance: pickTolerance() })
       const primitive = picked ? documentRef.current.primitives.find((item) => item.id === picked.primitiveId) : null
       const hit = primitive?.visible === false || primitive?.locked || (primitive?.type === "point3" && primitive.tessellation) ? null : picked
-      /** 吸附到已有点时，落点取那个点自己的坐标：射线命中的是点手柄球面上的一点，与点中心差一个手柄半径（默认相机下实测 `(0. */
+      /** 吸附到已有点时，落点取那个点自己的坐标（2026-09-29 修）。 射线命中的是点手柄球面上的一点，与点中心差一个手柄半径（默认相机下实测 `(0.04, 0.04, 0.04)`）。 */
       if (hit?.kind === "point" && primitive?.type === "point3") return { position: { ...primitive.position }, pointId: primitive.id, source: "point" }
       const surfaceHit = hit && (hit.kind === "solid" || hit.kind === "plane") ? { ...hit, kind: "face" as const } : hit
       const anchor = resolveSpatialAnchor(surfaceHit, raycasterAt(point).ray, workPlane)

@@ -75,7 +75,11 @@ export type ProofGoalDischargeRoute =
 export const PROOF_GOAL_SUPPORT: readonly ProofGoalSupport[] = [
   { kind: "parallel", description: "两条线平行", obligationKinds: ["parallel"], constraintTypes: ["parallel"], inFirstBatch: true },
   { kind: "perpendicular", description: "两条线垂直", obligationKinds: ["perpendicular"], constraintTypes: ["perpendicular"], inFirstBatch: true },
-  /** 线 ⊥ 平面：解析层（`diagramObligations. */
+  /**
+   * 线 ⊥ 平面（2026-10-10 由 `planePerpendicular` 改名而来）。 为什么必须改名：那是一个真实的错配
+   * 解析层（`diagramObligations.ts`）里 `planePerpendicular` 这个 kind 是面 ⊥ 面 （`diagramVerification.ts`
+   * 比的是两个法向量），而这条目标说的是线 ⊥ 面。
+   */
   { kind: "linePlanePerpendicular", description: "线垂直于平面", obligationKinds: ["perpendicular"], constraintTypes: [], inFirstBatch: true },
   { kind: "equalLength", description: "两条线段等长（含等边三角形）", obligationKinds: ["equalLength", "equilateral"], constraintTypes: [], inFirstBatch: true },
   { kind: "midpoint", description: "某点是某线段的中点", obligationKinds: ["midpoint"], constraintTypes: [], inFirstBatch: true },

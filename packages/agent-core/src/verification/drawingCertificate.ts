@@ -1,3 +1,6 @@
+/**
+ * 数学作图证书签发器（certifyDrawingAgainstContract）：独立重跑题设核验、多小问作用域推断与硬门禁决策，绝不采信模型自报结果。
+ */
 import type { GeometryDocument, PrimitiveSpec } from "@draw/dsl"
 import { conicResidualAt, evaluateFunctionWithDomain, evaluateSymbolicDerivative, NUMERIC_POLICY_VERSION } from "@draw/geometry-kernel"
 export { NUMERIC_POLICY_VERSION }

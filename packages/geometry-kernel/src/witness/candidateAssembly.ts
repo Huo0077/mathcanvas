@@ -1,3 +1,6 @@
+/**
+ * 三维见证候选体组装器：将推导出的底面与顶点组合成带闭合面环与合法绕向的多面体见证。
+ */
 import {
   crossVector3,
   distanceVector3,

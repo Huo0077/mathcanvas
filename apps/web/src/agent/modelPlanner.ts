@@ -401,15 +401,15 @@ export function coerceEnvelopeArgument(input: unknown, onDiagnostic?: (line: str
       return unwrapEnvelopeWrapper(parsed, onDiagnostic)
     }
     /**
- * 解出来不是对象：仍然不静默接受，但要说清"解出来是什么" ——
+     * 解出来不是对象：仍然不静默接受，但要说清"解出来是什么" ——
      * 否则读数与"根本没能解"长得一模一样，现场只能看到那句含糊的 `got a string`。
      */
     onDiagnostic?.(`[model] plan_set_plan 的参数是一段字符串，按 JSON 解出来**不是对象**（${Array.isArray(parsed) ? "数组" : typeof parsed}）；按原样交回，由信封校验如实报错。`)
     return input
   } catch (error) {
     /**
-     * 解析失败时把失败原因说出来：现场读数是 `got a string — the envelope must be a JSON object,
-     * not text that contains one`，而这段强制转换明明在 —— 唯一解释就是那段字符串没能被 `JSON.
+     * 解析失败时把失败原因说出来（2026-10-15 用户现场，翻折那道题）。 现场读数是 `got a string — the envelope must be a JSON object,
+     * not text that contains one`， 而这段强制转换明明在 —— 唯一解释就是那段字符串没能被 `JSON.parse` 解析（写坏/被截断）。
      */
     onDiagnostic?.(`[model] plan_set_plan 的参数是一段字符串，但**按 JSON 解析失败**（${error instanceof Error ? error.message : String(error)}）；按原样交回，由信封校验如实报错。`)
     // 解不出来不是这条要处理的情形：原样交回去，由信封校验如实报错。
@@ -618,7 +618,7 @@ function inferDsActionWorkspace(
   return fallbackWorkspace
 }
 
-/** 组装这一轮要说的话：提示词本体搬去了 `systemPrompt. */
+/** 组装这一轮要说的话（Agent DSL 切片 Task 5）。 提示词本体搬去了 `systemPrompt.ts`（有版本号、策略与场景分开注入）。 */
 function buildMessages(
   request: PlanRequest,
   channel: ModelChannel,
@@ -1096,7 +1096,10 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
           })
           return { failure: createPlanFailure({ category: ending === "length" ? "response_incomplete" : "provider_refusal", channel, stopReason }), ...ids }
         }
-        /** 一次响应里的多个调用：整批先判，再原子执行：最初这里是 `if (calls. */
+        /**
+         * 一次响应里的多个调用：整批先判，再原子执行。 这一片修过两次，两次的毛病正相反 最初这里是 `if (calls.length > 1) throw ...`：
+         * 模型合法地要求两条观察时整轮作废， 异常向上传播后协调器从头重建提示词，它只能盲改 —— 而两条观察一条都没执行。
+         */
         const readToolIds = calls.map((call) => readToolIdFromNative(call.toolId))
         const allReadTools = channel === "native_tools" && calls.length > 0 && readToolIds.every((id) => id !== null)
         if (allReadTools) {
@@ -1782,7 +1785,7 @@ export function createModelPlanner(dependencies: ModelPlannerDependencies = {}):
   }
 }
 
-/** 传输类失败最多尝试几次（含第一次）：与 `recovery. */
+/** 传输类失败最多尝试几次（含第一次）。 与 `recovery.ts` 的缺省上限一致，写在这里是为了让"这一层最多花掉几次"在调用处看得见 —— 用户为每一次往返付钱与等待时间。 */
 export const MAX_TRANSPORT_ATTEMPTS = 3
 const MAX_OBSERVATION_CALLS = 4
 

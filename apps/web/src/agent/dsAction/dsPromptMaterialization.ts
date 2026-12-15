@@ -1,3 +1,6 @@
+/**
+ * 题面几何实体自动补全与宿主边/面匹配辅助：在候选图收尾阶段补齐题干提及但漏画的线段、面片与点名切分。
+ */
 import { type GeometryDocument, type Vector3 } from "@draw/dsl"
 import { solveConstraint3d } from "@draw/agent-core"
 import { distanceVector3, faceHost3 } from "@draw/geometry-kernel"

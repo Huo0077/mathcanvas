@@ -1,3 +1,6 @@
+/**
+ * DS 动作输入解析与代数方程提取纯函数：安全解析数值、点列表、圆/圆锥曲线/直线方程以及根式表达式。
+ */
 export function asString(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v.trim() : null
 }

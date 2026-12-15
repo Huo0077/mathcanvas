@@ -79,7 +79,8 @@ export interface ThreeSceneContentDeps {
  * 两者共用同一张记录表（`contentRecords`），所以拖完之后的整场同步不会把它当成"没见过的对象"再建一次。
  */
 /**
- * 一条实体的隐藏棱（虚线）画了几段：判据只读已经建出来的那个 group：`createSolidGroup` 在开关打开时挂一个`userData.
+ * 一条实体的隐藏棱（虚线）画了几段（Task 16 边界，2026-10-14）。 判据只读已经建出来的那个 group：`createSolidGroup` 在开关打开时挂一个
+ * `userData.visualRole === "hidden-edges"` 的 `LineSegments`（成对顶点），段数就是 顶点数的一半。
  */
 function hiddenEdgeSegmentsOf(group: THREE.Object3D | null): number {
   const child = group?.children.find((entry) => entry.userData.visualRole === "hidden-edges")
@@ -243,8 +244,7 @@ export function createThreeSceneContent({ documentRef, selectedIdsRef, displayFl
       hiddenEdgeSegments += hiddenEdgeSegmentsOf(group)
     })
     /**
- * 虚实线要能被画布证据读到：3D 的虚线画在 WebGL 里、
- * DOM 量不到，所以把它画了几段、现在显不显示写到场景容器的 data 上 ——
+     * 虚实线要能被画布证据读到（Task 16 的边界，2026-10-14）：3D 的虚线画在 WebGL 里、 DOM 量不到，所以把它画了几段、现在显不显示写到场景容器的 data 上 ——
      * 与 `dataset.sceneSyncs` 同一个位置、同一条纪律（DOM 上的数由真的建了它的那一层写）。
      */
     if (sceneShell) {

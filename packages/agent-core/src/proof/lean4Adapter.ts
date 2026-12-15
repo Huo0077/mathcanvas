@@ -143,20 +143,7 @@ export function lean4TheoremName(spec: Lean4GeneratedStatement): string {
 const DEPENDS_ON_AXIOMS = /^'([^']+)' depends on axioms: \[(.*)\]$/
 const NO_AXIOMS = /^'([^']+)' does not depend on any axioms$/
 
-/**
- * **把 `#print axioms <本定理>` 的输出解析成结构化判定**（fail-closed）。
- *
- * 三条判据，缺一条都不够：
- *
- * 1. **必须看到那条定理的报告**（`queryName` 逐字匹配）。没看到 = 没有证据 ⇒ 拒。
- *    （这条挡的是"Lean 因为别的错没跑到 `#print`,`grep sorry 没找到" ⇒ 看起来没事"。）
- * 2. **报告里的公理必须全部在白名单里**。`sorryAx` 与任何表外名字（含**用户自定义的 `axiom`**）⇒ 拒。
- * 3. **报告必须能被解析**。多一行、少一个括号、名字不一样 ⇒ 拒。
- *
- * **绝不**用"grep 里没有 `sorry` 这个词"当判据：那是文本级否定，`sorry` 换个写法、或者用
- * `axiom` 绕过去，它就失效了 —— 而 `#print axioms` 问的是**内核真正依赖了什么**，
- * 那是 `sorry` / `axiom` 都躲不掉的一条路。
- */
+/** 把 `#print axioms <本定理>` 的输出解析成结构化判定（fail-closed）。 */
 export function checkAxiomsReport(stdout: string, queryName: string): Lean4AxiomReport {
   const lines = stdout.split(/\r?\n/)
   const own = lines

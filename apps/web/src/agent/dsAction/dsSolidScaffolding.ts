@@ -1,3 +1,6 @@
+/**
+ * 三维实体脚手架收敛工具：将分散的独立顶点与面片动作归并提升为规范的闭合多面体（polyhedron3）动作序列。
+ */
 import { createEmptyDocument, type GeometryDocument, type Vector3 } from "@draw/dsl"
 import { PLAN_SCHEMA_VERSION, compilePlan } from "@draw/agent-core"
 import { distanceVector3, faceHost3, planeFromPoints } from "@draw/geometry-kernel"

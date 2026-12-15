@@ -1,3 +1,6 @@
+/**
+ * 六层计划编译器共享上下文、诊断条目、修复请求与编译结果类型契约。
+ */
 import { type GeometryDocument, type Workspace } from "@draw/dsl"
 import { type DomainOperation, type DraftAction, type IdAllocator } from "@draw/scene-graph"
 import { type FoldSystemOptions } from "@draw/geometry-kernel"
@@ -23,8 +26,8 @@ import { type NormalisationReport } from "../promptNormalization"
 export const VERIFIABLE_FIGURE_ACTION_IDS: ReadonlySet<string> = new Set([
   "solid.create_polyhedron",
   /**
- * 平面面片：`solid.create_face` 同样产出带点名的自由坐标
- *（顶点 + 一只 `face3`），而"平面四边形 + 翻折片"这类开放曲面只能用它表达 ——
+   * 平面面片：`solid.create_face` 同样产出带点名的自由坐标
+   * （顶点 + 一只 `face3`），而"平面四边形 + 翻折片"这类开放曲面只能用它表达 ——
    * 不含它等于"用面片画的图一律不核验"，与上面那条平面图形的洞是同一类。
    */
   "solid.create_face",
@@ -149,8 +152,8 @@ export interface PlanCompileResult {
   /** 题设逐条核验：欠定不是失败，无法可靠解析才是未核验。 */
   diagramVerification?: DiagramVerificationReport
   /**
- * 模型给的题面改写：界面要把「原件 → 我这样读」摆给用户看。
- * 没有改写时不存在这个键（不是 `undefined`）—— 与 `materialisedActions` 同一条纪律。
+   * 模型给的题面改写：界面要把「原件 → 我这样读」摆给用户看。
+   * 没有改写时不存在这个键（不是 `undefined`）—— 与 `materialisedActions` 同一条纪律。
    */
   promptNormalisation?: NormalisationReport
   /**
@@ -178,10 +181,7 @@ export interface ReferenceField {
   nested?: { outer: string; inner: string; when: { field: string; equals: string } }
 }
 
-/**
- * 引用字段只有一份真源：传输层的动作登记表：这里以前手抄了一张 `REFERENCE_FIELDS`，
- * 于是"注册表说它是引用、解析器却不知道"完全可能（`dynamic.
- */
+/** 引用字段只有一份真源：传输层的动作登记表（Fix round 1 / M4、I12、I16）。 */
 export function referenceFieldsFor(actionId: string): ReferenceField[] {
   const description = auditDescriptionFor(actionId)
   if (description === null) return []

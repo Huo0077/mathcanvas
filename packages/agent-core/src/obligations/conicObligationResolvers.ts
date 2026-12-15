@@ -1,3 +1,6 @@
+/**
+ * 符号圆锥曲线与焦点/离心率义务归约器：将题干中的含参曲线与点在曲线上的隐式条件合并为可核验义务。
+ */
 import {
   canonicalPointName,
   parseRelationConstraint,

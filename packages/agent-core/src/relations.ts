@@ -2,7 +2,11 @@ import type { Vector3 } from "@draw/geometry-kernel"
 
 import type { PlanRelation, PlanRelationKind, PlanRelationTarget } from "./contracts"
 
-/** 关系判据的唯一真源：`packages/geometry-kernel/src/constraints3d. */
+/**
+ * 关系判据的唯一真源（设计 2026-10-03 §5.3）。 为什么是坐标版，而不是直接用内核的 `constraintResidual3`
+ * `packages/geometry-kernel/src/constraints3d.ts` 的 `constraintResidual3` 吃的是
+ * `ConstraintSpec.targets: string[]`（图元 id）+ 一份文档上下文。
+ */
 
 /** 退化保护：与 `packages/geometry-kernel/src/constraints3d.ts` 的 `EPSILON` 同值。 */
 const EPSILON = 1e-10

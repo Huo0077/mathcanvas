@@ -1,3 +1,6 @@
+/**
+ * 高考立体几何与平面/解析几何 10 题真机校验跑道：通过桌面端安全借用已保存模型运行端到端构图，并同时核对数学答案、内建证书与独立数值几何 Oracle。
+ */
 import {
   createBudget,
   type DiagramVerificationReport,

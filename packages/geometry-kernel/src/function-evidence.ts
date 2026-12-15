@@ -452,8 +452,8 @@ function criticalPoints(residual: (x: number) => number, domain: [number, number
 }
 
 /**
- * 牛顿抛光：二分把根定到约 1e-8 就停了，而回代判据是 1e-9 —— 直接拿二分结果回代，残差会被 `|r′|·δt` 顶到 1e-8 量级，
- * 于是每一条真切线都被自己的判据丢掉（2026-10-12 实测：`(0, 0.
+ * 牛顿抛光：二分把根定到约 1e-8 就停了，而回代判据是 1e-9 —— 直接拿二分结果 回代，残差会被 `|r′|·δt` 顶到 1e-8 量级，于是每一条真切线都被自己的判据丢掉
+ * （2026-10-12 实测：`(0, 0.5)` 向 `eˣ` 的两条切线只活下来一条）。
  */
 function polish(g: (x: number) => number, start: number, iterations = 24): number {
   let best = start
@@ -827,11 +827,7 @@ export function verifyTangentLine(source: string, domain: [number, number], line
   if (evaluate === null) return { tangent: false, parameter: null, residual: Number.NaN, reason: `表达式 ${source} 解析不了，判不了相切。` }
   const gap = (x: number) => evaluate(x) - (line.slope * x + line.intercept)
   const derivativeGap = (x: number) => numericalDerivative(evaluate, x) - line.slope
-  /**
- * 相切的候选点是导数差的零点（`f′(x) = m`），所以这里要的是 `derivativeGap` 的零点。
- * 写成"`derivativeGap` 的临界点"就变成 `f″(x) = 0` —— 那会把割线交点当成切点
- * 。
-   */
+  /** 相切的候选点是导数差的零点（`f′(x) = m`），所以这里要的是 `derivativeGap` 的零点。 */
   const derivZeros = zerosOf(derivativeGap, domain, normalizedSteps(options.steps), normalizedTolerance(options.tolerance))
   const valueZeros = zerosOf(gap, domain, normalizedSteps(options.steps), normalizedTolerance(options.tolerance))
   const tol = normalizedTolerance(options.tolerance)

@@ -1,3 +1,6 @@
+/**
+ * DS 动作级构图工具协议与 JSON Schema 定义：声明闭集工具清单、参数约束、工作区映射与工具调用解析入口。
+ */
 import { createEmptyDocument, type Coordinate, type GeometryDocument } from "@draw/dsl"
 import {
   DS_ACTION_CLOSED_SET,

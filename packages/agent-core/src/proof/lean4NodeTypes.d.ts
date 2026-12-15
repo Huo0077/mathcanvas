@@ -1,7 +1,7 @@
 /**
  * **Lean 4 runner 用到的那几个 node 内建 API 的最小类型声明。**
  *
- * ## 为什么不装 `@types/node`
+ * 为什么不装 `@types/node`
  *
  * 与 `scripts/nodeTypes.d.ts` / `e2e/nodeTypes.d.ts` 同一条理由（那两份文件里有完整论证）：
  * `@types/node` 一旦进了 `node_modules/@types`，本仓库所有没写 `types` 的 tsconfig
@@ -9,14 +9,14 @@
  * 于是 `setTimeout` 的返回类型从 `number` 变成 `NodeJS.Timeout`，牵动一批现在好端端的代码。
  * 为了给一个显式调用的适配器补类型而动摇应用侧，代价不成比例。
  *
- * ## 为什么声明在**包里**（这是这份文件存在的**唯一**理由）
+ * 为什么声明在**包里**（这是这份文件存在的**唯一**理由）
  *
  * `scripts/nodeTypes.d.ts` 只在 `scripts/tsconfig.json` 的 include 范围内生效。
  * 适配器的 Node 那一层（`lean4Runner.ts`）住在包里 —— 它是**产品的**一部分
  * （会随包一起被引用），不是一次性脚本。`packages/agent-core/tsconfig.json` 的
  * `include: ["src"]` 会连这个 `.d.ts` 一起收进来，所以声明在这里才对得上。
  *
- * ## ⚠️ 一个必须写明的坑（我实测撞到过）：**两份声明可能互相遮蔽**
+ * ⚠️ 一个必须写明的坑（我实测撞到过）：**两份声明可能互相遮蔽**
  *
  * TypeScript 里 `declare module "node:child_process"` 是**增强**，不是重载 —— 但
  * `packages/agent-core/src/proof/lean4NodeTypes.d.ts` 与 `scripts/nodeTypes.d.ts` 会同时进入

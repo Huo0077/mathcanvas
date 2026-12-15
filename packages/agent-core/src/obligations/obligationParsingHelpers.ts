@@ -1,3 +1,6 @@
+/**
+ * 题设解析共享正则词法与数值辅助：统一处理点名、线段名、根式数值、坐标匹配及通用泛化作图指令判定。
+ */
 import {
   canonicalPointName,
   compileExpression,

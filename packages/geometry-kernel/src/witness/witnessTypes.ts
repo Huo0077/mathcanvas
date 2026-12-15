@@ -1,3 +1,6 @@
+/**
+ * 几何见证构造器共享类型契约：定义底面多边形、顶点求解约束与构造候选结果结构。
+ */
 import { type Vector3 } from "../geometry3d"
 import { type ResolvedDerivedPoint } from "./derivedBasePoints"
 import { type DerivedBasePoint } from "./solidShapeSpec"

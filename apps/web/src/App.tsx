@@ -945,11 +945,7 @@ export function App() {
   const draftViewSpec = defaultDraftView(currentSheet, drawingViews)
   const activeLayerName = cadActiveLayer?.name ?? "几何"
   const activeSheetScale = currentSheet?.scale ?? 1
-  /**
- * 来源标签与检查器的"投影来源"解析必须在两份文档里找。
-   * 过去两者都只查布局文档，于是切到"投影立体几何"之后，看得见的空间对象会被标成"来源已删除"。
- * 同 id 同时存在于两份文档时，以当前显示的那一份（`projectionSourceDocument`）为准。
-   */
+  /** 来源标签与检查器的"投影来源"解析必须在两份文档里找（Task 0.6 Step 3 后半）。 过去两者都只查布局文档，于是切到"投影立体几何"之后，看得见的空间对象会被标成"来源已删除"。 */
   /** 引用稳定：它是 `cadInspectorSources` 的依赖，每次渲染新建对象会让那个 memo 白做。 */
   const sourceDocuments = useMemo(
     () => ({ layoutDocument: document, spatialDocument: workspaceDocuments.geometry3d ?? null }),

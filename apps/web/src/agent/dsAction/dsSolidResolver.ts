@@ -1,3 +1,6 @@
+/**
+ * 三维实体构图参数求解器：将 construct_solid 请求按棱柱、棱锥、正多面体、圆柱/圆锥/圆台等类型解析为标准场景动作。
+ */
 import { type Vector3 } from "@draw/dsl"
 import { canonicalPointName, isPointName, planeFromPoints } from "@draw/geometry-kernel"
 import { asString, asPositiveNumber, asStringList } from "./dsEquationParsers"

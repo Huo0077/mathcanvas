@@ -1,4 +1,4 @@
-/** benchmark 的题集与报告契约：`scripts/` 不是工作区（根 `package. */
+/** benchmark 的题集与报告契约（实施计划 N4；子任务 N4a 把它从 `scripts/` 搬进包里）。 */
 
 export { BENCHMARK_CASES_JSONL } from "./cases"
 export {

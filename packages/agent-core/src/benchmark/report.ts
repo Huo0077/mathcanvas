@@ -287,10 +287,7 @@ export function buildBenchmarkReport(runs: readonly unknown[], where = "运行�
     const mode = record.mode as BenchmarkMode
     // ②' 层也必须标识：每一层有自己的结局词表，跨层用词会被拒（拿见证词描述抽取层是范畴错误）。
     if (!BENCHMARK_LAYERS.includes(record.layer as BenchmarkLayer)) {
-      /**
-       * 这句刻意不点名"哪两层"：加层之前它写的是"见证层的结局词描述不了抽取层"，于是加进第三层之后，那句话读起来像"只有这两层"。层名清单已经由
-       * `${BENCHMARK_LAYERS.
-       */
+      /** 这句刻意不点名"哪两层"（2026-10-05 N4b 改）：加层之前它写的是 "见证层的结局词描述不了抽取层"，于是加进第三层之后，那句话读起来像"只有这两层"。 */
       problems.push(`${label} 的 layer「${String(record.layer)}」未标识：只能是 ${BENCHMARK_LAYERS.join(" / ")} —— 每一层有自己的结局词表，跨层用词会被拒`)
       continue
     }
@@ -370,10 +367,7 @@ export function buildBenchmarkReport(runs: readonly unknown[], where = "运行�
 
   if (problems.length > 0) throw new BenchmarkReportError(problems)
 
-  /**
- * 每题最多 `MAX_ROUNDS_PER_CASE` 轮。放在形状校验之后：
-   * 形状问题先报，读者才不会被"轮数超限"引开。
-   */
+  /** 每题最多 `MAX_ROUNDS_PER_CASE` 轮（计划 N4 第 4 条）。放在形状校验之后： 形状问题先报，读者才不会被"轮数超限"引开。 */
   const roundsByKey = new Map<string, number>()
   for (const run of accepted) {
     const key = `${run.mode}\u0000${run.caseId}`

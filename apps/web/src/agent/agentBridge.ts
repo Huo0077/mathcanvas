@@ -1,3 +1,6 @@
+/**
+ * Agent 运行时与会话状态懒加载桥接层：向主入口提供轻量订阅快照与按需加载的 runner/store 入口，避免首屏静态拉入 AI 管线与会话持久化。
+ */
 import type { CommitOutcome } from "@draw/agent-core"
 import type { GeometryDocument } from "@draw/dsl"
 

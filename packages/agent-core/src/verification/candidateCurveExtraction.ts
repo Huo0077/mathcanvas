@@ -1,3 +1,6 @@
+/**
+ * 候选图二维圆、圆锥曲线、函数曲线与切线图元提取及义务目标选择器。
+ */
 import { type GeometryDocument } from "@draw/dsl"
 import { compileExpression, evaluateExpression, evaluateSymbolicDerivative } from "@draw/geometry-kernel"
 import { type PlanEnvelope } from "../contracts"

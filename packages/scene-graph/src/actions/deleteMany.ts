@@ -1,3 +1,6 @@
+/**
+ * 批量删除场景图元动作编译叶子模块（支持依赖级联安全清理）。
+ */
 import type { GeometryDocument } from "@draw/dsl"
 import type { CompileResult, DraftAction } from "./types"
 

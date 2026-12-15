@@ -1,7 +1,7 @@
 import { auditEntryFor, type ActionAuditDescription } from "./schemas"
 import type { PlanDefaultPolicy, WorkspaceId } from "./contracts"
 
-/** 默认策略的读取口：策略本身只有一份：传输层的动作登记表（`schemas. */
+/** 默认策略的读取口（Agent DSL 切片 Task 2；规格 §6.3）。 策略本身只有一份：传输层的动作登记表（`schemas.ts` 的 `ACTIONS`）。 */
 
 export interface AuditContext {
   documentId: string

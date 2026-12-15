@@ -1,3 +1,6 @@
+/**
+ * 见证搜索救援调度器：在首次编译触发几何核验失败时尝试调用几何内核见证求解器修复坐标并复核。
+ */
 import { type PlanEnvelope } from "../contracts"
 import { parseObligationWithLegacy } from "../obligationIR"
 import { materialiseFoldHinges } from "../solver/foldHinges"
@@ -82,8 +85,8 @@ export function rescuedByWitnessSearch(context: PlanCompileContext, first: Compi
   }
 
   /**
- * 两块拼图在这里接上：见证搜索给的是四边形的坐标，折片的坐标与折角
- * 还是模型手写的那一份。先把坐标接进折片，再让现有的折角反求按题面距离解一次。
+   * 两块拼图在这里接上：见证搜索给的是四边形的坐标，折片的坐标与折角
+   * 还是模型手写的那一份。先把坐标接进折片，再让现有的折角反求按题面距离解一次。
    * 没有这一步，"正确的四边形 + 正确的折角"永远不会同时成立，救援每次都在第二遍核验失败。
    */
   const prepared = moveFoldedPointReferencesAfterFold(cutFoldedCorner(adoptWitnessCoordinatesInFold(candidatePlan, found.candidate, context)))

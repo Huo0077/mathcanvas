@@ -3,7 +3,10 @@ import type { DomainOperation, DraftAction } from "@draw/scene-graph"
 
 import { createWorkerRequest, parseWorkerResponse, type GeometryWorkerResponse, type WorkerFailure, type WorkerSuccess } from "./workerContracts"
 
-/** 几何 worker 的宿主侧客户端：`workerContracts. */
+/**
+ * 几何 worker 的宿主侧客户端（评审方案 3 缺的那一块）。 `workerContracts.ts`（消息边界）与 `workerRuntime.ts`（纯处理逻辑）早就完整且有测试，
+ * 唯独没有任何生产代码创建过 Worker —— 所以整条通道此前是"能测但不能跑"。
+ */
 
 /** 客户端只需要 Worker 的这几项能力 —— 收窄接口让测试不必伪造整个 `Worker`。 */
 export interface WorkerLike {

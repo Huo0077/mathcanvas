@@ -165,10 +165,7 @@ export function deletionTargets(document: GeometryDocument, id: string): Set<str
      * **可编辑**的（`prismMatchesVertices` 正是为"顶点被改过、描述要改写"准备的），
      * 所以它们不该被排除在自由拖动之外。删除是另一回事：整族一起走。
      */
-    /**
-     * 不再按 `construction.kind` 筛：原先这里只认 `template` 与 `prism` 两种，于是 Agent
-     * 建的正四面体掉进了缝里 ——它是第三种构造 `fromPoints`（`solid.
-     */
+    /** 不再按 `construction.kind` 筛（2026-09-23，用户现场："agent 创建的元素无法删除"）。 */
     if (primitive.id === id || primitive.vertexIds.includes(id) || primitive.edgeIds.includes(id) || primitive.faceIds.includes(id)) return true
     // `template` / `fromPoints` / `fromFaces` 才有 `sourceIds`；`prism` **没有**这一支
     //（它的来源是自带的底面多边形与拉伸向量），所以必须先收窄再读。

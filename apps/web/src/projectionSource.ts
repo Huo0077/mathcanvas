@@ -41,8 +41,8 @@ export interface ProjectionSourceDocuments {
 }
 
 /**
- * 来源解析：把来源 id 解析成"它在不在、叫什么"：这层存在的理由同样是一个真实缺陷：`sourceLabels`
- * 与检查器的"投影来源"列表过去只查布局文档（`document.
+ * 来源解析（Task 0.6 Step 3 后半）：把来源 id 解析成"它在不在、叫什么"。 这层存在的理由同样是一个真实缺陷：`sourceLabels` 与检查器的"投影来源"列表过去
+ * 只查布局文档（`document.primitives`），于是切到"投影立体几何"之后， 明明看得见的空间对象会被标成"来源已删除"。
  */
 export function resolveProjectionSourceEntity(id: string, preferred: GeometryDocument, documents: ProjectionSourceDocuments): { label: string; missing: boolean } {
   const candidates = [preferred, documents.layoutDocument, documents.spatialDocument].filter((candidate): candidate is GeometryDocument => Boolean(candidate))

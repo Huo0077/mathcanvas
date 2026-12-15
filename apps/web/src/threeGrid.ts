@@ -83,8 +83,8 @@ export function buildGridGeometry(radius: number, options: GridGeometryOptions =
 }
 
 /**
- * 栅格两层的颜色与"每格占多少像素才看得清"的淡出曲线：两端同源：平面几何的画布格线走 CSS 令牌
- * `--color-graph-grid-minor` / `--color-graph-grid-major`（见 `styles/tokens.
+ * 栅格两层的颜色与"每格占多少像素才看得清"的淡出曲线。 两端同源：平面几何的画布格线走 CSS 令牌 `--color-graph-grid-minor` /
+ * `--color-graph-grid-major` （见 `styles/tokens.css`），three.js 这边读不到 CSS 变量，只能各写一份同样的值。
  */
 export const GRID_MINOR_COLOR = "#e2e9f1"
 export const GRID_MAJOR_COLOR = "#c2cfdf"

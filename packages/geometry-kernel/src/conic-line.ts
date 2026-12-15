@@ -1,6 +1,10 @@
 import type { CirclePrimitive, Coordinate, EllipsePrimitive, HyperbolaPrimitive, ParabolaPrimitive } from "@draw/dsl"
 
-/** 代数直线 ∩ 圆锥曲线：仓里已有的 `intersectSampledPrimitives`（`curve-intersections. */
+/**
+ * 代数直线 ∩ 圆锥曲线（Task 14）。 为什么要有这一层 仓里已有的
+ * `intersectSampledPrimitives`（`curve-intersections.ts`）把曲线离散成折线、再求线段交点， 它的返回只有 `none / point /
+ * points / degenerate` —— 永远给不出"相切"：相切与"两个极近的交点" 在采样下区分不开，交点数还取决于弦端点有没有跨过曲线，与重数无关。
+ */
 
 export type PlanarConic = CirclePrimitive | EllipsePrimitive | HyperbolaPrimitive | ParabolaPrimitive
 
@@ -73,8 +77,8 @@ function buildLocalForm(conic: PlanarConic): LocalForm | null {
   if (conic.type === "hyperbola") {
     if (!(conic.radiusX > 0) || !(conic.radiusY > 0)) return null
     /**
- * `axis` 是实轴（与 `sampleHyperbola` / `hyperbolaConicCoefficients` 同一口径，
- * 2026-10-12 统一）：`axis: "x"` ⇒ `x²/rx² − y²/ry² = 1`。
+     * `axis` 是实轴（与 `sampleHyperbola` / `hyperbolaConicCoefficients` 同一口径，
+     * 2026-10-12 统一）：`axis: "x"` ⇒ `x²/rx² − y²/ry² = 1`。
      */
     const alongX = conic.axis === "x"
     return {

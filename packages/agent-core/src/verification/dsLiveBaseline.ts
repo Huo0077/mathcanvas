@@ -1,3 +1,6 @@
+/**
+ * DS 动作构图基线指标记录与对比工具，用于回归评测统计。
+ */
 export type DsFailureBoundary =
   | "passed"
   | "false_positive_confirmable"

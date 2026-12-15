@@ -1,3 +1,6 @@
+/**
+ * 三维实体显式尺寸与几何体类型（棱柱、棱锥、球、圆柱/圆锥）义务提取器。
+ */
 import { readExplicitSolidConditions } from "../explicitSolidConditions"
 import { type DiagramObligation, type DiagramObligationSet } from "./obligationTypes"
 import { radicalValue } from "./obligationParsingHelpers"
@@ -19,9 +22,8 @@ const SOLID_METRIC_READERS: readonly { metric: NonNullable<DiagramObligation["so
   { metric: "radius", pattern: new RegExp(String.raw`底面(?:圆)?的?直径\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g"), scale: 0.5 },
   { metric: "slantHeight", pattern: new RegExp(String.raw`母线(?:长)?\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g") },
   /**
- * `底面积` 与 `底面面积` 都收：联考 `joint-07` 的原文是
- * "正六棱锥的底面面积为 6√3"，只写 `底面积` 会整句读不出 —— 而这不是罕见写法，
-   * 卷面上两种都在用。
+   * `底面积` 与 `底面面积` 都收（2026-10-20 实测）：联考 `joint-07` 的原文是 "正六棱锥的底面面积为 6√3"，只写 `底面积` 会整句读不出 ——
+   * 而这不是罕见写法， 卷面上两种都在用。
    */
   { metric: "baseArea", pattern: new RegExp(String.raw`底(?:面)?面积\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g") },
   { metric: "lateralArea", pattern: new RegExp(String.raw`侧(?:面)?面积\s*(?:为|是|=)?\s*${SOLID_SIZE_LITERAL}`, "g") },
@@ -103,9 +105,8 @@ export function resolveSolidDimensions(
       if (!SOLID_METRICS[anchor.shape].has(metric)) continue
       const between = givenText.slice(anchor.start + 2, start)
       /**
- * 正三 / 正四棱锥的「底面边长 + 侧棱长」归解析救援：那一组数已经把坐标构造出来了
-       * （`rescueWithRegularTriangularPyramid` / `rescueWithRegularSquarePyramid`），同一句再发
- * 一条标量义务只会把救援挡掉。有底面边长时不重复读。
+       * 正三 / 正四棱锥的「底面边长 + 侧棱长」归解析救援：那一组数已经把坐标构造出来了 （`rescueWithRegularTriangularPyramid` /
+       * `rescueWithRegularSquarePyramid`），同一句再发 一条标量义务只会把救援挡掉（救援要求复核 `passed`）。
        */
       if (anchor.shape === "pyramid" && (anchor.sides === 3 || anchor.sides === 4) && /底面边长/.test(givenText.slice(anchor.start, anchor.start + 120))) continue
       if (NOT_THIS_SOLID_TERM.test(between)) continue

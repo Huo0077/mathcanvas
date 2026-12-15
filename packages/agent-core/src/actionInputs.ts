@@ -878,10 +878,7 @@ export function parseActionInputs(actionId: ActionId, value: unknown, path: stri
       out.vertexNames = names
       const hingeRaw = value.hinge
       if (Array.isArray(hingeRaw) && hingeRaw.length === 2) {
-        /**
- * 数组写法 `["E","F"]` 也收：模型把折痕端点写成数组，
-         * 与 `{from,to}` 语义相同（两个点名、顺序无关）。
-         */
+        /** 数组写法 `["E","F"]` 也收（2026-10-19 用户现场）：模型把折痕端点写成数组， 与 `{from,to}` 语义相同（两个点名、顺序无关）。 */
         const from = boundedString(hingeRaw[0], `${path}.hinge[0]`, errors)
         const to = boundedString(hingeRaw[1], `${path}.hinge[1]`, errors)
         if (from === null || to === null) return null

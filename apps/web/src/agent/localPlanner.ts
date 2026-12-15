@@ -293,9 +293,10 @@ function baseCoordinatesOnly(segment: string, base: string): boolean {
   return trimmed.replace(new RegExp(APEX_COORDINATE_SOURCE, "gi"), "").replace(/[，,\s]/g, "").length === 0
 }
 
-/** The offline route is explicitly opt-in and accepts only a bounded sentence
- * with a named triangular base, perpendicular foot and named free apex.
- * The base vertices may carry explicit coordinates; the apex stays free. */
+/**
+ * The offline route is explicitly opt-in and accepts only a bounded sentence with a named
+ * triangular base, perpendicular foot and named free apex.
+ */
 function freeApexIntentFor(prompt: string): LocalIntent | null {
   const match = /^在三棱锥\s*([A-Z])\s*[-−]\s*([A-Z]{3})\s*中\s*[，,]\s*([\s\S]*?)\s*([A-Z]{2})\s*(?:⊥|垂直于?)\s*平面\s*([A-Z]{3})\s*[，,]\s*(?:自由|任取|任意)点\s*([A-Z])\s*[，,]\s*画示意图\s*$/i.exec(prompt.trim())
   if (!match) return null
@@ -428,10 +429,7 @@ const POLYGON_FOLD = (input: LocalIntentInput): PlanEnvelope => {
 }
 
 export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact: ROUND_FRUSTUM_PROMPT, skillIds: ["spatial-modeling"], build: () => ROUND_FRUSTUM() },  { all: ["四棱锥", "PA", "BC", "AD"], exact: PYRAMID_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidPlan() },
-  /**
- * 同一张图 + 一句可形式化的目标：浏览器里证明通道不存在，
-   * 而"不在也不挡作图"要有真实读数 ⇒ 需要一道目标句读得出来的题面。
-   */
+  /** 同一张图 + 一句可形式化的目标（Task 18）：浏览器里证明通道不存在， 而"不在也不挡作图"要有真实读数 ⇒ 需要一道目标句读得出来的题面。 */
   { all: ["四棱锥", "PA", "求证"], exact: PROOF_GOAL_PROMPT, skillIds: ["spatial-modeling"], build: () => pyramidPlan(true) },
   /**
    * **代表题五（S5）**：同一只四棱锥 + 它的**外接球**。
@@ -465,9 +463,8 @@ export const LOCAL_INTENTS: readonly LocalIntent[] = [  { all: ["圆台"], exact
   { all: ["双曲线", "x²/9−y²/4"], exact: HYPERBOLA_PROMPT, skillIds: ["conics-tangents"], build: () => hyperbolaPlan() },
   { all: ["抛物线", "y²=4x"], exact: PARABOLA_PROMPT, skillIds: ["conics-tangents"], build: () => parabolaPlan() },
   /**
- * Task 15（函数与导数纵向）的两道题，放在通用的「f(x) + 切线」之前：
- * 通用那条只要求两句关键词都出现、不要求逐字相等，所以它会把这道尖点负例
-   * 也抢过去（那时图会照 x³−3x 画，反例就不再是反例了）。
+   * Task 15（函数与导数纵向）的两道题，放在通用的「f(x) + 切线」之前： 通用那条只要求两句关键词都出现、不要求逐字相等，所以它会把这道尖点负例 也抢过去（那时图会照 x³−3x 画，
+   * 反例就不再是反例了）。
    */
   { all: ["f(x)", "1/x"], exact: FUNCTION_DOMAIN_PROMPT, skillIds: ["functions"], build: () => functionDomainPlan() },
   { all: ["f(x)", "|x|", "切线"], exact: FUNCTION_CORNER_PROMPT, skillIds: ["functions", "conics-tangents"], build: () => functionCornerPlan() },

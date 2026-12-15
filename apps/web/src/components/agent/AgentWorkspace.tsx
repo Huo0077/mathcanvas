@@ -13,7 +13,7 @@ interface AgentWorkspaceProps {
   onBackToWorkspace: () => void
   /** 跑一轮真实运行：`promptMessageId` 是这一轮用户消息的 id：运行账本与界面消息靠它对应。 */
   onRun?: (prompt: string, promptMessageId: string) => void | Promise<void>
-  /** 用户在草稿预览上点了"确认并提交"：组件不自己提交：它只把这个意图转给上层（`agentRunner. */
+  /** 用户在草稿预览上点了"确认并提交"。 组件不自己提交：它只把这个意图转给上层（`agentRunner.confirm`）。 */
   onConfirm?: (runId?: string) => void
   onDiscard?: (runId?: string) => void
   onStop?: (runId?: string) => void

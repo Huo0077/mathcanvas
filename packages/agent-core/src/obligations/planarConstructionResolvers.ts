@@ -1,3 +1,6 @@
+/**
+ * 平面几何构造语序读取器与未识别残余分类器：解析高线/中线/角平分线/外心/内心/垂足等语序，并对无法可靠解析的条件给出明确原因码。
+ */
 import { canonicalPointName, fitOriginConicThroughPoints, POINT_NAME_SOURCE } from "@draw/geometry-kernel"
 import { parseShapeClause } from "../solver/shapeGrammar"
 import { STATED_VERTEX_ANGLE } from "../relationChains"

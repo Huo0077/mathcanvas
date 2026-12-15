@@ -1,3 +1,6 @@
+/**
+ * 单轮无救援计划编译叶子模块：执行动作参数规范化、场景重放与基础校验，打破 planCompiler 与 witnessSearch 的循环依赖。
+ */
 import { type GeometryDocument, type Workspace } from "@draw/dsl"
 import {
   commitTransaction,
@@ -67,7 +70,10 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
     }
   }
 
-  /** `goal` 缺失时用题面原话补：传输层已经把"缺失"收成空串（`schemas. */
+  /**
+   * `goal` 缺失时用题面原话补（2026-10-15 用户现场）。 传输层已经把"缺失"收成空串（`schemas.ts` 那一处写了理由：模型在唯一的修复轮里把整个 `goal` 丢了，
+   * 整轮停在一个字符串上）。
+   */
   const promptGoal = context.prompt?.split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? ""
   const goalWasMissing = parsed.value.goal.trim() === ""
   if (goalWasMissing && promptGoal !== "") parsed.value.goal = promptGoal
@@ -108,10 +114,7 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
   /** 传输层的非致命提示：解析器丢掉了它认不出的条目（今天只有一种 ——`relations` 里出现内核不认识的 `kind`）。 */
   const transportNotes = [
     ...(parsed.notes ?? []).map((note) => planDiagnostic("transport", note.code, note.path, note.detail, "warning")),
-    /**
- * `goal` 的出处也要显形：模型没给这一栏、系统用题面原话补的，
- * 就明说 —— 与"系统替你做的选择要写出来"是同一条纪律（只是这里替的是一句话，不是几何）。
-     */
+    /** `goal` 的出处也要显形（2026-10-15 用户现场）：模型没给这一栏、系统用题面原话补的， 就明说 —— 与"系统替你做的选择要写出来"是同一条纪律（只是这里替的是一句话，不是几何）。 */
     ...(goalWasMissing && promptGoal !== ""
       ? [planDiagnostic("transport", "goal_inferred", "envelope.goal", `模型这一轮没有给 \`goal\`；目标句取自**题面原话**「${promptGoal}」，系统没有替它另编一句话。`, "warning")]
       : [])
@@ -144,8 +147,9 @@ export function compileOnce(input: unknown, context: PlanCompileContext): Compil
   }
 
   /**
-   * 补全之后的计划（假设并进信封，界面与协调器读同一份）：合并而不是替换：规划器自己声明过的那几条（"把直径 6 读作半径
-   * 3"）与审计补出来的那几条是两批，替换会让 `draftTools.
+   * 补全之后的计划（假设并进信封，界面与协调器读同一份）。 合并而不是替换（Fix round 1 / M6）：规划器自己声明过的那几条（"把直径 6 读作半径 3"）
+   * 与审计补出来的那几条是两批，替换会让 `draftTools.compilePlan` 的 `payload.plan` 少掉前者 （UI 那边因为 `agentRuntime`
+   * 又合了一次而看不出来，所以这个缺陷一直没被用户看到）。
    */
   const mergedAssumptions = [...new Set([...(plan.assumptions ?? []), ...assumptions.map((assumption) => assumption.text)])]
   const completedPlan: PlanEnvelope = {

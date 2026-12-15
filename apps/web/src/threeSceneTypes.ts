@@ -1,3 +1,6 @@
+/**
+ * Three.js 3D 场景共享类型定义（叶子模块）：集中导出场景控制器、交互状态与渲染句柄接口，消除 threeScene 相关子模块之间的循环依赖。
+ */
 import type { Dispatch, RefObject, SetStateAction } from "react"
 import type * as THREE from "three"
 import type { reactive, Host3, Host3Parameter } from "@draw/geometry-kernel"

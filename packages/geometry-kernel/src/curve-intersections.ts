@@ -123,7 +123,7 @@ function samplePrimitive(primitive: SampledPrimitive): Coordinate[][] {
 
 /** Two sampled curves can cross more than twice; clipping the list to the first pair silently hid real
  * intersections (a line met sin(x) six times and only two markers survived). Pathological pairs such as
- * sin(1/x) against the x axis would report hundreds, so the list is bounded for the canvas and the property bar. */
+ */
 export const MAX_CURVE_INTERSECTIONS = 64
 
 export function intersectSampledPrimitives(first: SampledPrimitive, second: SampledPrimitive): IntersectionResult {

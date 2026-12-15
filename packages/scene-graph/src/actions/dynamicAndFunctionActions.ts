@@ -1,3 +1,6 @@
+/**
+ * 动态绑定点、参数滑块、函数图像、导数与切线类场景动作编译器。
+ */
 import { type GeometryDocument, type PrimitiveSpec, type Vector3 } from "@draw/dsl"
 import { commonTangents, compileExpression, faceHost3 } from "@draw/geometry-kernel"
 import { type DomainOperation } from "../operations"

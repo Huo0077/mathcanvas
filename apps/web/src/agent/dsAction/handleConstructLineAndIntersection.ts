@@ -1,3 +1,6 @@
+/**
+ * 二维直线、线段、平行/垂线与几何交点构造动作处理器（含弦比直解与多交点筛选）。
+ */
 import { type Coordinate, type Vector3 } from "@draw/dsl"
 import { intersectPlanarLineAndConicExact } from "@draw/geometry-kernel"
 import { type DraftAction } from "@draw/scene-graph"

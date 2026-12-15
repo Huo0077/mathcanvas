@@ -1,3 +1,6 @@
+/**
+ * 场景图动作编译共享辅助：ID 分配、别名解析、实体引用查找与基础校验工具。
+ */
 import { type GeometryDocument, type PrimitiveSpec } from "@draw/dsl"
 import { type ActionDiagnostic, type IdAllocator } from "./types"
 
@@ -53,7 +56,10 @@ export const SOLID_TYPES = new Set(["cube", "pyramid", "cylinder", "cone", "poly
 /** 允许通过动作层修改的字段白名单（§7.3 的"几何只改注册输入字段"）。 */
 export const UPDATABLE_INPUT_FIELDS = new Set(["label", "visible", "locked", "x", "y", "radius", "expression", "stroke", "fill", "strokeWidth", "opacity"])
 
-/** 同一份白名单的对外出口：传输层（`@draw/agent-core` 的 `schemas. */
+/**
+ * 同一份白名单的对外出口（Fix round 1 / I14）。 传输层（`@draw/agent-core` 的 `schemas.ts`）曾经自己手抄了一份更窄的列表，
+ * 于是模型合法地"把点挪到 (1,2)"会被 `unknown_field` 拒绝，并浪费掉唯一一次修复 —— 正是 `schemas.ts` 头注释警告的"两份真源必然分叉"。
+ */
 export function updatableInputFields(): readonly string[] {
   return [...UPDATABLE_INPUT_FIELDS]
 }

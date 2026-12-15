@@ -1,3 +1,6 @@
+/**
+ * 候选图渲染证据汇总器：结合画布投影读数验证候选图在视口内可见且未退化。
+ */
 import type { VerificationCheck, VerificationReport } from "../contracts"
 
 /**

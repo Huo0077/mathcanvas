@@ -1,3 +1,6 @@
+/**
+ * 三维实体与闭合多面体动作编译器（含模板几何体、棱柱、球体、面片与自动绕向修正）。
+ */
 import { type PrimitiveSpec, type Vector3 } from "@draw/dsl"
 import {
   areCoplanar,
@@ -445,7 +448,10 @@ export function compileSolidPolyhedron(solidId: string, input: { vertices: Vecto
     }
     return { primitives: [], vertexIds: built.vertexIds, edgeIds: built.edgeIds, faceIds: built.faceIds, solidId, diagnostics: built.diagnostics.map((entry) => diagnostic(solidId, "degenerate_polyhedron", entry.message)) }
   }
-  /** 1 个面 = 平面多边形：模型现场两轮都用 `solid. */
+  /**
+   * 1 个面 = 平面多边形（2026-10-17 用户现场）。 模型现场两轮都用 `solid.create_polyhedron` 去表达平面四边形 / 三角形片，而内核的
+   * `buildFromPoints` 只建闭合体（“至少四个面环”），于是整轮停在信封上。
+   */
   if (input.faces.length === 1) return compileSingleFacePolyhedron(solidId, input, label)
   /**
    * 2–3 个面是**开放壳**：既不是平面多边形（1 个面），也围不出闭合体（≥4 个面）。
@@ -467,7 +473,7 @@ export function compileSolidPolyhedron(solidId: string, input: { vertices: Vecto
   }
 
   /**
- * 绕向可以机械地推出来，所以不该因此拒掉一份几何正确的多面体：用户现场的模型给了正确的三棱锥顶点与四个面，四个面的顶点顺序却有正有反，
+   * 绕向可以机械地推出来，所以不该因此拒掉一份几何正确的多面体：用户现场的模型给了正确的三棱锥顶点与四个面，四个面的顶点顺序却有正有反，
    * 内核按"相邻面必须以相反方向走同一条棱"直接拒 —— 于是只差这一步就成的计划作废。
    */
   const normalized = normalizeFaceWinding(input.vertices, input.faces)

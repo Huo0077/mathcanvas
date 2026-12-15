@@ -10,7 +10,7 @@ import type { ObservedDerivedStatus } from "./sceneObservation"
 import { createToolRegistry, type ToolDescriptor, type ToolRegistry } from "./toolRegistry"
 import type { AcceptanceCheck } from "./verification/taskAcceptance"
 
-/** 协调器的四组端口：计划原文只给了一个接口签名（`AgentCoordinator. */
+/** 协调器的四组端口（Task 2.1）。 */
 
 export interface PlanRequest {
   run: RunContext
@@ -132,11 +132,7 @@ export interface PlanRequestInputs {
    * 与"没接工具端口的调用方"一致。协调器传的是 `dependencies.tools !== undefined`。
    */
   readToolsAvailable?: boolean
-  /**
-   * 会话上下文的来源（缺省时按 `run` 造一份最小的）：计费时机在 `buildContext`
-   * 之后（`reportContextSpend`），而会话来源必须在计费之后才被碰 —— 这是协调器一直以来的顺序（旧代码里
-   * `dependencies.
-   */
+  /** 会话上下文的来源（缺省时按 `run` 造一份最小的）。 */
   conversation?: () => ConversationContextSource | undefined
   /** 上下文条数上限。只有协调器会传它 —— "这一轮该看多少"是运行那一层的事。 */
   contextLimits?: { facts?: number; refs?: number; derived?: number }
@@ -161,10 +157,7 @@ export interface PlanRequestInputs {
   reportContextSpend?: (estimatedTokens: number) => void
 }
 
-/**
- * 一条规划请求只有这一处构造（N4d）：2026-10-05 复核 I-2 与控制器各自独立复现的缺陷：旧那条「agent
- * 工具环」通道（`apps/web/src/agent/fixtures/offlineAgentEval.
- */
+/** 一条规划请求只有这一处构造（N4d）。 */
 export function buildPlanRequest(inputs: PlanRequestInputs): PlanRequest {
   const { run, userMessage, budget, signal } = inputs
   const observation: ObservationSummary = {
@@ -180,7 +173,7 @@ export function buildPlanRequest(inputs: PlanRequestInputs): PlanRequest {
     availableActions: inputs.availableActions ?? [],
     budget,
     /**
- * 题面里"我们读不懂"的从句：从同一份题面上算一次，交给模型，
+     * 题面里"我们读不懂"的从句：从同一份题面上算一次，交给模型，
      * 让它在计划里给出 `normalisations`。判据不在这里 —— 改写要过 `promptNormalization` 的四道阀。
      */
     unreadClauses: parseDiagramObligations(userMessage).unverified,
@@ -270,7 +263,10 @@ export interface CommitRequest {
   run: RunContext
   /** 已通过校验、即将落盘的动作数（用于预算与说明）。 */
   actionCount: number
-  /** 这一次请求的用户原话：为什么它必须一路走到暂存：参数审计的三条判据都只看用户说了什么 ——"任意/恒定/定值必须保留符号参数"（规格 §6. */
+  /**
+   * 这一次请求的用户原话（Fix round 1 / C3）。 为什么它必须一路走到暂存：参数审计的三条判据都只看用户说了什么 —— "任意/恒定/定值必须保留符号参数"（规格
+   * §6.3）、"从用户原话里读出没说全的尺寸" （`infer_from_facts`）、以及"数值采样不是形式证明"（§8.2/§10 的披露）。
+   */
   userMessage?: string
   /**
    * 模型给的题面改写：随 `stage` 一路传到草稿层：那里会自己重算一遍题设核验，
@@ -375,7 +371,7 @@ export interface CommitterPort {
 /** 暂存可能失败的原因。与 G0.5 的 `DraftStore.StageReason` 同一套名字。 */
 export type StageFailureReason = "unknown_draft" | "stale_draft" | "stale_draft_version" | "compile_failed" | "unsupported"
 
-/** 用户同意的凭据：它只能由宿主/UI 创建（G0. */
+/** 用户同意的凭据。 它只能由宿主/UI 创建（G0.5 的 `HostBridge`），协调器只是把它原样传下去。 */
 export interface ConsentToken {
   readonly kind: "user_consent"
   readonly nonce: string

@@ -656,10 +656,7 @@ export function ellipseConicCoefficients(ellipse: EllipsePrimitive): ConicCoeffi
   }
 }
 
-/**
- * 双曲线的隐式系数：`axis` 是实轴：题面 `x²/a² − y²/b² = 1` 解析成`radiusX = a, radiusY = b,
- * axis: "x"`（`diagramObligations.
- */
+/** 双曲线的隐式系数。 */
 export function hyperbolaConicCoefficients(hyperbola: HyperbolaPrimitive): ConicCoefficients {
   const a = hyperbola.radiusX
   const b = hyperbola.radiusY

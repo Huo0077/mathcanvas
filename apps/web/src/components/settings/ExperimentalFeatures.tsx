@@ -3,7 +3,8 @@ import { useState } from "react"
 import { loadConstrainedDragEnabled, loadProofExportEnabled, loadWitnessSearchEnabled, saveConstrainedDragEnabled, saveProofExportEnabled, saveWitnessSearchEnabled } from "../../persistence/nextPhasePreferences"
 
 /**
- * 设置 → 实验性功能："约束拖动"这个能力代码在、却没有入口 —— `agentNextPhaseFlags` 一直返回全关的一份，而 `App.
+ * 设置 → 实验性功能（N3 的第一个产品入口，2026-10-05，用户批准）。 为什么需要它 "约束拖动"这个能力代码在、却没有入口 ——
+ * `agentNextPhaseFlags()` 一直返回全关的一份， 而 `App.tsx` 关着时走的是原来的 `translatePrimitive3`。
  */
 export function ExperimentalFeatures() {
   const [constrainedDrag, setConstrainedDrag] = useState(loadConstrainedDragEnabled)

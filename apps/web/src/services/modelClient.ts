@@ -1,4 +1,7 @@
-/** 模型客户端：计划原文：`ModelClient. */
+/**
+ * 模型客户端（Task 1.5，前端那一半）。 计划原文：`ModelClient.start/stream/cancel` returns normalized events and
+ * maps network failures to the error contract。
+ */
 
 import type { ModelEvent } from "@draw/agent-core"
 

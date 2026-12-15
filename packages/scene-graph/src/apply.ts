@@ -45,7 +45,10 @@ function documentChanged(before: GeometryDocument, after: GeometryDocument): boo
  * 运行时操作守卫由 `operationNames.ts` 定义（那里有真值列表，且不会与它形成循环导入），
  * 这里再导出一份，让 `./operations` 作为操作相关 API 的统一入口保持完整。
  */
-/** 数值参数必须是有限数：为什么必须有这道闸：`moveSectionPlane` 收到 `NaN` 时会把 `plane. */
+/**
+ * 数值参数必须是有限数（Task 0.3 的补强）。 为什么必须有这道闸：`moveSectionPlane` 收到 `NaN` 时会把 `plane.constant` 写成 `NaN`，
+ * 既不提前返回也不抛错 —— 于是"被拒绝的操作"看起来像一次成功提交。
+ */
 function requireFinite(values: Readonly<Record<string, number | undefined>>, operationName: string): string | null {
   for (const [field, value] of Object.entries(values)) {
     if (value !== undefined && !Number.isFinite(value)) return `${operationName}: ${field} must be a finite number`

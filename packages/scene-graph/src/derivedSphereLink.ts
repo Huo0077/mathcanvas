@@ -78,9 +78,8 @@ export function derivedSphereLink(sphere: Extract<PrimitiveSpec, { type: "sphere
   const boundary: SolidBoundary = { vertices: topology.vertices, faces: topology.faces }
   const label = binding.kind === "circumsphere" ? "外接球" : "内切球"
   /**
- * 先后顺序有意为之：先问"宿主现在还有没有这种球"（存在性，求解器说了算）。
- * 没有 ⇒ 画面上那只是上一次能解出来的那一个 —— 这正是"保留上一次几何、不伪造近似球"
- * 那条口径的必然结果，不是缺陷，但必须说出来。有 ⇒ 再用直接几何复核这一只。
+   * 先后顺序有意为之：先问"宿主现在还有没有这种球"（存在性，求解器说了算）。 没有 ⇒ 画面上那只是上一次能解出来的那一个 —— 这正是"保留上一次几何、不伪造近似球" 那条口径的必然结果，
+   * 不是缺陷，但必须说出来。
    */
   const solved = binding.kind === "circumsphere" ? solveCircumsphere3(boundary) : solveInsphere3(boundary)
   if (solved.status !== "exact") {

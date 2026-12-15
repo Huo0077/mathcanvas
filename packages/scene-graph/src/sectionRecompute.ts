@@ -2,7 +2,10 @@ import type { PrimitiveSpec, Vector3 } from "@draw/dsl"
 import { conic3PointAt, intersectConvexPolyhedra3, intersectFaceSets, mergeIntersectionSurfaces3, orderSectionPoints3, quadric3FromPrimitive, sectionConvexPolyhedron, sectionPolyhedron3, sectionQuadric3, spherePlaneSection3, type Conic3, type Conic3Kind, type IntersectionSurfaceRegion, type CurvePiece3 } from "@draw/geometry-kernel"
 import { classifySectionPoints, polyhedronSectionTopology, solidSectionGeometry, templateTopology } from "./solidGeometry"
 
-/** 截面与交的重算：三件事：截面（含解析边界：源是圆柱 / 圆锥时给出精确的圆锥曲线片段环，写进 `section. */
+/**
+ * 截面与交的重算（从 `operations.ts` 拆出，评审方案 2）。 三件事：截面（含解析边界：源是圆柱 / 圆锥时给出精确的圆锥曲线片段环，写进 `section.exact`）、
+ * 交线 / 交体、以及交面图元（布尔交集的一个区域，按支撑曲面分组后的一块）。
+ */
 
 /**
  * 解析截面边界：源是圆柱 / 圆锥 / **球**时给出**精确**圆锥曲线片段环（写进 `section.exact`）。

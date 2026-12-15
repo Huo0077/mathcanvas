@@ -110,8 +110,9 @@ function locate(prompt: string, sourceText: string): DiagramSourceSpan | null {
  * - 不推断族与拓扑（见文件头）。
  */
 /**
- * 读出"沿折痕翻折"这句话：在此之前 `FigureTransformation` 只是个类型：`buildFigureIntent`
- * 只把调用方给的`input.
+ * 读出"沿折痕翻折"这句话（Task 13，2026-10-12）。 在此之前 `FigureTransformation` 只是个类型：`buildFigureIntent` 只把调用方给的
+ * `input.transformations` 原样带过，没有任何东西去读题面里那句"翻折" —— 于是 "题面说的是折"这件事在机器里没有形状，
+ * 下游（例如"折不折得起来"的判据）也就无从下手。
  */
 export function readFoldTransformations(prompt: string): FigureTransformation[] {
   /**

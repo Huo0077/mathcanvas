@@ -48,7 +48,7 @@ export interface DraftRecord {
    */
   proofAttempt?: DraftProofAttempt
   /**
- * 那次证明是给哪一份图跑的：草稿 id + 候选内容哈希 + 版本 + claim/条件出处。
+   * 那次证明是给哪一份图跑的：草稿 id + 候选内容哈希 + 版本 + claim/条件出处。
    *
    * 留着它才能在后续 `stage` 里复查"这一栏还配不配写'已验证'"（见 `proofAttemptFor`）。
    */
@@ -104,7 +104,10 @@ export type StageResult =
       /** 动作层/补丁层的原始诊断（一句话一句）。 */
       diagnostics?: { code: string; message: string }[]
       detail?: string
-      /** 编译器给的一次性修复请求：六层编译在这里被调用，所以"允许改哪几处"（`RepairRequest. */
+      /**
+       * 编译器给的一次性修复请求（Agent DSL 切片 Task 4 的接线）。 六层编译在这里被调用，所以"允许改哪几处"（`RepairRequest.allowedChanges`）
+       * 只有这一层拿得到。
+       */
       repair?: RepairRequest
       /** 编译器的逐层诊断（层 + 原因码 + 路径），修复提示据此说清卡在哪一层。 */
       planDiagnostics?: PlanDiagnostic[]
@@ -588,9 +591,8 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       const parserPrompt = effectivePrompt === undefined ? undefined : normalizeGeometryPrompt(effectivePrompt)
       const namedFoldDeclared = parserPrompt !== undefined && readNamedFold(parserPrompt).status === "ok"
       /**
- * 明确给出的球 / 棱柱及实体尺寸条件也必须在草稿层重算一遍。
-       * 编译期已经用同一个 `verifyDiagramObligations` 判过；这里不能因为“球 / 棱柱 / 模板不在
-       * `planHasVerifiableFigure` 白名单里”就让预览丢报告 —— 那正是编译器说 passed、面板什么都没有的分叉。
+       * 明确给出的球 / 棱柱及实体尺寸条件也必须在草稿层重算一遍（2026-11-01）。 编译期已经用同一个 `verifyDiagramObligations` 判过；这里不能因为“球 /
+       * 棱柱 / 模板不在 `planHasVerifiableFigure` 白名单里”就让预览丢报告 —— 那正是编译器说 passed、面板什么都没有的分叉。
        */
       const materialised = compiled.materialisedActions === undefined ? plan : { ...plan, actions: compiled.materialisedActions }
       const onlyParameterActions = materialised.actions.length > 0 && materialised.actions.every((action) => action.actionId.startsWith("parameter."))
@@ -781,9 +783,8 @@ export function createDraftStore(allocatorFactory: (taken?: Iterable<string>) =>
       record.operations = [...record.operations, ...actions]
       record.compiledOperations = [...record.compiledOperations, ...preClearOperations, ...compiled.operations]
       /**
- * 假设要按 `id` 去重：重复暂存同一份计划（重试 / 用户重发）会在
-       * 列表里堆出多条一模一样的"我替你定了…"，而用户看到的是一列假设，重复条目只会让他
-       * 以为系统定了两次。同一条假设（同 `id`）后写的那份覆盖前一份。
+       * 假设要按 `id` 去重（Fix round 1）：重复暂存同一份计划（重试 / 用户重发）会在 列表里堆出多条一模一样的"我替你定了…"，而用户看到的是一列假设，重复条目只会让他
+       * 以为系统定了两次。
        */
       /** 形式证明那一次尝试：跑完作图、题设也核验过了之后，如果开关开着，就顺手问一次"这道题的目标能不能形式证明"。 */
       if (proofExport === true && parsed !== null) {

@@ -58,7 +58,7 @@ function toleranceFor(kind: DiagramObligationKind, value: number | undefined): O
   // 平面角与二面角同一把尺子（都是"度"，容差不能有两套）；线面角是同一族的第三个数。
   if (kind === "planarAngle" || kind === "equalAngle" || kind === "linePlaneAngle") return { kind: "angular", value: ANGLE_TOLERANCE_DEGREES }
   /**
- * 角平分线量的也是"度"：残余是"两个角之差"与"内外之和差"，两把都是角度尺，
+   * 角平分线量的也是"度"：残余是"两个角之差"与"内外之和差"，两把都是角度尺，
    * 与平面角同一把 —— 不写这一行它会掉进下面的 `undefined`，而核验器那边给的是角度容差，
    * 同一件事就出现了两种说法。
    */
@@ -76,9 +76,9 @@ function toleranceFor(kind: DiagramObligationKind, value: number | undefined): O
   /** 矩形残差是长度（闭合/共面），量级随边长走；角那一步用的是无量纲点积，见核验器。 */
   if (kind === "rectangle") return { kind: "absolute", value: distanceTolerance(1) }
   /**
- * 实体标量尺寸：半径 / 高 / 母线 / 底边长这些是长度，面积与体积随量级走 ——
+   * 实体标量尺寸：半径 / 高 / 母线 / 底边长这些是长度，面积与体积随量级走 ——
    * 核验器那边用的是同一把 `distanceTolerance(量级)`，这里按题面写的那个数取量级。
- * 漏了这一行它就会掉进 `undefined`（这一条与角平分线那次是同一类漏：判据给尺子、IR 不给）。
+   * 漏了这一行它就会掉进 `undefined`（这一条与角平分线那次是同一类漏：判据给尺子、IR 不给）。
    */
   if (kind === "solidDimension") return { kind: "absolute", value: distanceTolerance(value ?? 1) }
   if (kind === "solidCenter") return { kind: "absolute", value: distanceTolerance(1) }

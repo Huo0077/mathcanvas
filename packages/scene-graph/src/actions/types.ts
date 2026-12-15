@@ -1,3 +1,6 @@
+/**
+ * 场景图动作（DraftAction）全量类型定义与编译输入/输出契约。
+ */
 import type { GeometryDocument, Workspace } from "@draw/dsl"
 import type { DomainOperation } from "../operations"
 
@@ -247,7 +250,7 @@ export interface SolidCreatePolyhedronAction extends ActionBase {
   }
 }
 
-/** 在立体工作区里建一个"平面多边形 / 面片"：为什么需要它：`geometry3d` 原先只能建闭合多面体（`solid. */
+/** 在立体工作区里建一个"平面多边形 / 面片"（2026-10-10 用户现场）。 */
 export interface SolidCreateFaceAction extends ActionBase {
   actionId: "solid.create_face"
   inputs: {
@@ -322,7 +325,10 @@ export interface SolidCreateIntersectionAction extends ActionBase {
   }
 }
 
-/** 把两个已经建出来的点连成一条线段：立体几何里此前没有这个动作：模型要画 `EF`、`BD` 这类线，只能拿棱去凑（`planar. */
+/**
+ * 把两个已经建出来的点连成一条线段（2026-10-15 用户现场）。 立体几何里此前没有这个动作：模型要画 `EF`、`BD` 这类线，
+ * 只能拿棱去凑（`planar.create_segment` 是平面动作，用它会得到一条落在 z=0 上的线 —— 那不是题面要的那条）。
+ */
 export interface SolidCreateSegmentAction extends ActionBase {
   actionId: "solid.create_segment"
   inputs: {
@@ -420,7 +426,7 @@ export interface DynamicCreateBoundPointAction extends ActionBase {
     /** 宿主内部的棱下标；给了就绑到 `${host.entityId}:e${hostSub}` 这条棱上。 */
     hostSub?: number
     /**
- * 按两端点名指定棱：`{ from, to }` 是两个点名（顶点 label）。
+     * 按两端点名指定棱：`{ from, to }` 是两个点名（顶点 label）。
      * 与 `hostSub` 互斥；编译器拿宿主物化出来的棱比对两端点名，顺序无关。
      */
     hostEdge?: { from: string; to: string }
@@ -512,8 +518,8 @@ export interface FunctionAnalyzeAction extends ActionBase {
 }
 
 /**
- * 新建函数图像：为什么必须有它：`packages/dsl` 一直有 `type: "function"` 图元，场景图也能重算它的导数与切线，
- * 但动作表里只有 `function.
+ * 新建函数图像（计划 V0d）。 为什么必须有它：`packages/dsl` 一直有 `type: "function"` 图元，场景图也能重算它的导数与切线， 但动作表里只有
+ * `function.analyze` / `function.create_tangent` —— 两个都要求先有一条曲线。
  */
 export interface FunctionCreateGraphAction extends ActionBase {
   actionId: "function.create_graph"

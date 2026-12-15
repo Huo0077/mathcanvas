@@ -1,3 +1,6 @@
+/**
+ * 三维空间变换、翻折（solid.fold）、截面、交线与派生外接/内切球动作编译器。
+ */
 import { type PrimitiveSpec, type Vector3 } from "@draw/dsl"
 import { rotateAboutAxis } from "@draw/geometry-kernel"
 import { type ActionContext, type ActionDiagnostic, type CompileResult, type DraftAction } from "./types"
@@ -333,8 +336,8 @@ export function compileSolidFoldAction(action: Extract<DraftAction, { actionId: 
     return { operations: [], diagnostics: [diagnostic(actionKey, "workspace_mismatch", "a fold can only happen in the solid workspace")], aliasToId: {} }
   }
   /**
- * `vertices` 省了就按点名从文档取：那些点通常是同一份计划里前面几笔
- * 刚建出来的（`dynamic.create_bound_point` 按定比分点建在边上）。取不到就整体拒绝。
+   * `vertices` 省了就按点名从文档取：那些点通常是同一份计划里前面几笔
+   * 刚建出来的（`dynamic.create_bound_point` 按定比分点建在边上）。取不到就整体拒绝。
    */
   const flapVertices = inputs.vertices ?? resolveFlapVertices(context.targetDocument, inputs.vertexNames)
   if (flapVertices === null) {

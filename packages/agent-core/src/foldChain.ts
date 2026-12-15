@@ -1,4 +1,8 @@
-/** 连续折叠的依赖表示与分类：读取器（`figureIntent. */
+/**
+ * 连续折叠的依赖表示与分类（T6，2026-10-24）。 为什么需要这一层
+ * 读取器（`figureIntent.readFoldTransformations`）能按出现顺序读出多条翻折，但它给出的是 一堆互不相干的条目：第二条折叠说的是"折谁、绕谁、折成谁"，
+ * 却没说"折的是第一次折后的那张面"。
+ */
 
 import type { FigureTransformation } from "./figureIntent"
 import { readFoldTransformations } from "./figureIntent"

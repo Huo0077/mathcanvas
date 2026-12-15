@@ -1,3 +1,6 @@
+/**
+ * 翻折立体几何自动救援策略：当模型翻折角或折后顶点存在误差时，基于折痕与题设条件重建精确翻折态。
+ */
 import { foldAnglesForTargetDistance, searchFoldAngles } from "@draw/geometry-kernel"
 import { PLAN_SCHEMA_VERSION, type PlanEnvelope } from "../contracts"
 import { foldHingeRatios } from "../solver/foldRatios"
@@ -295,9 +298,8 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
         const second = compileOnce(patched, context)
         if (!second.result.ok || second.result.draftDocument === null || second.result.diagramVerification?.status !== "passed") continue
         /**
- * 没取的那些支也要说出来：
-         * 写上"另外还有 N 支（…）同样满足题面那个距离（差别只在朝折痕另一侧折），系统没有取它们"。
-         * 不说出来，用户会以为"折角只有这一个解"。
+         * 没取的那些支也要说出来（Task 12 的边界「两支角合法时另一支未披露」，2026-10-14）： 写上"另外还有 N 支（…）同样满足题面那个距离（差别只在朝折痕另一侧折），
+         * 系统没有取它们"。
          */
         const undisclosed = [...outcome.degrees.filter(other => Math.abs(other - degrees) > 1e-6), ...extras]
         const note = undisclosed.length === 0
@@ -329,10 +331,7 @@ export function rescueWithAnalyticFoldAngle(context: PlanCompileContext, first: 
  */
 export function rescueWithFoldConstruction(context: PlanCompileContext, first: CompileOnceOutcome): PlanCompileResult | null {
   if (first.result.diagramVerification?.status === "passed" || first.plan === null || first.obligations === null || context.prompt === undefined) return null
-  /**
-   * 模型画了一条"折不起来的折"时不许重建：这是与"题面说要折、计划里没有折"不同的失败 —— 前者是模型给了一张错的图，后者是模型漏了一步。
-   * 把前者也重建掉，等于替模型把错误折角换成对的，而用户与核验都再也看不到"模型画错了"这件事（`planCompiler.
-   */
+  /** 模型画了一条"折不起来的折"时不许重建（2026-10-25）： 这是与"题面说要折、计划里没有折"不同的失败 —— 前者是模型给了一张错的图， 后者是模型漏了一步。 */
   if (first.result.diagnostics.some((diagnostic) => diagnostic.code === "fold_not_rigid")) return null
   const prompt = normalizeGeometryPrompt(context.prompt)
   const fold = readFoldTransformations(prompt).find((entry) => entry.motion !== "rotate")

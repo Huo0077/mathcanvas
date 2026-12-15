@@ -1,3 +1,6 @@
+/**
+ * 几何图核验报告与候选实体提取共享类型、数值容差常量及点名规范化工具。
+ */
 import {
   distanceVector3,
   type EvidenceGrade,
@@ -17,7 +20,7 @@ export interface DiagramCheck {
   expected?: number
   actual?: number
   /**
- * 这条读数是怎么来的：函数族的判据必须把证据等级写出来，
+   * 这条读数是怎么来的：函数族的判据必须把证据等级写出来，
    * 因为"采样折线上的比较"（`plot-only`）与"独立数值求导 + 回代"（`verified-numeric`）
    * 是两种完全不同的可信度，混成一个 `passed` 就等于把它们拉平了。
    */
@@ -107,8 +110,8 @@ export type FigureSolid =
   /** 长方体的**三条棱**（外接球 / 内切球半径是它们的函数）。 */
   | { shape: "cuboid"; sizeX: number; sizeY: number; sizeZ: number }
   /**
- * 一般多面体：判据从网格算 —— `volume` / `surfaceArea` 由散度定理与
- * 面面积求和得到，`circumsphere` 是"到所有顶点等距"的最小二乘解（附带残差：
+   * 一般多面体：判据从网格算 —— `volume` / `surfaceArea` 由散度定理与
+   * 面面积求和得到，`circumsphere` 是"到所有顶点等距"的最小二乘解（附带残差：
    * 顶点是不是真的共球）。
    */
   | {

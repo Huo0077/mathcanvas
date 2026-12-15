@@ -372,7 +372,7 @@ export function resolveLineAngleMarker3(document: GeometryDocument, measurementI
 
 /** Default cutting plane: the **horizontal** plane (normal +Z, world is Z-up) through the source's
  * bounding-box centre. Returns null when the source vertices cannot be resolved, so callers never
- * persist a fabricated plane. */
+ */
 export function sectionPlaneThroughSource(document: GeometryDocument, sourceId: string): { normal: Vector3; constant: number } | null {
   const primitiveMap = new Map(document.primitives.map((primitive) => [primitive.id, primitive]))
   const source = primitiveMap.get(sourceId)

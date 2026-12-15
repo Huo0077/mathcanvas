@@ -1,3 +1,6 @@
+/**
+ * 平面几何见证构造器：按 SSS/SAS/ASA/SSA 与圆约束确定性地构造满足题设的二维点集。
+ */
 import { distanceVector3, type Vector3 } from "../geometry3d"
 import { hasSelfIntersectingPolygon } from "../solid-builders"
 import { candidateResiduals } from "./residuals"
@@ -232,14 +235,11 @@ function planarRulesFor(
   const rules: PlanarPlacementRule[] = []
   const fromAngle = planarRuleFromAngle(point, positions, relations)
   if (fromAngle !== null) rules.push(fromAngle)
-  /**
- * 面积排在角之后、两段定长之前。顺序固定 ⇒ 同一份条件永远同一个解；
-   * 而"面积那条给出的正是角那条缺的那个长度"，所以它在角之后恰好补上。
-   */
+  /** 面积排在角之后、两段定长之前（Task 11）。顺序固定 ⇒ 同一份条件永远同一个解； 而"面积那条给出的正是角那条缺的那个长度"，所以它在角之后恰好补上。 */
   const fromArea = planarRuleFromArea(point, positions, relations)
   if (fromArea !== null) rules.push(fromArea)
   /**
- * SSA 排在最后：它是"角 + 别的点给的距离"，比前几条弱 ——
+   * SSA 排在最后：它是"角 + 别的点给的距离"，比前几条弱 ——
    * 前几条能用时不该轮到它（顺序固定 ⇒ 同一份条件永远同一个解）。
    */
   const fromAngleAndDistance = planarRuleFromAngleAndDistance(point, positions, relations)

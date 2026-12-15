@@ -3,7 +3,10 @@ import { DISPATCHABLE_TOOL_IDS } from "./toolDispatch"
 import type { RunPhase } from "./runState"
 import { SKILL_MANIFESTS } from "./skills/manifest"
 
-/** 工具注册表：计划原文：`ToolRegistry. */
+/**
+ * 工具注册表（Task 2.2 Step 3 的发布面）。 计划原文：`ToolRegistry.forPhase(phase, environment):
+ * ReadonlyArray<ToolDescriptor>` publishes 6–10 phase-specific tools。
+ */
 
 export type ToolKind = "read" | "write" | "control"
 

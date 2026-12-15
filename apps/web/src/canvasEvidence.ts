@@ -290,7 +290,7 @@ export function canvasEvidenceAttributes(
     "data-canvas-diagnostic-errors": evidence.diagnostics.filter((entry) => entry.severity === "error").map((entry) => entry.code).join(","),
     "data-canvas-hidden-labels": evidence.hiddenLabels.join(","),
     /**
- * 3D 虚实线：`shown` 是那个显示开关、`hidden-edges` 是这次真的画了
+     * 3D 虚实线：`shown` 是那个显示开关、`hidden-edges` 是这次真的画了
      * 几段隐藏棱的虚线。两者分开报 —— "开关开着"与"画面上真有那些虚线"是两件事。
      */
     "data-canvas-hidden-edges-shown": evidence.hiddenEdges.shown ? "true" : "false",

@@ -15,9 +15,7 @@ import { pointHandleWorldRadius } from "./threePicking"
 import type { CameraState } from "./threeCamera"
 import type { ThreeSceneViewProps } from "./threeScene"
 
-/**
- * 一帧的绘制：`render` 做四件事，顺序不能乱：先把点手柄按屏幕尺寸缩放到当前距离、再看缩放有没有跨过容差档位（跨了才让下一次内容同步重算曲线）、摆好网格，然后把测量标签与点标签投影到屏幕上（两层 HTML覆盖层，用 `syncOverlay` 做增量 diff），最后把相机读数写回 DOM 供 e2e 与排查读，最后才真正`renderer.
- */
+/** 一帧的绘制（从 `threeSceneEffect.ts` 里按阶段切出来的第三块，评审方案 2）。 */
 
 export interface ThreeSceneRenderDeps {
   renderer: THREE.WebGLRenderer

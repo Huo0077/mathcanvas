@@ -62,7 +62,7 @@ export interface CommitterAdapterDependencies {
   host: HostBridgeLike
   /** 取**当前**活跃文档的句柄 + 本体。每次调用现取，不用快照（快照会让 CAS 永远通过）。 */
   live(): { handle: DocumentHandle; document: unknown } | null
-  /** 应用层持有的下一阶段能力开关：为什么必须在这一层注入：协调器那条链（`CommitterPort. */
+  /** 应用层持有的下一阶段能力开关（N1 的 `obligationIR` / N2 的 `witnessSearch`； 裁决 R6 / R11）。 */
   nextPhaseFlags?: { obligationIR?: boolean; witnessSearch?: boolean; proofExport?: boolean }
   enableCompleteCertificate?: boolean
   runId?: string

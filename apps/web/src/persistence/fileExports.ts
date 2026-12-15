@@ -9,7 +9,7 @@ export type VectorExportFormat = "svg" | "dxf" | "pdf"
 /** 导出菜单上出现过的全部格式（供命令层与文档引用）。 */
 export type ExportFormat = VectorExportFormat | "html"
 
-/** 文件下载 / 导出（从 `App.tsx` 拆出）：这里是"点一下菜单、把当前文档写成某种格式"这一族动作：`. */
+/** 文件下载 / 导出（从 `App.tsx` 拆出）。 这里是"点一下菜单、把当前文档写成某种格式"这一族动作：`.mgeo` 保存、SVG / DXF / PDF / CSV / PNG 导出。 */
 
 export interface FileExportDependencies {
   getDocument(): GeometryDocument

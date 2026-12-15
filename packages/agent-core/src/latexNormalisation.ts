@@ -1,4 +1,4 @@
-/** 真实考试题入口的 LaTeX 归一化：题面解析器只认中文与 Unicode 符号，不认 `$. */
+/** 真实考试题入口的 LaTeX 归一化（2026-10-19，任务 P5-1；T02 增补 UTF-16 source map）。 */
 
 const LATEX_MARKER = /[$\\]/
 

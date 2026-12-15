@@ -157,7 +157,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
   resolveDirectedVectorRatios(givens, givenText, used)
 
   /**
- * 长度连等整条解析：`AD=AB=2CD=2` 这类混合连等必须在句型循环之前
+   * 长度连等整条解析：`AD=AB=2CD=2` 这类混合连等必须在句型循环之前
    * 整条消费，否则普通连等与倍数句型会各读一半（`AD=` 落进未核验、AB 拿到错误长度）。
    * 这里只处理"线段的 `=` 链"；单段长度与冒号比例仍走既有读取器。
    */
@@ -172,7 +172,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
   }
 
   /**
- * 角等式链整条解析：`∠ADB=∠ADC=60°`、`∠ADB=∠ADC` 与
+   * 角等式链整条解析：`∠ADB=∠ADC=60°`、`∠ADB=∠ADC` 与
    * 类型/单位混用（`∠ADB=AB`、`∠ADB=60`、`∠ADB=60°=1rad`）在句型循环前整条消费，
    * 确保不会只吃一端而残留 `∠ADB=`，也不会把非法单位或长度=角度放行。
    */
@@ -278,7 +278,7 @@ function parseDiagramScope(prompt: string, options: DiagramParseOptions, partSta
 
   for (const match of givenText.matchAll(UNREAD_CONDITION)) {
     if ([...match[0]].some((_, offset) => used.has(match.index + offset))) continue
-    /** 引「整句」，不引「第一个词」：原来是 `/^[^，,。 */
+    /** 引「整句」，不引「第一个词」（2026-10-05 修）。 原来是 `/^[^，,。；;\s]+/` —— 只取到第一个空白为止。 */
       const clause = [...givenText.matchAll(/[^，,。；;\n]+/g)]
         .find((entry) => (entry.index ?? 0) <= match.index && match.index < (entry.index ?? 0) + entry[0].length)
       const sourceText = clause?.[0].trim() ?? match[0]

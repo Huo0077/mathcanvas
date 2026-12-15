@@ -1,3 +1,6 @@
+/**
+ * 微积分数值与表达式格式化纯函数工具：统一处理数值精度、符号区间与坐标系标签展示。
+ */
 import type { ComplexNumber, ViewportBounds2D } from "@draw/geometry-kernel"
 
 export function defaultBoundsFor1D(domain: [number, number], yRange: [number, number]): ViewportBounds2D {

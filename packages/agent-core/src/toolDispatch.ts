@@ -15,7 +15,7 @@ export interface ToolDispatcher {
   call(toolId: string, input: Record<string, unknown>): ToolResult<unknown>
 }
 
-/** 分发器认识的工具名：它与 `toolRegistry. */
+/** 分发器认识的工具名。 它与 `toolRegistry.ts` 的目录是两份不同的东西，而且是刻意的： 目录回答"模型能看到什么"，这张表回答"宿主真的能执行什么"。 */
 export const DISPATCHABLE_TOOL_IDS: readonly ReadToolId[] = Object.keys(toolInputs) as ReadToolId[]
 
 /** 目录里声明了、但宿主还没实现的工具。列出来是为了给出可执行的下一步。 */

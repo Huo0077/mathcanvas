@@ -3,7 +3,10 @@ import type { DraftAction } from "@draw/scene-graph"
 
 import { auditDescriptionFor, fieldPoliciesFor, inferNumberFromText, requiredFieldsFor, type AuditContext, type FieldPolicyReading } from "./defaultPolicies"
 import { DEFAULT_PRISM_HEIGHT } from "./localPlanDefaults"
-/** 从叶子模块取选择器：原先这里 `import { selectWitness } from ". */
+/**
+ * 从叶子模块取选择器（复核裁决 R29-B）。 原先这里 `import { selectWitness } from "./underdetermined"` —— 而那条边让模块图成环
+ * （`parameterAudit → underdetermined → solver/witnessSearch → planCompiler → parameterAudit`）。
+ */
 import { selectWitnessWithoutSearch } from "./witnessSelection"
 
 /** 参数审计与补全。 */
@@ -91,9 +94,7 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
   const inputs = isRecord(action.inputs) ? { ...(action.inputs as Record<string, unknown>) } : {}
   let changed = false
 
-  /**
-   * 欠定的立体尺寸交给 witness 选择：棱柱的底面与向量是同一条几何事实的两半：只补一半（例如向量取默认而底面留着）会得到一只用户没描述过的实体，而且"题目要求任意/恒定"时根本不该给出具体尺寸 ——那条判据在 `selectWitnessWithoutSearch` 里（`symbolic` 分支，见 `witnessSelection.
-   */
+  /** 欠定的立体尺寸交给 witness 选择（Task 3 的入口，规格 §6.3）。 */
   /** witness 回填过的字段：策略循环不再为它们记第二条 `given`，避免重复计数。*/
   const witnessFilled = new Set<string>()
   if (actionId === "solid.create_prism" && (!isProvided(inputs, "basePolygon") || !isProvided(inputs, "vector"))) {
@@ -227,11 +228,7 @@ export function completeMissingParameter(action: DraftAction, context: AuditCont
         reason: "这个字段没有公认的默认值：替你挑一个就是替你改题。",
         path
       })
-      /**
- * 这一层是 `parameter_completion`：它就是"我补不出来、需要人来定"。
-       * 原来标成 `field_audit`，而 `field_audit` 已经有自己的诊断了 —— 六层里第四层因此
-       * 永远发不出诊断（死层）。
-       */
+      /** 这一层是 `parameter_completion`（Fix round 1 / I13）：它就是"我补不出来、需要人来定"。 */
       diagnostics.push({ stage: "parameter_completion", code: "unsafe_omission", path, detail: policy.question ?? `'${field}' has no safe default`, severity: "error" })
       continue
     }

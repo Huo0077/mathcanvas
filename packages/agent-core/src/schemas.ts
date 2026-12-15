@@ -105,7 +105,10 @@ function describePlanShape(input: unknown): string {
   return `a ${typeof input}`
 }
 
-/** 本批能核验的关系种类。与 `contracts. */
+/**
+ * 本批能核验的关系种类（设计 2026-10-03 §5.1）。与 `contracts.ts` 的 `PlanRelationKind` 对齐， 由 `const
+ * RELATION_KINDS: readonly PlanRelationKind[]` 这一行注解保证：漏一个会在编译期报错。
+ */
 const RELATION_KINDS: readonly PlanRelationKind[] = ["perpendicular", "parallel", "coplanar", "pointOn", "equalLength", "ratio", "midpoint"]
 
 const COMMON_ENVELOPE_FIELDS = ["schemaVersion", "kind", "goal", "factIds", "assumptions"]
@@ -187,8 +190,8 @@ export function planEnvelopeToolParameters(actionItems: readonly JsonSchema[]): 
  * 传输层不抄一遍几何语义。
  */
 /**
- * 模型给的题面改写的形状校验：这里只校验"两条非空字符串"这一层；语义（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出）由
- * `promptNormalization.
+ * 模型给的题面改写的形状校验（2026-10-10 第二件）。 这里只校验"两条非空字符串"这一层；语义（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出） 由
+ * `promptNormalization.ts` 判 —— 那些判据只有一个家，这里不抄第二遍。
  */
 function readNormalisations(value: unknown, path: string, errors: ParseError[]): PromptNormalisations | null {
   const items = boundedArray(value, path, errors)
@@ -296,8 +299,8 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
     }
   }
   /**
- * `goal` 也从"必填"改成"缺失就补"：它原先必填的唯一理由是「模型一直写得出」—— 那个前提被现场证伪了：模型第 1 轮用错了动作形状被拒，
- * 第 2 轮（唯一的修复轮）整个 `goal` 字段都没交 ⇒`invalid_type@envelope.
+   * `goal` 也从"必填"改成"缺失就补"（2026-10-15 用户现场）。 它原先必填的唯一理由是「模型一直写得出」—— 那个前提被现场证伪了：模型第 1 轮用错了 动作形状被拒，第 2
+   * 轮（唯一的修复轮）整个 `goal` 字段都没交 ⇒ `invalid_type@envelope.goal: expected a string` ⇒ 整轮停在一个字符串上。
    */
   const goal = input.goal === undefined ? "" : boundedString(input.goal, "envelope.goal", errors)
   const factIds = input.factIds === undefined ? [] : readStringArray(input.factIds, "envelope.factIds", errors)
@@ -325,8 +328,8 @@ export function parsePlanEnvelope(input: unknown): ParseResult<PlanEnvelope> {
   const relations = !rawRelations || rawRelations.length === 0 ? undefined : rawRelations
 
   /**
-   * 模型给的题面改写。与 `relations` 同一条口径：只放行这一个具名字段，形状在这里校验（两条非空字符串），语义由
-   * `promptNormalization.
+   * 模型给的题面改写的形状校验（2026-10-10 第二件）。 这里只校验"两条非空字符串"这一层；语义（指不回原文 / 编造点名 / 关系换弱 / 改写后仍读不出） 由
+   * `promptNormalization.ts` 判 —— 那些判据只有一个家，这里不抄第二遍。
    */
   const rawNormalisations = "normalisations" in input && input.normalisations !== undefined
     ? readNormalisations(input.normalisations, "envelope.normalisations", errors)

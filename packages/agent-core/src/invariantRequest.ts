@@ -1,4 +1,7 @@
-/** “题目要求保留符号”的判据（叶子模块）：这个函数被 `planCompiler. */
+/**
+ * “题目要求保留符号”的判据（叶子模块）（N2 子任务 2b 的复核裁决 R29）。 为什么它单独成一个文件，而不是留在 `underdetermined.ts` 这个函数被
+ * `planCompiler.ts` 直接使用（判断一份计划要不要特值化）。
+ */
 
 const SYMBOLIC_KEYWORDS = ["任意", "恒", "定值", "不变", "全都成立", "invariant", "arbitrary", "for all", "any point", "constant"]
 

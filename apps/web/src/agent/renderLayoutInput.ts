@@ -9,7 +9,11 @@ import {
 } from "@draw/agent-core"
 import type { CandidateRenderEvidenceInput } from "./hostBridge"
 
-/** 已投影的点标签 → 布局盒子：屏幕坐标已经算过一次：`pointLabels. */
+/**
+ * 已投影的点标签 → 布局盒子（Phase 4 / Task 4.2，「标签叠加」这半条）。 为什么接在这里，而不是自己再写一次投影 屏幕坐标已经算过一次：
+ * `pointLabels.ts` 的 `pointLabelPlacements` 把每个空间点投影成 `{ left, top }`，那正是画布上真实标签所站的位置（覆盖层是 DOM，
+ * 用同一组数定位）。
+ */
 export interface LabelAnchor {
   /** 图元 id（诊断里指回具体对象）。 */
   key: string

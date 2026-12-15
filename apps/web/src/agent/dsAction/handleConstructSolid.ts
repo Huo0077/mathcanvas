@@ -1,3 +1,6 @@
+/**
+ * 三维实体、底面、面片、翻折态与外接/内切球动作处理器（含 2D 工作区防误用 construct_base 守卫）。
+ */
 import { createEmptyDocument, type Vector3 } from "@draw/dsl"
 import {
   PLAN_SCHEMA_VERSION,

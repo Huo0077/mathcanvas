@@ -393,8 +393,8 @@ export function solveRectangleFoldAngle(prompt: string, spec: RectangleSpec): Fo
 }
 
 /**
- * 连续两次折起：题面：`矩形 ABCD 中，AB=4，BC=2，先沿对角线 AC 把 △ABC 折起 90° 至 △AB′C，再沿 B′C 把
- * △AB′C 折起 30° 至 △A′B′C。
+ * 连续两次折起（2026-10-27，§9 第 4 条后半）。 题面：`矩形 ABCD 中，AB=4，BC=2，先沿对角线 AC 把 △ABC 折起 90° 至 △AB′C， 再沿 B′C 把
+ * △AB′C 折起 30° 至 △A′B′C。` 与单折的差别只有状态：第二笔折的是第一笔折后的那张面，所以它的点名可以是折后名（`B′`）。
  */
 export function solveRectangleFoldChain(prompt: string, options: { branch?: 1 | -1 } = {}): RectangleFoldSolution {
   const read = readRectangleFoldCore(prompt)

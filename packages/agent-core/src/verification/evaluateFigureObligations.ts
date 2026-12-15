@@ -1,3 +1,6 @@
+/**
+ * 圆锥曲线、函数图像、切线、立体形状与外接/内切球等图形级义务的数值核验实现。
+ */
 import {
   conicResidualAt,
   differentiabilityAt,
@@ -35,7 +38,7 @@ export function evaluateFigureObligation(
 ): ObligationCalcResult | null | undefined {
   if (item.kind === "solidCenter") {
     /**
- * 球心是独立判据：`球心 (1,2,3)` 与半径对错分开说。
+     * 球心是独立判据：`球心 (1,2,3)` 与半径对错分开说。
      * 只比半径的话，“半径对、球心在原点”会通过 —— 那是另一只球。
      */
     const stated = item.coordinate
@@ -55,7 +58,7 @@ export function evaluateFigureObligation(
   }
   if (item.kind === "solidPrismShape") {
     /**
- * 形状语义也是题设：直 / 斜 / 正、底面边数。
+     * 形状语义也是题设：直 / 斜 / 正、底面边数。
      * 只看底边与高会放过“直变斜”“三变四”“正六变四”和“菱形冒充正方形”。
      */
     const stated = item.prismShape
@@ -89,11 +92,7 @@ export function evaluateFigureObligation(
      */
     const stated = item.solid
     const drawn = (stated ? figures.solids?.find((s) => s.shape === stated.shape) : undefined) ?? figures.solid
-    /**
- * 一般多面体的外接球要一起判两件事：① 顶点是不是真的在同一个球面上
-     * （最小二乘的残差）；② 这个球的半径与题面写的数差多少。两个都是长度量，残余取较大者。
-     * 少了①的话，"顶点根本不共球"的图会被最小二乘凑出一个像模像样的半径混过去。
-     */
+    /** 一般多面体的外接球要一起判两件事（2026-10-20）：① 顶点是不是真的在同一个球面上 （最小二乘的残差）；② 这个球的半径与题面写的数差多少。 */
     if (stated?.shape === "polyhedron" && stated.metric === "circumradius") {
       if (item.value === undefined || drawn === null || drawn.shape !== "polyhedron" || drawn.circumsphere === null) return null
       return {
@@ -104,7 +103,7 @@ export function evaluateFigureObligation(
       }
     }
     /**
- * 内切球同构：① 各面到球心的偏差（是不是真的与每个面相切）；
+     * 内切球同构：① 各面到球心的偏差（是不是真的与每个面相切）；
      * ② 这个半径与题面的差。两个都是长度量，残余取较大者 —— 只比②的话，"四个面根本不共切一球"
      * 的图会被最小二乘凑出一个半径混过去。
      */
@@ -333,11 +332,7 @@ export function evaluateFigureObligation(
     const tangent = figures.tangent
     if (stated === undefined || tangent === null || tangent.source === null) return null
     const abscissaGap = Math.abs(tangent.x - stated)
-    /**
- * 先问"这一点有没有切线"。中心差分在 `|x|` 的尖点处给出 `0`，
-     * 于是"斜率 = 0"成立、判据通过 —— 一条水平线被当成尖点处的切线。
- * 可导性由单侧差商判，左侧 −1、右侧 +1 会把这件事直接说穿。
-     */
+    /** 先问"这一点有没有切线"（Task 15）。中心差分在 `|x|` 的尖点处给出 `0`， 于是"斜率 = 0"成立、判据通过 —— 一条水平线被当成尖点处的切线。 */
     const differentiability = differentiabilityAt(tangent.source.expression, stated, tangent.source.domain)
     if (!differentiability.differentiable) {
       return {
@@ -395,7 +390,7 @@ export function evaluateFigureObligation(
     if (stated === undefined || figures.curve === null) return null
     const drawn = figures.curve
     /**
- * 断点必须一一对上。这是"断点被连线"的判据：
+     * 断点必须一一对上。这是"断点被连线"的判据：
      * 题面 `(x²−1)/(x−1)` 在 `x = 1` 没有定义，图上画成连续的 `x + 1` ——
      * 两侧的函数值处处相等，可它把一个断点画没了，那是另一条曲线。
      */

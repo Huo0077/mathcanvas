@@ -2,7 +2,10 @@ import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import { buildFingerprint } from "../../scripts/build-fingerprint.mjs"
 
-/** 把编辑器 / 工具的原子写临时文件排除在文件监视之外：本仓的编辑工具写文件时，会先在同目录建 `. */
+/**
+ * 把编辑器 / 工具的原子写临时文件排除在文件监视之外（2026-10-05）。 现场（实测两次，栈逐字相同） 本仓的编辑工具写文件时，会先在同目录建
+ * `.<文件名>.<pid>.<uuid>.tmpdir/<文件名>.tmp`， 写完再改名过去。
+ */
 const ATOMIC_WRITE_ARTIFACTS = [/\.tmpdir[\\/]/, /\.tmp$/]
 
 export default defineConfig(({ command }) => ({

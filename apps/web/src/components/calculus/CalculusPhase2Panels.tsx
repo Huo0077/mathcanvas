@@ -1,3 +1,6 @@
+/**
+ * 微积分工作台高阶模块面板组件：涵盖常微分方程相平面、偏微分方程热/波模拟、向量场与多重积分可视化控制。
+ */
 import type { Dispatch, SetStateAction } from "react"
 import {
   LAGRANGE_PRESETS,

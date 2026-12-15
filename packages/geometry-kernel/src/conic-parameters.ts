@@ -166,8 +166,8 @@ export function hyperbolaFromFociAndPoint(foci: readonly [Coordinate, Coordinate
   const alongX = Math.abs(axial) <= AXIS_SNAP
   const alongY = Math.abs(Math.abs(axial) - Math.PI / 2) <= AXIS_SNAP
   /**
- * `axis` 是实轴：`axis: "y"` 时半实轴是 `radiusY`、
- * `radiusX` 是半虚轴 —— 所以这里两个字段是换位的，不是同一个数换个名字。
+   * `axis` 是实轴：`axis: "y"` 时半实轴是 `radiusY`、
+   * `radiusX` 是半虚轴 —— 所以这里两个字段是换位的，不是同一个数换个名字。
    */
   const conic: HyperbolaPrimitive = alongX || !alongY
     ? {

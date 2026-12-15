@@ -3,8 +3,8 @@ import { createGeometryWorkerClient, spawnGeometryWorker, type GeometryWorkerCli
 import { compileInProcess, type CompileStrategy, type StagedCompileResult } from "./draftStore"
 
 /**
- * 几何 Worker 的宿主生命周期（方案 3 的最后一块）：`createAgentRuntime` 是每轮 Agent
- * 运行建一次的（`agentRunner.
+ * 几何 Worker 的宿主生命周期（方案 3 的最后一块）。 为什么 Worker 不能建在 `createAgentRuntime` 里 `createAgentRuntime`
+ * 是每轮 Agent 运行建一次的（`agentRunner.ts` 的 `run()` 里调它）。
  */
 
 const DEFAULT_IDLE_RECLAIM_MS = 180_000
@@ -92,14 +92,10 @@ export function createWorkerCompileStrategy(runId: string, factory?: () => Worke
           draftId: input.conversationId,
           draftVersion: input.draftVersion,
           ...(input.userMessage === undefined ? {} : { prompt: input.userMessage }),
-          /**
-           * N1 的 IR 开关必须在这里转发：这一条曾经漏掉：`CompileStrategy` 的入参有 `obligationIR`，而这里构
-           * Worker 信封时只取了 `runId` / `conversationId` / `draftVersion` /
-           * `userMessage` ——于是生产那条 Worker 路永远看不到这个开关，而 `diagramDraftStage.
-           */
+          /** N1 的 IR 开关必须在这里转发（复核 Important 1 / 裁决 R6）。 */
           ...(input.obligationIR === undefined ? {} : { obligationIR: input.obligationIR }),
           /**
- * N2 的见证搜索开关同样必须在这里转发：与上面那条是同一个坑 ——
+           * N2 的见证搜索开关同样必须在这里转发：与上面那条是同一个坑 ——
            * `CompileStrategy` 的入参有它，而构 Worker 信封时若漏取，生产那条 Worker 路就
            * 永远看不到这个开关（就地兜底那条路反而看得到，于是"只有这台机器上救得回来"）。
            */

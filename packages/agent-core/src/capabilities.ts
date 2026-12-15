@@ -87,10 +87,7 @@ const PRIMITIVE_CAPABILITIES = {
   intersectionFace: describeCapability("create-intersection-face", "available", SOLID, ["two solids sharing a face patch"]),
   intersectionPoint3: describeCapability("create-intersection-point-3d", "available", SOLID, ["two objects meeting at a point"]),
   edge3: describeCapability("generated-solid-edge", "temporarily_unavailable", SOLID, ["no action handler: edges are materialised by the kernel"]),
-  /**
-   * 空间面：原先这里是 `temporarily_unavailable`，理由正是"没有 action handler：面只由内核物化"。现在
-   * `solid.
-   */
+  /** 空间面：原先这里是 `temporarily_unavailable`，理由正是"没有 action handler：面只由内核物化"。 */
   face3: describeCapability("create-spatial-face", "available", SOLID, ["workspace is geometry3d", "at least three distinct coplanar vertices"], [...CORE_TESTS]),
   /**
    * 任意多面体：**第 2 层之前**它是 `temporarily_unavailable`（理由就是"没有 action handler：
@@ -162,7 +159,10 @@ const OPERATION_ONLY_CAPABILITIES: CapabilityDescriptor[] = [
   describeCapability("batch-primitive-style", "available", [...PLANAR, ...SOLID, ...CAD_WORKSPACE], ["at least one selected primitive"]),
   describeCapability("annotation-authoring", "available", [...PLANAR, ...SOLID], ["target primitive exists"]),
   describeCapability("engineering-annotation", "available", CAD_WORKSPACE, ["a drawing view with measurable sources exists"]),
-  /** 收窄到平面：原先这里写的是 `[. */
+  /**
+   * 收窄到平面（Task 5，2026-10-12）。 原先这里写的是 `[...PLANAR, ...SOLID]`，宣称立体侧也能"创建约束" —— 而 2026-10-10 查实的结论是：
+   * 没有任何入口能声明一条空间约束 （题面解析不产出它、`DRAFT_ACTION_IDS` 里没有一个约束类动作、`apps/web/src` 下没有约束编辑器组件）。
+   */
   describeCapability("constraint-authoring", "available", [...PLANAR], ["targets exist in the same document", "平面侧才有作者入口；立体侧没有任何题面 / 动作 / 界面能声明一条空间约束"]),
   describeCapability("measurement-authoring", "available", [...PLANAR, ...SOLID], ["sources are valid for the requested metric"]),
   describeCapability("cad-layer-authoring", "available", CAD_WORKSPACE, ["workspace is cad"]),

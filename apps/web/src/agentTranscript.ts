@@ -13,7 +13,7 @@ export interface TranscriptTextSection {
 
 export interface TranscriptCodeSection {
   kind: "code"
-  /** 围栏后的语言标签（```ts 里的 `ts`）。没有标签时是空字符串。 */
+  /** 围栏后的语言标签。 */
   language: string
   code: string
 }

@@ -2,7 +2,7 @@ import type { DiagramObligation, DiagramObligationSet } from "../diagramObligati
 
 import type { ProofGoalKind } from "./proofGoals"
 
-/** 前提桥：把"命题要的前提"逐条对照原题题面：`lean4Adapter. */
+/** 前提桥：把"命题要的前提"逐条对照原题题面。 */
 
 /** 一条点名线（与 `lean4Adapter` 的 `Lean4NamedLine` 结构一致；这里不 import 它，免得多一条依赖）。 */
 export interface BridgedNamedLine {

@@ -1,3 +1,6 @@
+/**
+ * 垂直、平行、平面角、二面角、三角形特殊心（内心/外心/重心/垂心/旁心）与共线/共面义务的数值核验实现。
+ */
 import {
   crossVector3,
   distanceVector3,
@@ -39,7 +42,7 @@ export function evaluateTriangleAndLineObligation(
   const numeric = item.value
   if (item.kind === "circumcenter") {
     /**
- * 外心：到三个顶点等距。残余取"最远减最近" ——
+     * 外心：到三个顶点等距。残余取"最远减最近" ——
      * 一个数就说清了，失败文案也自然（`|OA|`、`|OB|`、`|OC|` 三个数摆出来）。
      */
     if (item.targets.length !== 4) return null
@@ -116,7 +119,7 @@ export function evaluateTriangleAndLineObligation(
   }
   if (item.kind === "incenter") {
     /**
- * 内心：在三角形所在平面内且到三条边（线段）等距。
+     * 内心：在三角形所在平面内且到三条边（线段）等距。
      */
     if (item.targets.length !== 4) return null
     const [center, a, b, c] = [at(0), at(1), at(2), at(3)]

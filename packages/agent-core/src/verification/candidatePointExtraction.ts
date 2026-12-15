@@ -1,3 +1,6 @@
+/**
+ * 候选图顶点名映射提取器：按多面体顶点表、面片顶点表与显式点标签优先级建立“题面点名 → 空间坐标”可靠映射。
+ */
 import { type GeometryDocument, type PrimitiveSpec } from "@draw/dsl"
 import { isPointName, type Vector3 } from "@draw/geometry-kernel"
 import { foldVertexNames } from "@draw/scene-graph"
@@ -149,7 +152,7 @@ export function candidatePoints(plan: PlanEnvelope, candidate: GeometryDocument,
     }
   }
 
-  /** 再扫一遍带 `label` 的点：上面那张表只从 `solid. */
+  /** 再扫一遍带 `label` 的点（2026-10-05，用户报的现场）。 为什么必须有这一步 上面那张表只从 `solid.create_polyhedron` 的 `vertexNames` 建。 */
   const newLabelled = new Map<string, Vector3 | null>()
   const priorLabelled = new Map<string, Vector3 | null>()
   const recordLabelled = (bucket: Map<string, Vector3 | null>, label: string, position: Vector3): void => {
