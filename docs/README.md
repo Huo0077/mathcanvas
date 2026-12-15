@@ -20,6 +20,6 @@
 | [`release/`](release/v6.2.1.md) | 历次正式版发布说明（最新：[`v6.2.1.md`](release/v6.2.1.md)、[`v6.2.0.md`](release/v6.2.0.md)） |
 | [`acceptance/`](acceptance/agent-release-gate.md) | Agent 发布前门禁（[`agent-release-gate.md`](acceptance/agent-release-gate.md)）与工具循环记分卡 |
 | [`archive/`](archive/CHANGELOG-2026-09.md) | 早期变更日志归档（[`CHANGELOG-2026-09.md`](archive/CHANGELOG-2026-09.md)） |
-| `design/` · `decisions/` · `research/` · `taxonomy/` | 模块设计方案、架构决策记录（ADR）、调研纪要与题型分类规范 |
+| `design/` · `decisions/` · `research/` · `taxonomy/` | 模块设计方案（含 [`lean-runtime-optimization-plan.md`](design/lean-runtime-optimization-plan.md) 轻量化与架构重构台账）、架构决策记录（ADR）、调研纪要与题型分类规范 |
 | `audit/` · `evidence/` · `g3-final/` | 阶段性质量审查、基准测试证据与历史快照归档 |
 | `media/` | README 与文档引用的实机界面截图资产 |

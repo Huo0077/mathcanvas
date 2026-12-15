@@ -135,6 +135,18 @@
 | **A3** | 将 `packages/scene-graph/src/actions/index.ts`（1,937 行）拆分为 5 个按族划分的动作模块并移出 ESLint 豁免清单；`derivedSphereDrawing.ts` 改为直接调用 `compileDerivedSphereAction` 释放 tree-shaking | `backup/before-arch-a3` | `0fa95133` | `actions/index.ts` **1,937 行 → 168 行（-91.3%）**；首屏入口 JS 再降至 **733.23 KiB（gzip 225.76 kB，较基线 -79.7% / -79.9%，压缩近 5 倍）** |
 | **A4** | 新增永久架构边界回归测试 `scripts/docs-consistency/architecture-boundaries.test.ts`（守卫全仓 0 循环依赖、`App.tsx` 首屏隔离与 0 个 >3,000 行巨型文件），通过全仓 6 项终极门禁 | `backup/before-arch-a4` | `arch-complete-v6.2.0` | 全仓 581 文件 / 6,202+ 项测试、9/9 文档架构守卫、327/327 Rust 测试全绿 |
 
+---
+
+## 九、第五阶段：全仓注释精修、双套件 Release 真机实测与 `v6.2.1` 正式发布收口（2026-12-14 ~ 2026-12-15 完成）
+
+| 阶段 | 执行内容 | 提交 Hash | 实测成果 |
+|---|---|---|---|
+| **G1（高考几何真机实测与修复）** | 新增 `gaokaoDsLiveEval.ts` 10 道高考立体几何与平面几何 Release 真机实测套件；修复多子问证书域判定、2D `construct_base` 守卫与已知中点中线残差 | `1019e431` / `dd707fe8` | 真实 `deepseek-v4-flash` Release 端 **10/10** `awaiting_confirmation`、**10/10** 核验与证书全通过、**10/10** 精确数学答案 |
+| **G2（全仓注释修复与可读性精修）** | 修复全仓 185+ 处截断/错位 JSDoc 注释，为 62 个新拆解核心模块补充简明中文模块头，逐文件校验 AST 完全一致 | `6a942f08` | **168/168 文件 100% AST 等价**，全仓 583 份 TS/TSX 与 Rust 源码 **0 损坏注释** |
+| **G3（全板块全面审查与三维曲面修复）** | 根治「马鞍面画不了」4 处串联断点（跨区路由、命名曲面/LaTeX 解析、曲面重置、WebView2 滚轮缩放）；升级高数 11/11 工具闭环（补齐 `doubleIntegral` 执行器与极坐标雅可比修正、参数/极坐标、2D PDE、CLT、确定性兜底）；修复数电表决器误改全加器与 `minterms` QM 精确综合；修复财务并行多工具折叠与 4 图联动；新增 `allDomainsDsLiveEval.ts` 12 题套件 | `10ca1326` | 真实 `deepseek-v4-flash` Release 端三轮实测 `8/12 → 11/12 →` **12/12（100%）全通过**；入口 JS **750.92 kB（gzip 225.79 kB）**；Release `mathcanvas-desktop.exe` **13.01 MB** |
+| **G4（合入主线并发布 `v6.2.1`）** | fast-forward 合并 28 个提交至 `main`（保留本地 `backup/pre-perf-v6.2.0` 回滚点），同步全仓版本号/发布说明/README/官网并推送 `v6.2.1` 标签触发 Windows + Android 并行发布 | `441cebcb` | `main` 与 `origin/main` 同步、`v6.2.1` 标签已推送、`test:docs` **9/9（29 passed）** 全绿 |
+
+
 
 
 

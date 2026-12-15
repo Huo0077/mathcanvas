@@ -12,9 +12,14 @@
 
 **已知限制不得被功能目录掩盖**：早期审查发现的 C1 漏小问条件错误放行、M2 题图复核绕过、原生安全与 E2E 问题已分别按 [主计划](superpowers/plans/2026-11-15-main-restart-master-plan.md) 的 `G0/G1/G2` 及 `G3-Math`（36/36）收口，[审查驱动技术附录](superpowers/plans/2026-11-15-review-driven-next-implementation-plan.md)保留技术参考；DeepSeek 真实模型画图测试（按用户指示保留由其本人后续执行）、非沙盒桌面交互走查、人工可读性签收与 `P8` 发布门禁仍未关闭，真实状态仅以[当前状态](current-status.md)为准。
 
-## v5.1.0–v6.2.0 新增核心能力（2026-11-22 ~ 2026-12-05）
+## v5.1.0–v6.2.1 新增核心能力（2026-11-22 ~ 2026-12-15）
 
-> 实时门禁与完整发布摘要见 [当前状态](current-status.md) 与 [v6.2.0 发布说明](release/v6.2.0.md)。
+> 实时门禁与完整发布摘要见 [当前状态](current-status.md) 与 [v6.2.1 发布说明](release/v6.2.1.md)。
+
+- **轻量化低占用架构、零循环依赖重构与全四大板块全面升级（`v6.2.1`）**：
+  - **轻量化运行时与资源占用控制**：6 大工作台、AI 子系统（经 [agentBridge.ts](../apps/web/src/agent/agentBridge.ts) 解耦）与导出器全部按需动态加载，首屏主入口 `index.js` 从 `3,617.55 kB` 降至 **`750.92 kB`（gzip `225.79 kB`）**，Windows Release 二进制从 `18.11 MB` 降至 **`13.01 MB`**；消除 120Hz 指针整页重渲染、SVG `feTurbulence` 滤镜与空闲态 GPU 轮询，Rust 环回代理改为首次 AI 请求按需懒启动，WebGL 卸载彻底销毁并补齐 Worker 空闲回收与不可见态 PDE 暂停；
+  - **全仓零循环依赖与永久边界门禁**：清零全仓 5 包全部静态循环依赖，拆解全部 >3000 行巨型文件并新增 [architecture-boundaries.test.ts](../scripts/docs-consistency/architecture-boundaries.test.ts) 守卫边界；完成 100% AST 等价注释清洗与 185+ 处截断 JSDoc 修复；
+  - **全板块缺陷根治与工具闭环**：彻底修复「马鞍面画不了」与经典三维曲面（马鞍面/双曲抛物面、猴鞍面、椭圆/旋转抛物面、墨西哥帽、圆锥面、上半球面）/ LaTeX 跨区路由与 WebView2 滚轮缩放；[calculusAgentEngine.ts](../apps/web/src/calculus/calculusAgentEngine.ts) 补齐全部 **11/11 高数模块**工具闭环（含 `doubleIntegral` 极坐标雅可比修正、参数/极坐标、2D PDE、CLT 与确定性兜底）；[digitalAgentEngine.ts](../apps/web/src/digital/digitalAgentEngine.ts) 修复表决器拓扑误改并支持 `minterms`/`dontCares` 直连 QM 精确综合与无冒险明确判定；[financeAgentEngine.ts](../apps/web/src/finance/financeAgentEngine.ts) 修复并行多工具调用折叠与利润桥+杜邦 4 图联动；修复高考几何多子问证书与中线残差。经真实 `deepseek-v4-flash` Release 端实测 **全板块 12/12 + 高考几何 10/10 全通过**。
 
 - **机构级「财务分析」作图工作台与全平台 4 大领域统一 AI Agent 架构（`v6.2.0`）**：
   - **独立「财务分析」工作区（`"finance"`，14 种机构级财务图表）**：移除常驻案例画廊，提供 4 大业务图组（双轴柱线组合图 `combo` 为默认图、堆叠/100% 堆叠柱状图 `stacked`、盈亏瀑布桥图、多维对比、财务三表联动、资产负债结构、现金流拆解、杜邦分析、同业估值散点图 `scatter`、本量利盈亏平衡、DCF 敏感性热力矩阵、风险龙卷风、估值足球场、财务健康雷达）与画布标注层（参考线 / 预测阴影区 / 业务批注），内置会计负数括号 `(120)`、精度/千分位/标签密度控制、Y 轴断轴锯齿、底部 `资料来源 / 脚注说明` 出版画框、5 套机构配色（含研报红灰与黑白打印）及透明背景 PNG 导出/复制；
@@ -41,7 +46,7 @@
 
 ## 桌面题图识别（开发版 · UI 已暂时隐藏）
 
-> **2026-12-05 状态说明**：由于正式识图服务尚未配备，当前 `v6.2.0` 仍通过 [featureFlags.ts](../apps/web/src/featureFlags.ts) 中的 `IMAGE_READER_UI_ENABLED = false` 暂时隐藏全部前端识图入口（功能区「图片识题」、Agent 输入栏「图片识题」按钮与题图识别面板、工具栏「拍照识题」）。下方描述的底层识别组件、协议与单测（`ProblemImageComposer.test.tsx`）继续保留，待后续识图能力正式开发完成后将开关改为 `true` 即可恢复。
+> **2026-12-15 状态说明**：由于正式识图服务尚未配备，当前 `v6.2.1` 仍通过 [featureFlags.ts](../apps/web/src/featureFlags.ts) 中的 `IMAGE_READER_UI_ENABLED = false` 暂时隐藏全部前端识图入口（功能区「图片识题」、Agent 输入栏「图片识题」按钮与题图识别面板、工具栏「拍照识题」）。下方描述的底层识别组件、协议与单测（`ProblemImageComposer.test.tsx`）继续保留，待后续识图能力正式开发完成后将开关改为 `true` 即可恢复。
 
 1. 在「设置 → 模型服务」添加支持图像的模型，点击「验证」。图像验证要求模型读出测试图的验证码。旧版的图像验证记录需要重新验证。
 2. 先进入适合题型的平面或立体工作区，再打开「更多工具 → 图片识题」，也可直接在 Agent 输入框粘贴。支持拖入、粘贴或选择 PNG、JPEG、WebP 文件，可同时添加同一题的题干和配图，最多两张。
