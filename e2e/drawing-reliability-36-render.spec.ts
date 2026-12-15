@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { chromium, expect, test, type Page } from "@playwright/test"
 
@@ -172,7 +172,10 @@ test.describe("frozen 36-case rendered evidence packet", () => {
         throw error
       } finally {
         results.push(result)
-        await writeFile(path.join(OUTPUT, "cases", `${contract.id}.json`), JSON.stringify(result, null, 2))
+        const finalJson = path.join(OUTPUT, "cases", `${contract.id}.json`)
+        const tmpJson = `${finalJson}.${process.pid}.tmp`
+        await writeFile(tmpJson, JSON.stringify(result, null, 2))
+        await rename(tmpJson, finalJson)
       }
     })
   }

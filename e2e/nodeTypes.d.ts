@@ -30,6 +30,7 @@ declare module "node:fs/promises" {
   export function mkdir(path: string, options?: { recursive?: boolean }): Promise<string | undefined>
   export function rm(path: string, options?: { recursive?: boolean; force?: boolean }): Promise<void>
   export function writeFile(path: string, data: string): Promise<void>
+  export function rename(oldPath: string, newPath: string): Promise<void>
   export function readdir(path: string): Promise<string[]>
 }
 
@@ -46,7 +47,7 @@ declare module "node:crypto" {
   }
 }
 
-declare const process: { cwd(): string; readonly env: Record<string, string | undefined> }
+declare const process: { cwd(): string; readonly pid: number; readonly env: Record<string, string | undefined> }
 
 /** 用例实际消费的最小字节面：二进制读取与 base64 编码。 */
 declare type NodeBytes = Uint8Array & { toString(encoding?: string): string }

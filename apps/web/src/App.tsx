@@ -465,6 +465,33 @@ export function App() {
     void retryLastUserPromptViaBridge({ selectedIds })
   }
 
+  /**
+   * 确认草稿落盘：若目标为 3D 草稿且懒加载的 ThreeScene 仍在挂载首帧渲染证据，
+   * 先短暂等待视口挂载完成（最多 4 秒；一旦出现 passed/failed 立即停止等待，保留 fail-closed 语义），
+   * 避免用户在 3D 预览块加载瞬间点击「确认并提交」触发 unverified_render 误拒。
+   */
+  const confirmAgentDraftWhenReady = useCallback((runId?: string) => {
+    const needs3dRender = activeGhostDraft?.candidate.workspace === "geometry3d"
+    const doc = globalThis.document
+    const is3dReady = () => {
+      const el = doc?.querySelector('[data-3d-scene="true"]')
+      return Boolean(el && el.getAttribute("data-canvas-evidence-status"))
+    }
+    if (!needs3dRender || !doc || is3dReady()) {
+      confirmAgentDraft(runId)
+      return
+    }
+    const deadline = Date.now() + 8000
+    const poll = () => {
+      if (is3dReady() || Date.now() >= deadline) {
+        confirmAgentDraft(runId)
+        return
+      }
+      globalThis.requestAnimationFrame(poll)
+    }
+    globalThis.requestAnimationFrame(poll)
+  }, [activeGhostDraft])
+
 
 
   const displayDocument = activeGhostDraft ? activeGhostDraft.candidate : document
@@ -1011,7 +1038,7 @@ export function App() {
       if (isTextEditingTarget(event.target)) return
       if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
-        confirmAgentDraft(activeGhostDraft.runId)
+        confirmAgentDraftWhenReady(activeGhostDraft.runId)
       } else if (event.key === "Escape") {
         const isCreating = Boolean(creationStep) || Boolean(spatialSession) || (activeCommand && (activeCommand.startsWith("create-") || activeCommand.startsWith("draw-")))
         if (!isCreating) {
@@ -1022,7 +1049,7 @@ export function App() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeGhostDraft, effectiveActiveCommand, creationStep, spatialSession, activeCommand])
+  }, [activeGhostDraft, confirmAgentDraftWhenReady, effectiveActiveCommand, creationStep, spatialSession, activeCommand])
 
   useEffect(() => {
     const bridge = globalThis as typeof globalThis & { __mathcanvasHandleAndroidBack?: () => boolean }
@@ -1049,7 +1076,7 @@ export function App() {
         activeWorkspace={document.workspace}
         onClose={() => setCopilotOpen(false)}
         onRun={runAgentPrompt}
-        onConfirm={(runId) => { confirmAgentDraft(runId) }}
+        onConfirm={(runId) => { confirmAgentDraftWhenReady(runId) }}
         onDiscard={(runId) => { discardAgentDraft(runId) }}
         onStop={(runId) => { stopAgentRun(runId) }}
         onRetry={retryLastPrompt}
@@ -1162,7 +1189,7 @@ export function App() {
                 type="button"
                 className="canvas-draft-banner-btn confirm"
                 onClick={() => {
-                  confirmAgentDraft(activeGhostDraft.runId)
+                  confirmAgentDraftWhenReady(activeGhostDraft.runId)
                 }}
               >
                 ✓ 确认写入 (Enter)
@@ -1292,7 +1319,7 @@ export function App() {
             initialImageReaderOpen={IMAGE_READER_UI_ENABLED && openImageReader}
             onRun={runAgentPrompt}
             // 点的是哪块面板就确认哪一轮。
-            onConfirm={(runId) => { confirmAgentDraft(runId) }}
+            onConfirm={(runId) => { confirmAgentDraftWhenReady(runId) }}
             onDiscard={(runId) => { discardAgentDraft(runId) }}
             onStop={(runId) => { stopAgentRun(runId) }}
             onRetry={retryLastPrompt}

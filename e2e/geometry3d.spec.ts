@@ -439,6 +439,7 @@ test("keeps a template face reachable with Alt instead of always taking the whol
 test("resizes a plane patch by hand from the property inspector", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
   /**
    * 先关掉自动取景：面片的"自动尺寸"取自内容半径，而内容里的点手柄是按屏幕尺寸缩放的世界半径——
    * 相机一动（自动取景就是一种），手柄的世界半径就跟着变，自动尺寸随之变化。
@@ -658,6 +659,7 @@ test("previews the section of a selected solid as a dashed overlay", async ({ pa
 test("labels 3D points with their classroom names inside the scene", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
   await (await commandButton(page, "添加空间点")).click()
   await (await commandButton(page, "添加空间点")).click()
 

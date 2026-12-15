@@ -60,6 +60,7 @@ test("keeps the workbench content within the viewport at desktop, tablet and pho
 
   await page.setViewportSize({ width: 390, height: 900 })
   await page.getByRole("button", { name: "工程制图" }).click()
+  await expect(page.locator(".engineering-workbench")).toBeVisible()
   const cadMetrics = await page.evaluate(() => {
     const shell = document.querySelector(".app-shell")!
     const workbench = document.querySelector(".engineering-workbench")!

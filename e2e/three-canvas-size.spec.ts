@@ -18,6 +18,7 @@ test.use({ viewport: { width: 1280, height: 800 } })
 test("fills the canvas row instead of a viewport-height guess", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
 
   const measured = await page.evaluate(() => {
     const workbench = document.querySelector(".workbench")!
@@ -42,6 +43,7 @@ test("fills the canvas row instead of a viewport-height guess", async ({ page })
 test("keeps filling the row after a viewport resize", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
 
   await page.setViewportSize({ width: 1280, height: 560 })
   const short = await measure(page)
@@ -74,6 +76,7 @@ test("keeps the canvas size when the status text changes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
 
   const scene = page.locator("[data-3d-scene]")
   await (await commandButton(page, "添加立方体")).click()

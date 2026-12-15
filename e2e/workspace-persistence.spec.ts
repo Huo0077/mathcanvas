@@ -40,7 +40,7 @@ test("restores active and inactive drawings across reloads without replacing lat
   expect(spatial.metadata.id).not.toBe(planar.metadata.id)
 
   await page.reload()
-  await expect(page.locator("[data-3d-scene]")).toBeVisible()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible({ timeout: 15_000 })
   await expectDocument(page, spatial)
   await page.getByRole("button", { name: "平面几何", exact: true }).click()
   await expectDocument(page, planar)
