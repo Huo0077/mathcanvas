@@ -1,7 +1,7 @@
 {
   "name": "mathcanvas",
   "private": true,
-  "version": "6.2.0",
+  "version": "6.2.1",
   "description": "MathCanvas — AI-native interactive 2D/3D geometry, university higher-math (calculus, ODE/PDE, linear algebra, probability), digital logic circuits, institutional financial charting, conics & CAD workbench (Windows, Android & Web)",
   "homepage": "https://huo0077.github.io/mathcanvas/",
   "repository": {

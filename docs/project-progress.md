@@ -1,5 +1,11 @@
 # MathCanvas 项目过程日志
 
+## 2026-12-15 —— MathCanvas v6.2.1（轻量化低占用架构升级、零循环依赖重构与全板块 Release DeepSeek 12/12 + 10/10 实测收口）
+
+- **轻量化与运行时资源占用根治**：按 6 大区块完成全栈瘦身与空闲态零消耗改造——首屏 `index.js` 从 `3,617.55 kB` 降至 **`750.92 kB`（gzip `225.79 kB`）**，Windows Release 二进制从 `18.11 MB` 降至 **`13.01 MB`**；消除 120Hz 指针整页重渲染、SVG `feTurbulence` 滤镜、空闲 GPU 循环与重复 Tokio 运行时，将 Rust 环回代理改为首次 AI 请求按需懒启动，并补齐 WebGL 卸载销毁、Worker 空闲回收与不可见态 PDE 暂停。
+- **代码架构全面重构与注释修复**：消除全仓 5 个包全部 6 处静态循环依赖，拆解 `dsActionTools`（7,365L → 14 模块）、`planCompiler`、`witness/constructors`、`scene-graph/actions`、`FinanceRightInspector` 等巨型单文件，在 [architecture-boundaries.test.ts](../scripts/docs-consistency/architecture-boundaries.test.ts) 固化永久架构边界门禁；完成全仓 100% AST 等价注释清洗与 185+ 处截断 JSDoc 修复。
+- **全四大板块深度审查、缺陷修复与真实 DeepSeek Release 实测通过**：定位并根治「马鞍面画不了」4 处串联断点（跨区路由、命名曲面/LaTeX 解析、曲面切换重置与 WebView2 滚轮缩放），补齐高等数学 11/11 工具闭环（含 `doubleIntegral` 极坐标雅可比修正与确定性兜底），修复数电三人多数表决器误改画布全加器与 4 变量 `minterms` QM 精确综合、财务并行多工具折叠与 4 图联动，以及高考几何多子问证书与中线残差；使用本地保存的 `deepseek-v4-flash` 在 Release 客户端完成双套件实测（**高考立体/平面几何 10/10** + **全板块 12/12**，三轮迭代 `8/12 → 11/12 → 12/12`），`typecheck`、`lint`（0 错误 0 警告）与 `test:docs`（9 文件 / 29 passed）全部通过，同步发布 **`v6.2.1`**。
+
 ## 2026-12-05 —— MathCanvas v6.2.0（机构级「财务分析」作图工作台、4 大领域统一 AI Agent 架构与真实 DeepSeek 6/6 全领域实测收口）
 
 - **成熟机构级「财务分析」作图工作台落地与重构**：经深度调研成熟财务/研报作图工具后，移除左侧常驻案例画廊，重构 [FinanceWorkbench.tsx](../apps/web/src/components/finance/FinanceWorkbench.tsx) 与 [FinanceRightInspector.tsx](../apps/web/src/components/finance/FinanceRightInspector.tsx) 为「4 大业务图组（14 种图表）+ 画布标注层 + 数据/格式与轴/指标与诊断三页检查器 + 轻量 `填示例/清空`」架构；新增 [financeInstitutionalEngine.ts](../apps/web/src/finance/financeInstitutionalEngine.ts) 与 [FinanceInstitutionalChartsSvg.tsx](../apps/web/src/components/finance/FinanceInstitutionalChartsSvg.tsx)，落地 **双轴柱线组合图（`combo`，新默认图，零基准线对齐与预测斜纹柱）**、**堆叠 / 100% 堆叠柱状图（`stacked`）** 与 **同业估值散点图（`scatter`，均值四象限与 OLS 回归 $R^2$）**，并在 [FinanceSvgPrimitives.tsx](../apps/web/src/components/finance/FinanceSvgPrimitives.tsx) 实现会计负数括号 `(120)`、Y 轴断轴锯齿、底部 `资料来源 / 脚注说明` 出版画框、5 套配色（含研报红灰与黑白打印）、画布标注层（参考线/预测阴影区/业务批注）及透明背景 PNG 导出/复制。

@@ -1,5 +1,12 @@
 # MathCanvas 当前状态
 
+## 2026-12-15 —— MathCanvas v6.2.1（轻量化低占用架构升级、三维曲面/高数 11 模块闭环与全四大领域 AI 修复）
+
+> **2026-12-15 全平台整合 v6.2.1 基线**：
+> - 完成 **轻量化低占用架构升级与全仓模块化重构**：6 大工作台、AI 子系统与导出器全面按需拆包，首屏入口 `index.js` 从 `3,617.55 kB` 降至 **`750.92 kB`（gzip `225.79 kB`）**，Windows Release 二进制从 `18.11 MB` 降至 **`13.01 MB`**；消除 120Hz 指针整页重渲染与空闲态 GPU 轮询，Rust 环回代理改为按需懒启动；消除全仓 5 包全部静态循环依赖，拆解全部 >3000 行巨型文件并固化永久边界门禁 [architecture-boundaries.test.ts](../scripts/docs-consistency/architecture-boundaries.test.ts)（详见 [v6.2.1 发布说明](release/v6.2.1.md)）。
+> - 完成 **全四大板块审查修复**：修复「马鞍面画不了」与经典三维曲面/LaTeX 跨区路由（[agentDomainRouter.ts](../apps/web/src/agent/agentDomainRouter.ts)、[problemRouter.ts](../packages/geometry-kernel/src/higher-math/problemRouter.ts)、[CalculusSurface3D.tsx](../apps/web/src/components/calculus/CalculusSurface3D.tsx)）；升级 [calculusAgentEngine.ts](../apps/web/src/calculus/calculusAgentEngine.ts) 补齐全部 11/11 高数模块工具闭环（含极坐标二重积分雅可比修正）；修复 [digitalAgentEngine.ts](../apps/web/src/digital/digitalAgentEngine.ts) 表决器拓扑误改与 4 变量 `minterms` QM 精确综合；修复 [financeAgentEngine.ts](../apps/web/src/finance/financeAgentEngine.ts) 并行多工具调用折叠与利润桥+杜邦 4 图联动；修复高考几何多子问证书与中线残差。
+> - 全平台配置、[README.md](../README.md)、[README.en.md](../README.en.md)、[CITATION.cff](../CITATION.cff) 及官网门户 [`portal/`](../portal/index.html) 已同步升级至 **`v6.2.1`**；实测与门禁全通过：**真实 `deepseek-v4-flash` Release 端全板块 12/12 + 高考几何 10/10 全通过**、**`npm run typecheck`（0 错误）**、**`npm run lint`（0 错误 0 警告）**、**`npm run test:docs`（9 文件 / 29 passed）** 与 **Release 桌面构建**全部通过。
+
 ## 2026-12-05 —— MathCanvas v6.2.0（机构级「财务分析」作图工作台、全平台 4 大领域统一 AI Agent 与多轮上下文重构）
 
 > **2026-12-05 全平台整合 v6.2.0 基线**：
@@ -281,7 +288,7 @@
 - **`DS4`（同候选真实浏览器渲染、冻结复播工件与隔离工作区受控交付）已完成（0 付费调用）**：新增 [dsCandidateBundle.ts](packages/agent-core/src/dsCandidateBundle.ts)（`mathcanvas.ds_candidate_bundle.v1`）绑定 `{ runId, candidateHash, documentHash, cameraHash, viewportHash }` 与可复播桥接校验；在 [canvasEvidence.ts](apps/web/src/canvasEvidence.ts) 与 [ConfirmationPanel.tsx](apps/web/src/components/agent/ConfirmationPanel.tsx) 暴露 DOM hash 链；扩展 [drawing-reliability-36-render.spec.ts](e2e/drawing-reliability-36-render.spec.ts) 与 [drawing-reliability-lifecycle.spec.ts](e2e/drawing-reliability-lifecycle.spec.ts)。最终编辑后实测：**全量 Vitest `547` 文件 / `5824 passed | 1 todo`**、`typecheck`/`lint`（`0 errors, 34 warnings`）/`test:rust` 全过、`@draw/desktop` `no-bundle` 构建出 `mathcanvas-desktop.exe`（SHA-256 `46EF3F1E0812E1B3CD66B8D7DA72035592598F78FF5DFAC6A0E9CD5042AD7BA5`）、串行 Playwright **`40 passed`**（36 题同候选渲染 + 负例/受控交付，`warnCases=25`，`humanReviewed="pending"`，`dsLiveAuthorizedRun="pending_authorization"`）。证据见 [DS4 渲染与受控交付审计](audit/2026-11-17-g3-ds4-render-delivery/README.md)；**停在 `DS5` 付费实测授权门禁前**。
 - **授权边界不变**：**已有36题调用不构成新一轮付费调用授权**，`DS5` 预检和整批均须用户先明确批准模型/题集、请求/token/费用上限及停止条件；用户/教师人工可读性与非沙盒 Windows 桌面窗口 UIA 仍是独立阻断，禁止宣称 G3-DS 或 G3 整体完成。
 
-最后更新：2026-12-05；产品版本：v6.2.0（持续更新升级中）；产品代码基线：v6.2.0-finance-and-4domain-agent。
+最后更新：2026-12-15；产品版本：v6.2.1（持续更新升级中）；产品代码基线：v6.2.1-lean-runtime-and-all-domains-fixes。
 
 ## 2026-11-17 —— G3 渲染工程收尾（自动化通过，人工验收未关闭）
 

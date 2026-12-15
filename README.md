@@ -6,7 +6,7 @@
 
 **面向中学与大学全学段数学教学、立体几何探究、高等数学可视化、数字电路、财务分析与工程绘图的 AI 原生交互式跨端工作台**
 
-[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0)
+[![Release](https://img.shields.io/github/v/release/Huo0077/mathcanvas?style=flat-square&logo=github&color=2563eb&label=Release)](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/ci.yml?branch=main&style=flat-square&logo=githubactions&label=CI)](https://github.com/Huo0077/mathcanvas/actions/workflows/ci.yml)
 [![Unified Release](https://img.shields.io/github/actions/workflow/status/Huo0077/mathcanvas/android-release.yml?style=flat-square&logo=tauri&label=Win%20%26%20Android%20Build)](https://github.com/Huo0077/mathcanvas/actions/workflows/android-release.yml)
 [![Stars](https://img.shields.io/github/stars/Huo0077/mathcanvas?style=flat-square&color=f59e0b)](https://github.com/Huo0077/mathcanvas/stargazers)
@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="#-全平台整合下载v620"><b>📥 下载整合版 v6.2.0</b></a>
+  <a href="#-全平台整合下载v621"><b>📥 下载整合版 v6.2.1</b></a>
   &nbsp;·&nbsp;
   <a href="#-界面展示">📸 界面展示</a>
   &nbsp;·&nbsp;
@@ -48,18 +48,18 @@
 
 ---
 
-## 📥 全平台整合下载（v6.2.0）
+## 📥 全平台整合下载（v6.2.1）
 
-**`v6.2.0`** 为 **Windows x64 + Android ARM64 全平台整合正式版**（新增全新机构级「财务分析」14 图作图工作台、全平台 4 大领域统一 AI Agent 路由、独立双通道高数 Agent、高数/数电/财务多轮对话与真实中断取消，以及全工作区一致的 Copilot 交互体验），所有安装包与 SHA-256 校验文件统一托管于 [GitHub Releases](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.0)：
+**`v6.2.1`** 为 **Windows x64 + Android ARM64 全平台整合版**（轻量化低占用架构升级：首屏 JS 直降 79%、桌面包体瘦身 28%、零空闲 GPU 轮询与 Rust 代理按需懒启动；修复「马鞍面画不了」与经典三维曲面/LaTeX 路由，补齐高等数学 11/11 工具闭环、数电 QM 精确综合/冒险判定、财务并行多工具折叠与高考几何证书修复），所有安装包与 SHA-256 校验文件统一托管于 [GitHub Releases](https://github.com/Huo0077/mathcanvas/releases/tag/v6.2.1)：
 
 | 平台 | 安装包类型 | 适用场景 | 直链下载 |
 | --- | --- | --- | --- |
-| **Windows x64** | **NSIS 标准安装程序**（推荐） | 日常使用，含开始菜单快捷方式与标准卸载 | [MathCanvas_6.2.0_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64-setup.exe) |
-| **Windows x64** | **绿色免安装便携版** | U 盘随身携带、机房免管理员权限即点即用 | [MathCanvas_6.2.0_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64.exe) |
-| **Windows x64** | **MSI 安装包** | 学校机房域控批量分发 / 静默部署 | [MathCanvas_6.2.0_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas_6.2.0_x64_en-US.msi) |
-| **Android ARM64** | **正式签名 APK**（推荐） | Android 7.0+ 手机 / 平板，内置品牌自适应图标与 Material 3 触控重排 | [MathCanvas-6.2.0-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/MathCanvas-6.2.0-android-arm64.apk) |
+| **Windows x64** | **NSIS 标准安装程序**（推荐） | 日常使用，含开始菜单快捷方式与标准卸载 | [MathCanvas_6.2.1_x64-setup.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/MathCanvas_6.2.1_x64-setup.exe) |
+| **Windows x64** | **绿色免安装便携版** | U 盘随身携带、机房免管理员权限即点即用 | [MathCanvas_6.2.1_x64.exe](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/MathCanvas_6.2.1_x64.exe) |
+| **Windows x64** | **MSI 安装包** | 学校机房域控批量分发 / 静默部署 | [MathCanvas_6.2.1_x64_en-US.msi](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/MathCanvas_6.2.1_x64_en-US.msi) |
+| **Android ARM64** | **正式签名 APK**（推荐） | Android 7.0+ 手机 / 平板，内置品牌自适应图标与 Material 3 触控重排 | [MathCanvas-6.2.1-android-arm64.apk](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/MathCanvas-6.2.1-android-arm64.apk) |
 
-- **校验文件**：[SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.0/SHA256SUMS-android.txt) · [查看全部历史 Releases](https://github.com/Huo0077/mathcanvas/releases)
+- **校验文件**：[SHA256SUMS-windows.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/SHA256SUMS-windows.txt) · [SHA256SUMS-android.txt](https://github.com/Huo0077/mathcanvas/releases/download/v6.2.1/SHA256SUMS-android.txt) · [查看全部历史 Releases](https://github.com/Huo0077/mathcanvas/releases)
 - **软件官网门户**：仓库根目录自带纯静态展示门户 [`portal/`](portal/index.html)（含使用说明、实机操作演示视频 `portal/assets/media/demo-workflow.webm`、多工作区交互画廊及 GitHub Releases 直链下载，可直接部署至任意静态 Web 服务器）。
 
 ---
@@ -262,7 +262,7 @@ CI / 发布流水线：
 
 ## 📚 文档与版本导航
 
-- **最新发布说明与版本信息**：最新版本标签为 **`v6.2.0`**（[发布说明](docs/release/v6.2.0.md)），完整变更记录见 [CHANGELOG](CHANGELOG.md)，学术与课程引用元数据见 [CITATION.cff](CITATION.cff)。
+- **最新发布说明与版本信息**：最新版本标签为 **`v6.2.1`**（[发布说明](docs/release/v6.2.1.md)），完整变更记录见 [CHANGELOG](CHANGELOG.md)，学术与课程引用元数据见 [CITATION.cff](CITATION.cff)。
 - **工程进度与技术文档**（总览见 [`docs/README.md`](docs/README.md)）：
   - [当前状态（唯一实时状态入口）](docs/current-status.md)
   - [功能目录](docs/feature-catalog.md)

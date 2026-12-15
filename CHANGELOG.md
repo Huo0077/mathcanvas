@@ -8,6 +8,19 @@
 
 
 
+## 2026-12-15 —— MathCanvas v6.2.1（轻量化低占用架构升级、三维曲面/高数 11 模块闭环与全四大领域 AI 修复）
+
+- **轻量化低占用运行时与包体瘦身**（[App.tsx](apps/web/src/App.tsx)、[agentBridge.ts](apps/web/src/agent/agentBridge.ts)、[proxy.rs](apps/desktop/src-tauri/src/commands/proxy.rs)、[stix-fonts.css](apps/web/src/styles/stix-fonts.css)、[threeScene.tsx](apps/web/src/threeScene.tsx)）：
+  - 6 大工作台、AI Agent 子系统、导出器（SVG / CSV / HTML / 工程导出）与离线评测器全面按需懒加载，首屏主入口 `index.js` 从 `3,617.55 kB` 降至 **`750.92 kB`（gzip `225.79 kB`）**；
+  - 移除重复 Tokio 运行时、Rust 环回代理改为首次 AI 请求按需懒启动、STIX 数学字体子集化（10 → 4 份），Windows Release 二进制由 `18.11 MB` 降至 **`13.01 MB`**；
+  - 消除 120Hz 指针整页重渲染、SVG `feTurbulence` 滤镜与空闲态 GPU 动画，补齐 WebGL 卸载销毁、Worker 空闲回收与页面不可见时 PDE 仿真暂停。
+- **全仓架构解耦、巨型文件拆解与永久质量门禁**（[architecture-boundaries.test.ts](scripts/docs-consistency/architecture-boundaries.test.ts)、[dsActionTools.ts](apps/web/src/agent/dsActionTools.ts)、[planCompiler.ts](packages/agent-core/src/planCompiler.ts)、[constructors.ts](packages/geometry-kernel/src/witness/constructors.ts)）：
+  - 消除全仓 5 个包全部静态循环依赖（0 cycles），系统性拆解全部 >3000 行巨型单文件并引入永久架构边界门禁；完成 100% AST 等价注释清洗与 185+ 处截断 JSDoc 修复。
+- **全四大板块审查修复与 Release 端 DeepSeek 实测收口**（[agentDomainRouter.ts](apps/web/src/agent/agentDomainRouter.ts)、[problemRouter.ts](packages/geometry-kernel/src/higher-math/problemRouter.ts)、[calculusAgentEngine.ts](apps/web/src/calculus/calculusAgentEngine.ts)、[CalculusSurface3D.tsx](apps/web/src/components/calculus/CalculusSurface3D.tsx)、[digitalAgentEngine.ts](apps/web/src/digital/digitalAgentEngine.ts)、[financeAgentEngine.ts](apps/web/src/finance/financeAgentEngine.ts)、[allDomainsDsLiveEval.ts](apps/web/src/agent/fixtures/allDomainsDsLiveEval.ts)）：
+  - 彻底修复「马鞍面画不了」及经典三维曲面/LaTeX 跨区路由与 WebView2 滚轮缩放；补齐高等数学 11/11 工具闭环（含 `doubleIntegral` 极坐标雅可比修正、参数/极坐标、2D PDE、CLT 与确定性兜底）；
+  - 修复数字电路三人多数表决器误改画布全加器的问题，新增 `minterms`/`dontCares` 直连 QM 精确化简并输出无静态 1 冒险判定；修复财务 Agent 并行多工具调用丢弃问题与利润桥+杜邦 4 图同步；修复高考立体/平面几何多子问证书与中线残差；
+  - 通过真实 `deepseek-v4-flash` Release 端实测（高考几何 **10/10** + 全板块 **12/12**），同步发布 **`v6.2.1`**（[v6.2.1.md](docs/release/v6.2.1.md)）。
+
 ## 2026-12-05 —— MathCanvas v6.2.0（机构级「财务分析」作图工作台、全平台 4 大领域统一 AI Agent 与多轮上下文重构）
 
 - **全新机构级「财务分析」工作台与 14 种高频财务图表**（[financeInstitutionalEngine.ts](apps/web/src/finance/financeInstitutionalEngine.ts)、[financeAdvancedEngine.ts](apps/web/src/finance/financeAdvancedEngine.ts)、[financeEngine.ts](apps/web/src/finance/financeEngine.ts)、[financeStore.ts](apps/web/src/financeStore.ts)、[FinanceWorkbench.tsx](apps/web/src/components/finance/FinanceWorkbench.tsx)、[FinanceRightInspector.tsx](apps/web/src/components/finance/FinanceRightInspector.tsx)、[FinanceInstitutionalChartsSvg.tsx](apps/web/src/components/finance/FinanceInstitutionalChartsSvg.tsx)、[FinanceSvgPrimitives.tsx](apps/web/src/components/finance/FinanceSvgPrimitives.tsx)、[finance.css](apps/web/src/styles/finance.css)）：
