@@ -124,7 +124,7 @@ jobs:
       - name: Surface Playwright failure as an annotation
         if: failure()
         run: |
-          detail=$(grep -m1 -E 'Error:' e2e.log | tr '\n' ' ' | cut -c1-500)
+          detail=$(grep -B2 -A4 -m1 -E 'Error:' e2e.log | tr '\n' ' ' | cut -c1-500)
           echo "::error title=Playwright e2e failed::${detail:-见日志与 artifact}"
       - name: Keep the trace and screenshot of a failed case
         if: failure()

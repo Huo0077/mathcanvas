@@ -249,6 +249,7 @@ test("does not snap to a locked point, and snaps again once it is unlocked", asy
 test("tells what the next click would land on, without writing anything", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("button", { name: "立体几何" }).click()
+  await expect(page.locator("[data-3d-scene]")).toBeVisible()
 
   // 先放一个空间点（默认落在 (0,0,0)），用来验"吸附到已有点"那一路
   await (await commandButton(page, "添加空间点")).click()

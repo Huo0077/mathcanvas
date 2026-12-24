@@ -475,7 +475,8 @@ export function App() {
     const doc = globalThis.document
     const is3dReady = () => {
       const el = doc?.querySelector('[data-3d-scene="true"]')
-      return Boolean(el && el.getAttribute("data-canvas-evidence-status"))
+      const status = el?.getAttribute("data-canvas-evidence-status")
+      return Boolean(status && status !== "pending")
     }
     if (!needs3dRender || !doc || is3dReady()) {
       confirmAgentDraft(runId)
@@ -1087,6 +1088,11 @@ export function App() {
   const handleModuleChange = useCallback((module: AppModuleId) => {
     setOpenImageReader(false)
     setActiveModule(module)
+    if (module === "agent") {
+      // 用户主动进入 Agent 工作区时在后台预热 3D 视口模块缓存（零首屏加载成本、不创建 WebGL 上下文），
+      // 避免首个立体几何草稿出炉时因 chunk 下载延迟触发预览证据等待。
+      void import("./threeScene")
+    }
   }, [])
 
   return <div className="app-shell" data-app-module={activeModule} style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
